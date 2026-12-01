@@ -1,24 +1,23 @@
-<div align="center">
-  <img src="docs/assets/logo.svg" alt="Arrakis Command Nexus logo" width="96" />
-  <h1>Arrakis Command Nexus</h1>
-  <p><strong>Self-host a Dune Awakening dedicated server with Docker Compose and a companion operations dashboard.</strong></p>
-  <p>
-    <a href="https://github.com/Manaiakalani/arrakis-command-nexus/releases"><img src="https://img.shields.io/badge/version-1.8.2-blue" alt="Version 1.8.2" /></a>
-    <a href="https://www.docker.com/"><img src="https://img.shields.io/badge/docker-ready-2496ED?logo=docker&amp;logoColor=white" alt="Docker ready" /></a>
-    <a href="https://docs.docker.com/compose/"><img src="https://img.shields.io/badge/docker%20compose-v2-2496ED?logo=docker&amp;logoColor=white" alt="Docker Compose v2" /></a>
-    <a href="https://github.com/Manaiakalani/arrakis-command-nexus/actions/workflows/ci.yml"><img src="https://github.com/Manaiakalani/arrakis-command-nexus/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license" /></a>
-    <a href="./docs/QUICKSTART.md"><img src="https://img.shields.io/badge/platform-linux%20%7C%20WSL2-lightgrey" alt="Linux and WSL2" /></a>
-  </p>
-  <p>
-    <a href="#key-features">Features</a> · <a href="#quick-start">Getting started</a> · <a href="#documentation">Documentation</a>
-  </p>
-  <img src="docs/assets/hero.png" alt="Arrakis Command Nexus screenshot" width="800" />
-</div>
+# Arrakis Command Nexus
 
-This project packages PostgreSQL, RabbitMQ, battlegroup services, helper scripts, and a browser-based control plane so you can launch a private or community server without manually wiring every dependency.
+<img src="docs/assets/hero.png" alt="Arrakis Command Nexus screenshot" width="800" />
 
-In the in-game server browser, self-hosted worlds appear under the **Experimental** tab.
+Self-host a Dune Awakening dedicated server with Docker Compose and a companion operations dashboard.
+
+```bash
+steamcmd +login anonymous +app_update 4754530 validate +quit
+git clone https://github.com/Manaiakalani/arrakis-command-nexus.git
+cd arrakis-command-nexus
+./dune init
+./dune start
+```
+
+This project packages PostgreSQL, RabbitMQ, battlegroup services, helper scripts, and a browser-based control plane so you can launch a private or community server without manually wiring every dependency. In the in-game server browser, self-hosted worlds appear under the **Experimental** tab. See [Quick Start](./docs/QUICKSTART.md) for the full Linux and WSL2 walkthrough.
+
+<p>
+  <a href="https://github.com/Manaiakalani/arrakis-command-nexus/releases"><img src="https://img.shields.io/github/v/release/Manaiakalani/arrakis-command-nexus" alt="Latest release" /></a>
+  <a href="https://github.com/Manaiakalani/arrakis-command-nexus/actions/workflows/ci.yml"><img src="https://github.com/Manaiakalani/arrakis-command-nexus/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+</p>
 
 ## Dashboard Preview
 
