@@ -22,7 +22,7 @@
     "react-window": "^2.5.4",
     "recharts": "^3.11.1",
     "swr": "^2.5.1",
-    "tailwind-merge": "^3.7.1"
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@next/bundle-analyzer": "^16.4.6",
