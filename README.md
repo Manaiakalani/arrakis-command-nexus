@@ -1,6 +1,24 @@
-# Arrakis Command Nexus
-
-<img src="docs/assets/hero.png" alt="Arrakis Command Nexus screenshot" width="800" />
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo.svg" />
+    <img src="docs/assets/logo-light.svg" alt="Arrakis Command Nexus logo" width="96" />
+  </picture>
+  <h1>Arrakis Command Nexus</h1>
+  <p><strong>Run your own Dune Awakening server, with a dashboard to match.</strong></p>
+  <p>
+    <a href="https://github.com/Manaiakalani/arrakis-command-nexus/releases"><img src="https://img.shields.io/github/v/release/Manaiakalani/arrakis-command-nexus" alt="Latest release" /></a>
+    <a href="https://github.com/Manaiakalani/arrakis-command-nexus/actions/workflows/ci.yml"><img src="https://github.com/Manaiakalani/arrakis-command-nexus/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  </p>
+  <p>
+    <a href="#quick-start">Quick start</a> &middot;
+    <a href="#key-features">Features</a> &middot;
+    <a href="#architecture">Architecture</a> &middot;
+    <a href="#documentation">Documentation</a> &middot;
+    <a href="#common-cli-commands">CLI commands</a> &middot;
+    <a href="#contributing">Contributing</a>
+  </p>
+  <img src="docs/assets/hero.png" alt="Arrakis Command Nexus screenshot" width="800" />
+</div>
 
 Self-host a Dune Awakening dedicated server with Docker Compose and a companion operations dashboard.
 
@@ -13,11 +31,6 @@ cd arrakis-command-nexus
 ```
 
 This project packages PostgreSQL, RabbitMQ, battlegroup services, helper scripts, and a browser-based control plane so you can launch a private or community server without manually wiring every dependency. In the in-game server browser, self-hosted worlds appear under the **Experimental** tab. See [Quick Start](./docs/QUICKSTART.md) for the full Linux and WSL2 walkthrough.
-
-<p>
-  <a href="https://github.com/Manaiakalani/arrakis-command-nexus/releases"><img src="https://img.shields.io/github/v/release/Manaiakalani/arrakis-command-nexus" alt="Latest release" /></a>
-  <a href="https://github.com/Manaiakalani/arrakis-command-nexus/actions/workflows/ci.yml"><img src="https://github.com/Manaiakalani/arrakis-command-nexus/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-</p>
 
 ## Dashboard Preview
 
@@ -68,6 +81,10 @@ Funcom's official self-hosting flow involves several services, credentials, and 
 - **In-game announcements, moderation controls, economy monitoring, and character tools** for live operations
 
 ### Security and Operations
+
+<details>
+<summary><strong>Show security and operations features</strong></summary>
+
 - **Local-only admin defaults** unless you intentionally expose the dashboard
 - **Interactive sign-in** with per-account passwords, optional authenticator-app MFA, session timeouts and an IP allowlist  -  see [Dashboard sign-in](#dashboard-sign-in) below
 - **Three roles**  -  viewer (read only), editor (configuration, announcements, players, characters) and operator (service lifecycle, updates, backups, credentials, user management)
@@ -80,6 +97,8 @@ Funcom's official self-hosting flow involves several services, credentials, and 
 - **Security posture audit** (`bash scripts/security-audit.sh`) checks the deployment rather than the repo  -  leaked tokens in source, whether `.env` is tracked, dashboard/PostgreSQL/RabbitMQ bind addresses, and Docker socket permissions.
 - **Automated dependency updates** via [`.github/dependabot.yml`](./.github/dependabot.yml), covering npm, pip, GitHub Actions, and the pinned Docker base images. CI additionally gates every PR on `pip-audit` and `npm audit --audit-level=high`.
 - **No-hardcoded-host configuration**  -  SSH host hints in the dashboard are driven by `DUNE_SSH_USER`, `DUNE_SSH_HOST`, `DUNE_SERVER_DIR` env vars (placeholders by default), so a fresh public clone never leaks the operator's hostname or username.
+
+</details>
 
 ### Dashboard sign-in
 
@@ -227,6 +246,9 @@ flowchart TB
 
 ## Documentation
 
+<details>
+<summary><strong>Show all 16 guides</strong></summary>
+
 | Guide | Description |
 | --- | --- |
 | [Quick Start](./docs/QUICKSTART.md) | First deployment on Linux or WSL2 |
@@ -246,6 +268,8 @@ flowchart TB
 | [Security Policy](./SECURITY.md) | Hardening checklist and responsible disclosure |
 | [Cloudflare Tunnel](./docs/CLOUDFLARE_TUNNEL.md) | Expose the dashboard over the internet without port forwarding |
 
+</details>
+
 ## Common CLI Commands
 
 ```bash
@@ -264,6 +288,9 @@ flowchart TB
 ```
 
 ### Host Optimization
+
+<details>
+<summary><strong>Show host tuning commands and tips</strong></summary>
 
 On a multi-map host, in-game rubberbanding is almost always a host-networking or scheduling problem rather than a game bug.
 
@@ -294,6 +321,8 @@ sudo ./scripts/cpu-pin.sh --install
 To start the stack automatically on boot, run `sudo ./dune install-service`.
 [`scripts/dune-stack.service`](./scripts/dune-stack.service) remains a manual
 template for packagers.
+
+</details>
 
 ## Who Is This For?
 
@@ -326,6 +355,9 @@ npm ci
 
 ### Running tests
 
+<details>
+<summary><strong>Show the test commands</strong></summary>
+
 These are the same checks CI runs, in the same order:
 
 ```bash
@@ -353,6 +385,8 @@ bash scripts/assert-net-rate-flags.sh
 # Playwright e2e (requires a running dashboard)
 cd dashboard/frontend && npx playwright test
 ```
+
+</details>
 
 ### Pull request checklist
 
