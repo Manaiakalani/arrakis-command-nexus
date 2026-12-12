@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccess } from '@/components/RoleAccess';
+
 import { Plus, Send, TestTube2, Trash2, Webhook } from 'lucide-react';
 import { useState } from 'react';
 
@@ -31,6 +33,7 @@ interface DiscordSettingsProps {
 }
 
 export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, onAnnouncement }: DiscordSettingsProps) {
+  const { edit } = useAccess();
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
   async function submit(action: () => Promise<void> | void, success: string, reset: () => void) {
@@ -81,16 +84,16 @@ export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, o
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <label className="flex-1">
             <span className="mb-2 block text-sm font-medium text-th-text">Webhook name</span>
-            <input className="dune-input" disabled={pending} name="webhook-name" autoComplete="off" value={newWebhook.name} onChange={(event) => setNewWebhook((current) => ({ ...current, name: event.target.value }))} />
+            <input className="dune-input" disabled={!edit || pending} name="webhook-name" autoComplete="off" value={newWebhook.name} onChange={(event) => setNewWebhook((current) => ({ ...current, name: event.target.value }))} />
           </label>
           <label className="flex-[2]">
             <span className="mb-2 block text-sm font-medium text-th-text">Webhook URL</span>
-            <input className="dune-input" disabled={pending} name="webhook-url" type="url" autoComplete="off" spellCheck={false} value={newWebhook.url} onChange={(event) => setNewWebhook((current) => ({ ...current, url: event.target.value }))} placeholder="https://discord.com/api/webhooks/&#x2026;" />
+            <input className="dune-input" disabled={!edit || pending} name="webhook-url" type="url" autoComplete="off" spellCheck={false} value={newWebhook.url} onChange={(event) => setNewWebhook((current) => ({ ...current, url: event.target.value }))} placeholder="https://discord.com/api/webhooks/&#x2026;" />
           </label>
           <button
             type="button"
             className="dune-button"
-            disabled={pending || !newWebhook.url.trim() || !newWebhook.name.trim()}
+            disabled={!edit || pending || !newWebhook.url.trim() || !newWebhook.name.trim()}
             onClick={() => void submit(
               () => onAdd({ ...newWebhook, isHealthy: true, lastTriggeredAt: null, recentEvents: [] }),
               'Webhook added.',
@@ -130,7 +133,7 @@ export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, o
                     <input type="checkbox" checked={webhook.enabled} onChange={(event) => updateDraft(webhook.id, { enabled: event.target.checked })} className="accent-amber-400" />
                     Enabled
                   </label>
-                  <button type="button" className="dune-button-muted px-3 py-2 text-xs text-red-700 dark:text-red-300" onClick={() => setPendingDeleteId(webhook.id)}>
+                  <button disabled={!edit} type="button" className="dune-button-muted px-3 py-2 text-xs text-red-700 dark:text-red-300" onClick={() => setPendingDeleteId(webhook.id)}>
                     <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Remove
                   </button>
                 </div>
@@ -157,10 +160,10 @@ export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, o
                 })}
               </div>
               <div className="mt-4 flex flex-wrap gap-3">
-                <button type="button" className="dune-button" onClick={async () => { await onUpdate(webhook.id, { name: webhook.name, enabled: webhook.enabled, events: webhook.events }); setDirtyIds((current) => { const next = new Set(current); next.delete(webhook.id); return next; }); }}>
+                <button disabled={!edit} type="button" className="dune-button" onClick={async () => { await onUpdate(webhook.id, { name: webhook.name, enabled: webhook.enabled, events: webhook.events }); setDirtyIds((current) => { const next = new Set(current); next.delete(webhook.id); return next; }); }}>
                   Save webhook
                 </button>
-                <button type="button" className="dune-button-muted" onClick={() => void onTest()}>
+                <button disabled={!edit} type="button" className="dune-button-muted" onClick={() => void onTest()}>
                   <TestTube2 className="mr-2 h-4 w-4" /> Send test
                 </button>
               </div>
@@ -171,17 +174,17 @@ export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, o
         <div className="glass-panel p-5">
           <p className="section-title">Manual broadcast</p>
           <h3 className="mt-1 text-lg font-semibold text-th-text">Send announcement</h3>
-          <textarea aria-label="Announcement message" disabled={pending} className="dune-input mt-4 min-h-[200px]" value={announcement} onChange={(event) => setAnnouncement(event.target.value)} placeholder="Attention, sleepers. Maintenance begins at sunset…" />
+          <textarea aria-label="Announcement message" disabled={!edit || pending} className="dune-input mt-4 min-h-[200px]" value={announcement} onChange={(event) => setAnnouncement(event.target.value)} placeholder="Attention, sleepers. Maintenance begins at sunset…" />
           <div className="mt-4 flex flex-wrap gap-3">
             <button
               type="button"
               className="dune-button"
-              disabled={pending || !announcement.trim()}
+              disabled={!edit || pending || !announcement.trim()}
               onClick={() => void submit(() => onAnnouncement(announcement.trim()), 'Announcement sent.', () => setAnnouncement(''))}
             >
               <Send className="mr-2 h-4 w-4" /> Send announcement
             </button>
-            <button type="button" className="dune-button-muted" onClick={() => void onTest()}>
+            <button disabled={!edit} type="button" className="dune-button-muted" onClick={() => void onTest()}>
               <TestTube2 className="mr-2 h-4 w-4" /> Test embed
             </button>
           </div>

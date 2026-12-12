@@ -111,8 +111,8 @@ test('partial overview keeps useful data and puts offline services first', async
   } }));
   await page.goto('/');
   await expect(page.getByText('Host metrics unavailable.')).toBeVisible();
-  await expect(page.locator('main summary').first()).toContainText('Database');
-  await page.locator('main summary').filter({ hasText: 'Map' }).click();
+  await expect(page.getByRole('region', { name: 'Services', exact: true }).locator('summary').first()).toContainText('Database');
+  await page.getByRole('region', { name: 'Services', exact: true }).locator('summary').filter({ hasText: 'Map' }).click();
   await page.getByRole('button', { name: 'Stop Map', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Stop Map?');
   await page.keyboard.press('Escape');
@@ -171,6 +171,7 @@ test('filtering a config file preserves edited values', async ({ page }) => {
   await page.getByRole('button', { name: /UserEngine.ini/ }).click();
   await field.fill('28');
   await page.getByRole('button', { name: 'Save configuration' }).click();
+  await expect(page.getByRole('dialog')).toContainText('15 → 28');
   await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('1 unsaved change across all files')).toBeVisible();
   expect(saved.get('UserEngine.ini')).toBe(28);

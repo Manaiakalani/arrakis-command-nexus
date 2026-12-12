@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccess } from '@/components/RoleAccess';
+
 import { PageTitle, Readings } from '@/components/Workspace';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Activity, RefreshCcw, TriangleAlert } from 'lucide-react';
@@ -23,6 +25,7 @@ export default function WatchdogClient({
   initialCrashes,
   initialMaps,
 }: WatchdogClientProps) {
+  const { operate } = useAccess();
   const { toast } = useToast();
   const [target, setTarget] = useState<string | null>(null);
   const [restarting, setRestarting] = useState<string | null>(null);
@@ -101,7 +104,7 @@ export default function WatchdogClient({
                 <button
                   type="button"
                   onClick={() => setTarget(service)}
-                  disabled={restarting !== null}
+                  disabled={!operate || restarting !== null}
                   className="dune-button-muted px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <RefreshCcw aria-hidden="true" className="mr-2 inline h-4 w-4" />
@@ -153,7 +156,7 @@ export default function WatchdogClient({
                       <button
                         type="button"
                         onClick={() => setTarget(event.service)}
-                        disabled={restarting !== null}
+                        disabled={!operate || restarting !== null}
                         className="dune-button-muted px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <RefreshCcw aria-hidden="true" className="mr-2 inline h-4 w-4" /> Restart

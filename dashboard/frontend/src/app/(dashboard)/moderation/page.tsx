@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccess } from '@/components/RoleAccess';
+
 import { PageTitle, Readings } from '@/components/Workspace';
 import { ShieldAlert, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -19,6 +21,7 @@ const violationLabels: Record<ChatGuardViolation['type'], string> = {
 };
 
 export default function ModerationPage() {
+  const { edit } = useAccess();
   const { toast } = useToast();
   const settings = useApiSWR('api/moderation/settings', () => apiClient.getChatGuardSettings(), { refreshInterval: 15_000 });
   const violations = useApiSWR('api/moderation/violations', () => apiClient.getChatGuardViolations(), { refreshInterval: 10_000, initialData: [] });
@@ -65,7 +68,7 @@ export default function ModerationPage() {
             <p className="section-title">Spam enforcement</p>
             <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Recent Violations</h2>
           </div>
-          <button type="button" className="dune-button-muted" disabled={!!violations.error || !violations.data?.length} onClick={handleClear}>
+          <button type="button" className="dune-button-muted" disabled={!edit || !!violations.error || !violations.data?.length} onClick={handleClear}>
             <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" /> Clear violations
           </button>
         </div>

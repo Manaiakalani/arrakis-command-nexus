@@ -1,5 +1,9 @@
 'use client';
 
+import Link from 'next/link';
+import { Modal } from './Modal';
+import { useAccess } from './RoleAccess';
+import { usePreference } from '@/hooks/usePreference';
 import { Ban, Search, ShieldX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
@@ -23,7 +27,9 @@ function formatSession(seconds: number) {
 }
 
 export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggleSelect }: PlayerTableProps) {
-  const [query, setQuery] = useState('');
+  const { edit } = useAccess();
+  const [query, setQuery] = usePreference<string>('players-filter', '', 'q');
+  const [selected, select] = useState<Player | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [ascending, setAscending] = useState(true);
 
@@ -57,6 +63,19 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
 
   return (
     <div className="glass-panel overflow-hidden">
+      {selected && <Modal labelledBy="player-details" onCancel={() => select(null)}>
+        <div className="w-[min(25rem,calc(100vw-2rem))] space-y-4 p-5 wrap-anywhere">
+          <h2 id="player-details" className="text-xl font-semibold">{selected.name}</h2>
+          <p>{selected.map} · {formatSession(selected.sessionSeconds)}</p>
+          <p>Steam ID · {selected.steamId}</p>
+          <nav className="flex flex-wrap gap-2">
+            <Link className="dune-button-muted" href={'/characters?q=' + encodeURIComponent(selected.name)}>Character</Link>
+            <Link className="dune-button-muted" href="/moderation">Moderation</Link>
+            <Link className="dune-button-muted" href="/maps">Maps</Link>
+          </nav>
+          <button className="dune-button" onClick={() => select(null)}>Close</button>
+        </div>
+      </Modal>}
       <div className="border-b border-th-border-m/80 p-4 sm:p-5">
         <div className="relative max-w-md">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-th-text-m" />
@@ -111,7 +130,7 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
                       />
                     </td>
                   )}
-                  <td className="px-5 py-4 font-medium text-th-text">{player.name}</td>
+                  <td className="px-5 py-4 font-medium text-th-text"><button className="py-2 text-th-accent hover:underline" onClick={() => select(player)}>{player.name}</button></td>
                   <td className="px-5 py-4 text-th-text-s">{player.steamId}</td>
                   <td className="px-5 py-4 text-th-text-s">{player.map}</td>
                   <td className="px-5 py-4 tabular-nums text-th-text-s">{formatSession(player.sessionSeconds)}</td>
@@ -121,11 +140,11 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
                         type="button"
                         className="dune-button-muted px-3 py-2 text-xs"
                         onClick={() => onKick?.(player)}
-                        disabled={!onKick}
+                        disabled={!edit || !onKick}
                       >
                         <ShieldX className="mr-1.5 h-3.5 w-3.5" /> Kick
                       </button>
-                      <button type="button" className="dune-button-muted px-3 py-2 text-xs text-th-accent-danger" onClick={() => onBan?.(player)}>
+                      <button type="button" className="dune-button-muted px-3 py-2 text-xs text-th-accent-danger" disabled={!edit || !onBan} onClick={() => onBan?.(player)}>
                         <Ban className="mr-1.5 h-3.5 w-3.5" /> Ban
                       </button>
                     </div>

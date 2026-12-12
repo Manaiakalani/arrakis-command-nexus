@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccess } from '@/components/RoleAccess';
+
 import { Ban, Download, History, Shield, ShieldAlert, UserCheck } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
@@ -35,6 +37,7 @@ const PlayerHeatmap = dynamic(() => import('@/components/PlayerHeatmap').then((m
 const BAN_REASON_TEMPLATES = ['Cheating', 'Harassment', 'AFK / Inactive', 'Exploiting', 'Custom'] as const;
 
 export default function PlayersPage() {
+  const { edit } = useAccess();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>('online');
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
@@ -245,7 +248,7 @@ export default function PlayersPage() {
               {reasonTemplate === 'Custom' && (
                 <input value={reason} onChange={(e) => setReason(e.target.value)} className="dune-input w-auto text-sm" aria-label="Custom ban reason" placeholder="Custom reason…" />
               )}
-              <button type="button" disabled={bulkBanning} onClick={() => setPendingBulkBan(true)} className="dune-button text-sm">
+              <button type="button" disabled={!edit || bulkBanning} onClick={() => setPendingBulkBan(true)} className="dune-button text-sm">
                 <Ban aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" /> {bulkBanning ? 'Banning…' : 'Ban selected'}
               </button>
               <button type="button" onClick={() => setSelectedSteamIds(new Set())} className="dune-button-muted text-sm">Clear</button>
@@ -266,7 +269,7 @@ export default function PlayersPage() {
               <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Shield aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Banned Players</h2>
             </div>
             {selectedBanIds.size > 0 && (
-              <button type="button" onClick={() => void handleBulkUnban()} className="dune-button text-sm">
+              <button type="button" disabled={!edit} onClick={() => void handleBulkUnban()} className="dune-button text-sm">
                 <UserCheck aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" /> Unban Selected ({selectedBanIds.size})
               </button>
             )}
@@ -288,7 +291,7 @@ export default function PlayersPage() {
                     <p className="mt-1 text-xs text-th-text-m">Expires: {entry.expiresAt ? new Date(entry.expiresAt).toLocaleString() : 'Never'}</p>
                   </div>
                 </div>
-                <button type="button" onClick={() => void handleUnban(entry.steamId)} className="dune-button">
+                <button type="button" disabled={!edit} onClick={() => void handleUnban(entry.steamId)} className="dune-button">
                   <UserCheck aria-hidden="true" className="mr-2 h-4 w-4" /> Unban
                 </button>
               </div>
@@ -384,7 +387,7 @@ export default function PlayersPage() {
                   onKeyDown={(event) => { if (event.key === 'Enter') void handleAddAllowlist(); }}
                 />
               </div>
-              <button type="button" onClick={() => void handleAddAllowlist()} disabled={allowSubmitting || !allowSteamId.trim()} className="dune-button disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" onClick={() => void handleAddAllowlist()} disabled={!edit || allowSubmitting || !allowSteamId.trim()} className="dune-button disabled:cursor-not-allowed disabled:opacity-50">
                 <UserCheck aria-hidden="true" className="mr-2 h-4 w-4" /> {allowSubmitting ? 'Adding…' : 'Add to allowlist'}
               </button>
             </div>
@@ -403,7 +406,7 @@ export default function PlayersPage() {
                     {entry.playerName ? <p className="mt-1 font-mono text-xs text-th-text-m">{entry.steamId}</p> : null}
                     {entry.addedAt ? <p className="mt-1 text-xs text-th-text-m">Added {new Date(entry.addedAt).toLocaleString()}</p> : null}
                   </div>
-                  <button type="button" onClick={() => void handleRemoveAllowlist(entry.steamId)} className="dune-button-secondary">
+                  <button type="button" disabled={!edit} onClick={() => void handleRemoveAllowlist(entry.steamId)} className="dune-button-secondary">
                     <Ban aria-hidden="true" className="mr-2 h-4 w-4" /> Remove
                   </button>
                 </div>
@@ -447,7 +450,7 @@ export default function PlayersPage() {
             </div>
             <div className="mt-6 flex flex-wrap justify-end gap-3">
               <button type="button" className="dune-button-muted" onClick={() => setSelectedPlayer(null)}>Cancel</button>
-              <button type="button" className="dune-button" onClick={() => void handleBan()}>Confirm ban</button>
+              <button type="button" className="dune-button" disabled={!edit} onClick={() => void handleBan()}>Confirm ban</button>
             </div>
           </div>
         </Modal>

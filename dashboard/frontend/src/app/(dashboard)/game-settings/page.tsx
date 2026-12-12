@@ -1,5 +1,8 @@
 'use client';
 
+import { useNavigationGuard } from '@/hooks/useNavigationGuard';
+import { useAccess } from '@/components/RoleAccess';
+
 import { PageTitle } from '@/components/Workspace';
 import Link from 'next/link';
 import { ApiError } from '@/components/ApiError';
@@ -123,6 +126,7 @@ function useActiveSection(ids: SectionId[]) {
 }
 
 export default function GameSettingsPage() {
+  const { edit } = useAccess();
   const { toast } = useToast();
   const config = useApiSWR(`api/config/${GAME_CONFIG}`, () => apiClient.getConfig(GAME_CONFIG), { initialData: null });
   const [drafts, setDrafts] = useState<Record<string, DraftValue>>({});
@@ -242,7 +246,9 @@ export default function GameSettingsPage() {
     setPrevConfig(config.data);
     if (config.data) {
       setDrafts(config.data.fields.reduce<Record<string, DraftValue>>((acc, field) => {
-        acc[fieldKey(field)] = field.value;
+        const key = fieldKey(field);
+        const previous = prevConfig?.fields.find(item => fieldKey(item) === key);
+        acc[key] = previous && previous.value === field.value ? drafts[key] ?? field.value : field.value;
         return acc;
       }, {}));
     }
@@ -270,13 +276,12 @@ export default function GameSettingsPage() {
 
   const totalDirtyCount = useMemo(() => Object.values(dirtyBySection).reduce((sum, n) => sum + n, 0), [dirtyBySection]);
 
-  useEffect(() => {
-    if (totalDirtyCount > 0) {
-      const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-      window.addEventListener('beforeunload', handler);
-      return () => window.removeEventListener('beforeunload', handler);
-    }
-  }, [totalDirtyCount]);
+  useNavigationGuard(totalDirtyCount > 0);
+  const [query, search] = useState('');
+  const term = query.trim().toLowerCase();
+  const matches = term ? groupedSections.flatMap(section => section.fields
+    .filter(field => [field.label, field.key, section.title, field.description].join(' ').toLowerCase().includes(term))
+    .map(field => ({ section, field }))) : [];
 
   const jumpToSection = useCallback((id: SectionId) => {
     const element = document.getElementById(id);
@@ -350,6 +355,9 @@ export default function GameSettingsPage() {
       </PageTitle>
       <p className="text-sm text-th-text-m">{visibleFieldCount} available settings · Saves to {GAME_CONFIG}</p>
 
+      <input type="search" className="dune-input max-w-md" placeholder="Find gameplay settings" aria-label="Find gameplay settings" value={query} onChange={e => search(e.target.value)} />
+      {term && <div className="flex flex-wrap gap-2">{!matches.length && <p role="status">No matching settings.</p>}{matches.map(({section, field}) =>
+        <button key={fieldKey(field)} className="dune-button-muted" onClick={() => { search(''); jumpToSection(section.id); }}>{section.title} · {field.label}</button>)}</div>}
       <nav
         aria-label="Game settings sections"
         className="flex flex-wrap gap-2 border-b border-th-border-m pb-3 xl:sticky xl:top-20 xl:z-20 xl:bg-th-bg xl:pt-2"
@@ -384,7 +392,7 @@ export default function GameSettingsPage() {
         })}
       </nav>
 
-      <div className="space-y-5">
+      <fieldset disabled={!edit} className="min-w-0 space-y-5">
         {groupedSections.map((section) => (
           <SettingsSection
             key={section.id}
@@ -398,7 +406,7 @@ export default function GameSettingsPage() {
             onSave={() => saveSection(section)}
           />
         ))}
-      </div>
+      </fieldset>
 
       <div className="sr-only" aria-live="polite" />
     </div>

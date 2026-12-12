@@ -243,9 +243,27 @@ jobs:
           cache-dependency-path: dashboard/frontend/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --list
+      - name: Exercise dashboard routes against the read-only fixture
         env:
-          PLAYWRIGHT_BASE_URL: http://localhost:3000
+          DUNE_DASHBOARD_API_URL: http://127.0.0.1:18099
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:18096
+        run: |
+          node e2e/capture-docs-screenshots.mjs --mock-only --preview &
+          fixture=$!
+          npm run build
+          cp -R public .next/standalone/
+          cp -R .next/static .next/standalone/.next/
+          HOSTNAME=127.0.0.1 PORT=18096 node .next/standalone/server.js &
+          web=$!
+          trap 'kill "$web" "$fixture" || true' EXIT
+          curl --retry 20 --retry-delay 1 --retry-connrefused -fsS "$PLAYWRIGHT_BASE_URL/" -o /dev/null
+          npx playwright test --project=chromium --workers=2 --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: dashboard-browser-failures
+          path: dashboard/frontend/test-results/
+          retention-days: 7
 
   # Nothing above builds the images that actually run in production: the other
   # jobs install dependencies via setup-python/setup-node, so they never read

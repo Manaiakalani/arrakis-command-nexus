@@ -470,10 +470,33 @@ test.describe('Interactive features', () => {
     await expect(saveBtn).toHaveText('Save general', { timeout: 10000 });
   });
 
-  test.skip('settings page: add and remove admin', async ({ page }) => {
-    // Skipped: admin CRUD API not yet implemented on backend
+  test('settings page: add and remove admin', async ({ page }) => {
+    let added = false;
+    const admin = { id: 42, username: 'FixtureAdmin', role: 'viewer', enabled: true, hasPassword: false };
+    await page.route('**/api/v1/settings/admins', route => {
+      if (route.request().method() === 'POST') {
+        expect(route.request().postDataJSON()).toMatchObject({ username: admin.username, role: admin.role });
+        added = true;
+        return route.fulfill({ json: admin });
+      }
+      return route.fulfill({ json: added ? [admin] : [] });
+    });
+    await page.route('**/api/v1/settings/admins/*', route => {
+      expect(route.request().method()).toBe('DELETE');
+      expect(route.request().url()).toMatch(/admins\/42$/);
+      added = false;
+      return route.fulfill({ json: { status: 'ok', removed: admin.username } });
+    });
     await page.goto('/settings');
-    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: 'Security', exact: true }).click();
+    await page.getByLabel('Add administrator').fill(admin.username);
+    await page.locator('#newAdminRole').selectOption('viewer');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const remove = page.getByRole('button', { name: 'Remove FixtureAdmin' });
+    await remove.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(remove).toHaveCount(0);
+    expect(added).toBe(false);
   });
 
   test('settings page: export settings button renders', async ({ page }) => {

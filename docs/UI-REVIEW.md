@@ -205,3 +205,21 @@ The seven cases in [release.spec.ts](../dashboard/frontend/e2e/release.spec.ts) 
 | Chrome regression suite | 57 passed, 1 existing skip, 0 failed in the final single-worker run. The skip covers administrator creation and removal. |
 | Rendered checks | 63 route samples plus 30 supplemental fixture samples across the three primary widths. Two map targets still flagged in the additional 320px check. |
 | Release decision | Hold for the staging, accessibility and recovery checks above. Changes are local. |
+
+### Follow-up validation for PR 233
+
+The initial results above describe the earlier build. This pass replaces the skipped administrator test with intercepted create and delete requests and adds route coverage for both themes.
+
+| Priority | Change | Verification |
+|---|---|---|
+| P1 | Protect character edits during polling, guard unsaved configuration and schedule changes, and show recipients and quantities before staging grants. | Character and config workflows in `e2e/surfaces.spec.ts` and `e2e/release.spec.ts`. A write confirms staging only. The game client loads inventory on login. |
+| P1 | Use the signed-in role for write controls and show connection interruptions, active requests and update progress in the shared shell. | A viewer fixture opens the notification panel and follows a shortcut to disabled backup creation. Backend middleware remains authoritative. |
+| P2 | Restore the worm, add catalog search and multi-item selection, show comparison and audit records, and make map layers and dashboard selections persistent. | Narrow-screen coverage exercises category switching, favorites, quantity entry, confirmation cancellation and template selection. |
+| P2 | Surface service issues, scheduled operations and resource deltas. Add settings search, resets, change review and a role matrix. | The service-order test targets the Services region. Config tests compare the saved and proposed values. |
+| P3 | Isolate countdown and update instructions, share access and preference logic, and respect reduced motion in dialogs. | Production build, type check and ESLint. |
+
+The UI suite covers 138 browser cases with a read-only API fixture and intercepted writes. The route tests capture screenshots and assert geometry, theme selection, control bounds and icon size. They do not compare pixels to a golden image. CI runs Chromium against a production build. The local width sweep uses 320, 390, 768 and 1440 CSS pixels. Automated axe checks target the populated character workflow.
+
+Notification history is limited to the last 40 messages in the mounted session and clears on sign-out. The server audit feed supplies longer-lived activity. Character history filters the latest 25 audit events. Alt + Shift + N opens notifications and Alt + Shift + 1 through 6 follow the listed quick links.
+
+No browser fixture performs a real host restart, account change or game inventory write. The checks establish frontend behavior and do not certify a live deployment or WCAG conformance.

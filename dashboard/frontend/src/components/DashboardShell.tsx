@@ -5,6 +5,8 @@ import { ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalSto
 import useSWR from 'swr';
 
 import { Sidebar } from '@/components/Sidebar';
+import { Role } from './RoleAccess';
+import { ActivityCenter } from './ActivityCenter';
 import { SessionMenu } from '@/components/SessionMenu';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useDashboardSSE } from '@/hooks/useDashboardSSE';
@@ -45,6 +47,7 @@ function writeSidebarCollapsed(next: boolean) {
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const collapsed = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
+  const [role, setRole] = useState("legacy");
   const [mobileOpen, setMobileOpen] = useState(false);
   const sseOpenRef = useRef(false);
   const { data: overview, error: overviewError, mutate: overviewMutate } = useSWR(
@@ -189,7 +192,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 {overview?.status.serverName?.trim() || (overview || overviewError ? 'Status unavailable' : 'Loading…')}
               </h1>
               <div className="flex shrink-0 items-center gap-2 xl:order-last">
-                <SessionMenu />
+                <ActivityCenter stale={!!overviewError} retry={() => void overviewMutate()} />
+                <SessionMenu onRole={setRole} />
                 <ThemeToggle />
               </div>
             </div>
@@ -242,7 +246,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           </header>
-          <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 scroll-mt-36 px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8">{children}</main>
+          <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 scroll-mt-36 px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8"><Role.Provider value={role}>
+            {(role === 'viewer' || role === 'editor') && <p className="mb-4 rounded-xl border border-th-border-m p-3 text-sm">{role === 'viewer' ? 'Viewer · Read-only access' : 'Editor · Service controls and access management require an operator.'}</p>}
+            {overviewError && <p className="mb-4 text-sm" role="status">Connection interrupted. Showing the last available data. <button className="underline" onClick={() => void overviewMutate()}>Reconnect</button></p>}
+            {children}</Role.Provider></main>
         </div>
       </div>
     </div>

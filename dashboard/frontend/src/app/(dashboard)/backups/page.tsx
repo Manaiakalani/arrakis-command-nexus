@@ -1,5 +1,8 @@
 'use client';
 
+import { useNavigationGuard } from '@/hooks/useNavigationGuard';
+import { useAccess } from '@/components/RoleAccess';
+
 import { PageTitle, Readings } from '@/components/Workspace';
 import { Database, Save } from 'lucide-react';
 import { useState } from 'react';
@@ -25,10 +28,12 @@ function formatDate(value?: string | null, fallback = 'Never') {
 }
 
 export default function BackupsPage() {
+  const { operate } = useAccess();
   const { toast } = useToast();
   const backups = useApiSWR('api/backups', () => apiClient.getBackups(), { refreshInterval: 15000, initialData: [] });
   const scheduleApi = useApiSWR('api/backups/schedule', () => apiClient.getBackupSchedule(), { refreshInterval: 15000, initialData: DEFAULT_SCHEDULE });
   const [draft, setDraft] = useState<BackupSchedule | null>(null);
+  useNavigationGuard(draft !== null);
   const schedule = draft ?? scheduleApi.data ?? DEFAULT_SCHEDULE;
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [scheduleMessage, setScheduleMessage] = useState<string | null>(null);
@@ -95,7 +100,7 @@ export default function BackupsPage() {
           </div>
           <button
             type="button"
-            className="dune-button-muted"
+            className="dune-button-muted" disabled={!operate}
             onClick={() => {
               setScheduleMessage(null);
               setDraft({ ...schedule, enabled: !schedule.enabled });
@@ -155,7 +160,7 @@ export default function BackupsPage() {
           <button
             type="button"
             className="dune-button"
-            disabled={savingSchedule}
+            disabled={!operate || savingSchedule}
             onClick={async () => {
               setSavingSchedule(true);
               try {

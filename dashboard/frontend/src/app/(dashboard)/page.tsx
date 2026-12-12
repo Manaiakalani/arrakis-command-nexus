@@ -4,6 +4,8 @@ import { ChevronDown, RefreshCcw, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import useSWR from 'swr';
 
+import { Operations } from '@/components/Operations';
+import { useAccess } from '@/components/RoleAccess';
 import { ApiError } from '@/components/ApiError';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/ToastProvider';
@@ -23,6 +25,7 @@ interface Decision {
 }
 
 export default function OverviewPage() {
+  const { operate } = useAccess();
   const { toast } = useToast();
   const now = useNow(60_000);
   // DashboardShell owns live updates and periodic reconciliation for this key.
@@ -124,7 +127,7 @@ export default function OverviewPage() {
   return (
     <div className="space-y-5">
       <ApiError error={error ?? null} title="Refresh failed. Showing the last available overview." onRetry={() => void mutate()} />
-      <OverviewSummary data={data} />
+
       {!status?.status && <p role="alert" className="text-th-accent">Server status unavailable. <button className="underline" type="button" onClick={() => void mutate()}>Retry</button></p>}
       {readiness?.checks?.length ? (
         <details className="group glass-panel" open={readiness.status !== 'ok'}>
@@ -143,11 +146,13 @@ export default function OverviewPage() {
           ))}
         </details>
       ) : <p className="glass-panel p-4 text-sm text-th-text-s">Server checks unavailable.</p>}
+      <OverviewSummary data={data} />
+      <Operations />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="contents xl:block xl:space-y-5">
-          <ServiceList services={services} busy={busyService} controls={controls} />
+          <ServiceList services={services} busy={busyService} controls={operate ? controls : () => null} />
           <div className="order-3">
-            <MapPanel maps={maps} busy={restarting || !!busyService} restart={() => setPending({
+            <MapPanel maps={maps} busy={restarting || !!busyService} canOperate={operate} restart={() => setPending({
               title: 'Restart every running map?',
               message: `Players on ${running.map(map => map.name).join(', ')} will be disconnected while those maps restart.`,
               confirmLabel: 'Restart maps',
@@ -158,14 +163,14 @@ export default function OverviewPage() {
         </div>
         <div className="contents xl:block xl:space-y-5">
           <HostPanel data={data} />
-          <BackupPanel backups={backups} now={now} saving={saving} onBackup={backupNow} />
+          <BackupPanel backups={backups} now={now} saving={saving} canOperate={operate} onBackup={backupNow} />
           <section className="glass-panel order-4 px-5 pb-5 pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">Diagnostics</h2>
               <Shortcut href="/watchdog">Watchdog</Shortcut>
             </div>
             <p className="text-sm text-th-text-s">{impacted == null ? 'Availability history unavailable.' : `${impacted} ${impacted === 1 ? 'interruption' : 'interruptions'} in the last 24 hours`}</p>
-            {director && (
+            {director && operate && (
               <div className="mt-4 border-t border-th-border-m pt-4 text-sm">
                 <p className="text-th-text-s">Missing from the game browser? Restart the Director to refresh your listing.</p>
                 <button type="button" className="dune-button-muted mt-3 gap-2" disabled={!!busyService || restarting}

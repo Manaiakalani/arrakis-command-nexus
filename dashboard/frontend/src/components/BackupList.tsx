@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccess } from '@/components/RoleAccess';
+
 import { ArchiveRestore, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -27,6 +29,7 @@ function formatBytes(bytes: number) {
 type PendingAction = { type: 'restore' | 'delete'; id: string; name: string } | null;
 
 export function BackupList({ backups, historyUnavailable, onCreate, onRestore, onDelete }: BackupListProps) {
+  const { operate } = useAccess();
   const [scope, setScope] = useState('full');
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
 
@@ -44,7 +47,7 @@ export function BackupList({ backups, historyUnavailable, onCreate, onRestore, o
             <option value="save-data">Save data</option>
             <option value="database">Database</option>
           </select>
-          <button type="button" onClick={() => void onCreate(scope)} className="dune-button">
+          <button disabled={!operate} type="button" onClick={() => void onCreate(scope)} className="dune-button">
             <Plus className="mr-2 h-4 w-4" /> Create backup
           </button>
         </div>
@@ -72,10 +75,10 @@ export function BackupList({ backups, historyUnavailable, onCreate, onRestore, o
                 <td className="px-5 py-4 text-th-text-s capitalize">{backup.scope}</td>
                 <td className="px-5 py-4">
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className="dune-button-muted px-3 py-2 text-xs" onClick={() => setPendingAction({ type: 'restore', id: backup.id, name: backup.name })}>
+                    <button disabled={!operate} type="button" className="dune-button-muted px-3 py-2 text-xs" onClick={() => setPendingAction({ type: 'restore', id: backup.id, name: backup.name })}>
                       <ArchiveRestore className="mr-1.5 h-3.5 w-3.5" /> Restore
                     </button>
-                    <button type="button" className="dune-button-muted px-3 py-2 text-xs text-red-700 dark:text-red-300" onClick={() => setPendingAction({ type: 'delete', id: backup.id, name: backup.name })}>
+                    <button disabled={!operate} type="button" className="dune-button-muted px-3 py-2 text-xs text-red-700 dark:text-red-300" onClick={() => setPendingAction({ type: 'delete', id: backup.id, name: backup.name })}>
                       <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
                     </button>
                   </div>

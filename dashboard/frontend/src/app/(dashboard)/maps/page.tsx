@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccess } from '@/components/RoleAccess';
+
 import { Building2, Car, Info, MapPin, RefreshCcw, Square, Users } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useCallback, useMemo, useState } from 'react';
@@ -23,6 +25,7 @@ const MapCard = dynamic(() => import('@/components/MapCard').then((mod) => mod.M
 });
 
 export default function MapsPage() {
+  const { operate } = useAccess();
   const { toast } = useToast();
   const { data: maps = [], loading, refetch, error } = useApiSWR('api/maps', () => apiClient.getMaps(), { refreshInterval: 15000, initialData: [] });
   const { data: players = [], error: positionsError } = useApiSWR('api/players/positions', () => apiClient.getPlayerPositions(), { refreshInterval: 10000, initialData: [] });
@@ -104,10 +107,10 @@ export default function MapsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a className="dune-button gap-2" href="#basin"><MapPin aria-hidden="true" className="size-4" />Hagga Basin</a>
-          <button type="button" disabled={busy || !running.length} onClick={() => setPendingBulk('restart')} className="dune-button-muted gap-2">
+          <button type="button" disabled={!operate || busy || !running.length} onClick={() => setPendingBulk('restart')} className="dune-button-muted gap-2">
             <RefreshCcw aria-hidden="true" className="size-4" /> Restart all
           </button>
-          <button type="button" disabled={busy || !running.length} onClick={() => setPendingBulk('stop')} className="dune-button-muted gap-2">
+          <button type="button" disabled={!operate || busy || !running.length} onClick={() => setPendingBulk('stop')} className="dune-button-muted gap-2">
             <Square aria-hidden="true" className="size-4" /> Stop all
           </button>
         </div>
@@ -132,7 +135,7 @@ export default function MapsPage() {
           </>
         ) : (
           maps.map((map) => (
-            <MapCard key={map.name} map={map} busy={busy} onBackup={handleBackup}
+            <MapCard key={map.name} map={map} busy={!operate || busy} onBackup={handleBackup}
               onAction={(name, action) => action === 'start' ? handleAction(name, action) : setSingle({ name, action })} />
           ))
         )}

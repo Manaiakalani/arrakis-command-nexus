@@ -33,9 +33,12 @@ interface SettingsClientProps {
   initialAdmins: Array<{ id: number; username: string; role: string; enabled: boolean; hasPassword: boolean; mfaEnabled: boolean; createdAt: string | null; lastLogin: string | null }>;
 }
 
+import { RoleMatrix, useAccess } from '@/components/RoleAccess';
+
 export default function SettingsClient({ initialSettings, initialAdmins }: SettingsClientProps) {
   const { toast } = useToast();
   const [view, setView] = useState('Preferences');
+  const { operate, edit } = useAccess();
   const [pendingRemoveAdminId, setPendingRemoveAdminId] = useState<number | null>(null);
 
   const [passwordTarget, setPasswordTarget] = useState<{ id: number; username: string } | null>(null);
@@ -237,7 +240,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
             <Download className="mr-2 h-4 w-4" aria-hidden="true" />
             Export Settings
           </button>
-          <button type="button" className="dune-button-muted" onClick={() => fileInputRef.current?.click()}>
+          <button type="button" className="dune-button-muted" disabled={!operate} onClick={() => fileInputRef.current?.click()}>
             <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
             Import Settings
           </button>
@@ -279,7 +282,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                 <label htmlFor="timezone" className="block text-sm font-medium text-th-text-s">Timezone</label>
                 <input id="timezone" name="timezone" className="dune-input mt-1 w-full" defaultValue={general.timezone as string ?? ''} key={`tz-${general.timezone}`} />
               </div>
-              <button type="submit" className="dune-button" disabled={saving === 'general'}>
+              <button type="submit" className="dune-button" disabled={!edit || saving === 'general'}>
                 <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'general' ? 'Saving\u2026' : 'Save general'}
               </button>
             </form>
@@ -320,7 +323,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                 <input id="showPublicStatus" name="showPublicStatus" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={appearance.showPublicStatus as boolean ?? true} key={`ps-${appearance.showPublicStatus}`} />
                 <label htmlFor="showPublicStatus" className="text-sm font-medium text-th-text-s">Show public status page</label>
               </div>
-              <button type="submit" className="dune-button" disabled={saving === 'appearance'}>
+              <button type="submit" className="dune-button" disabled={!edit || saving === 'appearance'}>
                 <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'appearance' ? 'Saving\u2026' : 'Save appearance'}
               </button>
             </form>
@@ -360,7 +363,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                   placeholder={serverPassword.data?.hasPassword ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022' : 'Enter a password\u2026'}
                   value={passwordValue}
                   onChange={(e) => setPasswordValue(e.target.value)}
-                  disabled={savingPassword}
+                  disabled={!operate || savingPassword}
                 />
               </div>
               <div className="flex gap-3">
@@ -369,7 +372,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                     type="button"
                     className="dune-button-muted"
                     onClick={() => handleSavePassword(false)}
-                    disabled={savingPassword}
+                    disabled={!operate || savingPassword}
                   >
                     <LockOpen className="mr-2 h-4 w-4" aria-hidden="true" />
                     {savingPassword ? 'Disabling\u2026' : 'Disable password'}
@@ -379,7 +382,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                     type="button"
                     className="dune-button"
                     onClick={() => handleSavePassword(true)}
-                    disabled={savingPassword || (!passwordValue && !serverPassword.data?.hasPassword)}
+                    disabled={!operate || savingPassword || (!passwordValue && !serverPassword.data?.hasPassword)}
                   >
                     <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
                     {savingPassword ? 'Enabling\u2026' : 'Enable password'}
@@ -425,7 +428,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                   className="dune-input mt-1 w-full"
                   defaultValue={serverIdentity.data?.worldName ?? ''}
                   key={`wn-${serverIdentity.data?.worldName}`}
-                  disabled={savingIdentity}
+                  disabled={!operate || savingIdentity}
                 />
                 <p className="mt-1 text-xs text-th-text-m">
                   Shown in the in-game server browser (WORLD_NAME). Apostrophes, double quotes, and the | character are not allowed.
@@ -440,14 +443,14 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                   placeholder="auto"
                   defaultValue={serverIdentity.data?.externalAddress ?? 'auto'}
                   key={`ea-${serverIdentity.data?.externalAddress}`}
-                  disabled={savingIdentity}
+                  disabled={!operate || savingIdentity}
                 />
                 <p className="mt-1 text-xs text-th-text-m">
                   Public IP or hostname players connect to (EXTERNAL_ADDRESS). Use <span className="font-mono">auto</span> to
                   detect it automatically. An incorrect value can make the server unreachable.
                 </p>
               </div>
-              <button type="submit" className="dune-button" disabled={savingIdentity}>
+              <button type="submit" className="dune-button" disabled={!operate || savingIdentity}>
                 <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {savingIdentity ? 'Saving\u2026' : 'Save and restart servers'}
               </button>
             </form>
@@ -485,7 +488,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                 <label htmlFor="ipAllowlist" className="block text-sm font-medium text-th-text-s">IP allowlist (comma-separated)</label>
                 <input id="ipAllowlist" name="ipAllowlist" className="dune-input mt-1 w-full" placeholder="Leave empty for unrestricted access" defaultValue={Array.isArray(security.ipAllowlist) ? (security.ipAllowlist as string[]).join(', ') : ''} key={`ip-${JSON.stringify(security.ipAllowlist)}`} />
               </div>
-              <button type="submit" className="dune-button" disabled={saving === 'security'}>
+              <button type="submit" className="dune-button" disabled={!operate || saving === 'security'}>
                 <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'security' ? 'Saving\u2026' : 'Save security'}
               </button>
             </form>
@@ -505,14 +508,10 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
             <p className="mt-2 text-sm text-th-text-m">
               Track who has access to the Command Nexus. Assign roles to control access levels.
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">Operator — full control</span>
-              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-200">Editor — can change settings</span>
-              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">Viewer — read-only</span>
-            </div>
+            <RoleMatrix />
           </div>
 
-          <div className="divide-y divide-th-border-m/80">
+          <fieldset disabled={!operate} className="min-w-0 divide-y divide-th-border-m/80">
             {(admins.data ?? []).map((admin) => {
               const roleBadge = admin.role === 'viewer'
                 ? 'border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300'
@@ -585,7 +584,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                 No administrators registered. Use the form below to track team members with dashboard access.
               </div>
             ) : null}
-          </div>
+          </fieldset>
 
           <div className="border-t border-th-border-m/80 p-5">
             <form
@@ -630,7 +629,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                   <option value="operator">Operator</option>
                 </select>
               </div>
-              <button type="submit" className="dune-button" disabled={!newAdmin.trim()}>
+              <button type="submit" className="dune-button" disabled={!operate || !newAdmin.trim()}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Add
               </button>
@@ -681,7 +680,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                  </div>
                </div>
              </div>
-              <button type="submit" className="dune-button" disabled={saving === 'integrations'}>
+              <button type="submit" className="dune-button" disabled={!operate || saving === 'integrations'}>
                 <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'integrations' ? 'Saving\u2026' : 'Save integrations'}
               </button>
             </form>

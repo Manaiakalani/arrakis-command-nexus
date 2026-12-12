@@ -25,6 +25,7 @@ import {
   Terminal,
   UserCog,
   Users,
+  Worm,
   Search,
   ExternalLink,
   X,
@@ -174,10 +175,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
               'relative flex shrink-0 items-center justify-center text-th-accent',
               compact ? 'h-9 w-9' : 'h-10 w-10',
             )}>
-              <svg viewBox="0 0 40 40" className="size-10" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <circle cx="20" cy="20" r="18" />
-                <path d="M5 30 20 9l15 21M12 30l8-11 8 11M8 30h24" />
-              </svg>
+              <Worm className="size-5" aria-hidden="true" />
               <span
                 data-testid="cluster-health"
                 className={cn('absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-th-bg', healthDotClass[clusterHealth])}
