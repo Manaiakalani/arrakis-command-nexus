@@ -299,6 +299,7 @@ class CharacterService:
         template_id: str,
         stack_size: int = 1,
         quality_level: int = 0,
+        request_id: str | None = None,
     ) -> dict[str, Any]:
         """Grant an item directly into a character's backpack inventory."""
         if not self.mutations_enabled:
@@ -314,7 +315,37 @@ class CharacterService:
             raise PermissionError("No database connection")
 
         account_id = int(character_id)
-        async with pool.acquire() as connection:
+        import json
+
+        fingerprint = json.dumps([account_id, template_id, stack_size, quality_level])
+        async with pool.acquire() as connection, connection.transaction():
+            if request_id:
+                # Keep the receipt and item write in the same PostgreSQL transaction.
+                await connection.execute("SELECT pg_advisory_xact_lock(682490371)")
+                await connection.execute("""
+                    CREATE TABLE IF NOT EXISTS public.nexus_item_grant_receipts (
+                        request_id uuid PRIMARY KEY,
+                        fingerprint text NOT NULL,
+                        result jsonb NOT NULL
+                    )
+                """)
+                receipt = await connection.fetchrow("""
+                    SELECT fingerprint, result::text AS result
+                    FROM public.nexus_item_grant_receipts WHERE request_id = $1::text::uuid
+                """, request_id)
+                if receipt:
+                    if receipt["fingerprint"] != fingerprint:
+                        raise ValueError("This grant request ID is already in use for a different item.")
+                    result = json.loads(receipt["result"])
+                    present = await connection.fetchval("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM dune.items
+                            WHERE id = $1 AND inventory_id = $2 AND template_id = $3
+                        )
+                    """, result["item_id"], result["inventory_id"], result["template_id"])
+                    return {**result, "replayed": True,
+                            "inventory_status": "present" if present else "unconfirmed"}
+
             # Resolve the template to an actual ITEM template id. The game
             # instantiates inventory items by item template, NOT by crafting
             # recipe name. Granting a recipe/tier name (e.g.
@@ -382,7 +413,6 @@ class CharacterService:
                 )
             template_id = decision.template_id
 
-            import json
             import time
 
             # Check whether the player is currently online. The game server
@@ -533,11 +563,18 @@ class CharacterService:
                     "template_id": template_id,
                     "stack_size": stack_size,
                     "inventory_type": "backpack",
+                    "inventory_id": int(inventory_id),
+                    "inventory_status": "present",
                     "position_index": int(max_pos),
                     "player_online": player_online,
                 }
                 if warning:
                     result["warning"] = warning
+                if request_id:
+                    await connection.execute("""
+                        INSERT INTO public.nexus_item_grant_receipts (request_id, fingerprint, result)
+                        VALUES ($1::text::uuid, $2, $3::jsonb)
+                    """, request_id, fingerprint, json.dumps(result))
                 return result
 
     async def _stats_for_template(self, connection: Any, template_id: str) -> dict[str, Any]:

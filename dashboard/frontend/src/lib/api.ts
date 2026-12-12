@@ -80,8 +80,10 @@ export class ApiClient {
     }
   }
 
-  recentActivity() {
-    return this.request<{ entries: { id: number; action: string; performed_by: string; created_at: string; details: Record<string, unknown> }[] }>('/audit?limit=25&offset=0');
+  recentActivity(characterId?: string, offset = 0) {
+    const params = new URLSearchParams({ limit: "25", offset: String(offset) });
+    if (characterId) params.set("character_id", characterId);
+    return this.request<{ total: number; entries: { id: number; action: string; performed_by: string; created_at: string | null; details: Record<string, unknown> }[] }>('/audit?' + params);
   }
 
   private async send<T>(path: string, init?: RequestInit): Promise<T> {
@@ -195,10 +197,10 @@ export class ApiClient {
     return this.request<{ character_id: string; inventories: Record<string, { template_id: string; stack_size: number; position_index: number; quality_level: number }[]> }>(`/characters/${encodeURIComponent(id)}/inventory`);
   }
 
-  grantItem(id: string, templateId: string, stackSize: number = 1, qualityLevel: number = 0) {
-    return this.request<{ success: boolean; item_id: number; template_id: string; stack_size: number; warning?: string; player_online?: boolean }>(`/characters/${encodeURIComponent(id)}/grant-item`, {
+  grantItem(id: string, templateId: string, stackSize: number = 1, qualityLevel: number = 0, requestId?: string) {
+    return this.request<{ success: boolean; item_id: number; template_id: string; stack_size: number; warning?: string; player_online?: boolean; inventory_status?: "present" | "unconfirmed" }>(`/characters/${encodeURIComponent(id)}/grant-item`, {
       method: 'POST',
-      body: JSON.stringify({ template_id: templateId, stack_size: stackSize, quality_level: qualityLevel }),
+      body: JSON.stringify({ template_id: templateId, stack_size: stackSize, quality_level: qualityLevel, request_id: requestId }),
     });
   }
 

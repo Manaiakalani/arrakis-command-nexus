@@ -8,7 +8,7 @@ interface GrantCatalogProps {
   category: string;
   granting: boolean;
   onGrantItem: (templateId: string, quantity: number) => void;
-  onGrantBatch: (items: { templateId: string; quantity: number }[], confirmed?: () => void) => void;
+  onGrantBatch: (items: GrantItemRef[], onComplete?: (remaining: GrantItemRef[]) => void) => void;
   onGrantSolari: (amount: number) => void;
   onSetHealth: (hp: number) => void;
 }
@@ -34,10 +34,11 @@ export function GrantCatalog({ category, granting, onGrantBatch, onGrantItem, on
     filter('category');
     search('');
   }
-  const term = query.trim().toLowerCase();
+  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean);
   const visible = groups.map(group => ({ ...group, entries: group.entries.filter(({ entry, id }) =>
-    (mode === 'favorites' ? stars.includes(id) : mode === 'recent' ? recent.includes(id) : term || group.catId === category)
-    && (id + ' ' + (entry.kind === 'item' ? entry.templateId : '')).toLowerCase().includes(term)
+    (mode === 'favorites' ? stars.includes(id) : mode === 'recent' ? recent.includes(id) : terms.length > 0 || group.catId === category)
+    && terms.every(term => normalize(id + ' ' + (entry.kind === 'item' ? entry.templateId : '')).includes(term))
   ) })).filter(group => group.entries.length);
   return <div id="grant-presets" className="mt-5 space-y-4">
     <div className="flex flex-wrap gap-2">
@@ -46,9 +47,12 @@ export function GrantCatalog({ category, granting, onGrantBatch, onGrantItem, on
     </div>
     {queue.length > 0 && <section className="rounded-xl border border-th-border-m p-3 text-sm">
       <h3 className="font-semibold">Pending selection · {queue.length}</h3>
-      {queue.map((item, i) => <div key={i} className="flex items-center justify-between gap-2 py-1 wrap-anywhere">{item.quantity} × {item.templateId}
+      {queue.map((item, i) => <div key={i} className="flex items-center justify-between gap-2 py-1 wrap-anywhere"><input type="number" min={1} max={10000} aria-label={'Selected quantity for ' + item.templateId}
+          className="dune-input w-20" disabled={granting || !!item.requestId} value={item.quantity || ''}
+          onChange={event => update(list => list.map((row, index) => index === i ? { ...row, quantity: Number(event.target.value) } : row))} />
+        <span className="min-w-0 flex-1">{item.templateId}</span>
         <button type="button" className="dune-button-muted" disabled={granting} aria-label={'Remove ' + item.templateId} onClick={() => update(list => list.filter((_, j) => i !== j))}><X className="size-4" /></button></div>)}
-      <button type="button" disabled={granting} className="dune-button mt-2" onClick={() => onGrantBatch(queue, () => update([]))}>Review selection</button>
+      <button type="button" disabled={granting || queue.some(item => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10000)} className="dune-button mt-2" onClick={() => onGrantBatch(queue, update)}>Review selection</button>
     </section>}
     {!visible.length && <p role="status">No matching presets. Select Category to browse.</p>}
     {visible.map(group => <section key={group.catId + group.title} className="border-t border-th-border-m pt-4">
@@ -74,7 +78,7 @@ export function GrantCatalog({ category, granting, onGrantBatch, onGrantItem, on
             </button>
             {entry.kind === 'item' && <>
               <input type="number" min={1} max={10000} aria-label={'Quantity for ' + entry.label} required title="Whole number from 1 to 10,000" className="dune-input max-w-20 px-2 invalid:border-red-500" value={amount} onChange={e => change({ ...amounts, [id]: e.target.value })} />
-              <button type="button" className="dune-button-muted size-10 p-0" aria-label={'Add ' + entry.label + ' to selection'} disabled={disabled} onClick={() => { touch(); update([...queue, { templateId: entry.templateId, quantity: qty }]); }}><Plus className="size-4" /></button>
+              <button type="button" className="dune-button-muted size-10 p-0" aria-label={'Add ' + entry.label + ' to selection'} disabled={disabled || queue.some(item => item.templateId === entry.templateId)} onClick={() => { touch(); update(current => current.some(item => item.templateId === entry.templateId) ? current : [...current, { templateId: entry.templateId, quantity: qty }]); }}><Plus className="size-4" /></button>
             </>}
             <button type="button" className="dune-button-muted size-10 p-0 aria-pressed:text-th-accent" aria-label={'Favorite ' + entry.label} aria-pressed={stars.includes(id)} onClick={() => star(stars.includes(id) ? stars.filter(v => v !== id) : [...stars, id])}><Star className="size-4" fill={stars.includes(id) ? 'currentColor' : 'none'} /></button>
           </div>;

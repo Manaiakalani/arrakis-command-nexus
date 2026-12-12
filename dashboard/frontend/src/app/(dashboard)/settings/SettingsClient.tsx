@@ -620,6 +620,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                 <label htmlFor="newAdminRole" className="block text-sm font-medium text-th-text-s">Role</label>
                 <select
                   id="newAdminRole"
+                  aria-describedby="newAdminRoleDescription"
                   className="dune-input mt-1"
                   value={newAdminRole}
                   onChange={(e) => setNewAdminRole(e.target.value)}
@@ -628,6 +629,11 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                   <option value="editor">Editor</option>
                   <option value="operator">Operator</option>
                 </select>
+                <p id="newAdminRoleDescription" className="mt-2 text-sm text-th-text-m">
+                  {newAdminRole === 'viewer' && 'View server status, players and activity.'}
+                  {newAdminRole === 'editor' && 'Also edit gameplay configuration, moderate players and manage characters.'}
+                  {newAdminRole === 'operator' && 'Also manage accounts, backups, updates and server lifecycle actions.'}
+                </p>
               </div>
               <button type="submit" className="dune-button" disabled={!operate || !newAdmin.trim()}>
                 <Plus className="h-4 w-4" aria-hidden="true" />

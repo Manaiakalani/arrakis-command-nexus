@@ -87,16 +87,15 @@ def is_operator_path(path: str) -> bool:
 
 
 def resolve_role(role: str | None) -> str:
-    """Normalise a role string. Unknown roles default to 'operator' for
-    backward compatibility with existing deployments that only use 'admin'."""
+    """Recognise configured roles, including the legacy admin alias."""
     if role and role.lower() in ROLE_HIERARCHY:
         return role.lower()
-    return "operator"
+    return "viewer"
 
 
 def role_level(role: str) -> int:
     """Return the numeric privilege level for a role."""
-    return ROLE_HIERARCHY.get(role.lower(), 2)
+    return ROLE_HIERARCHY.get(role.lower(), 0)
 
 
 def check_role_access(role: str, method: str, path: str) -> tuple[int, str] | None:

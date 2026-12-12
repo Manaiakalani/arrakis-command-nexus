@@ -117,6 +117,7 @@ function TeleportDialog({
   result,
   candidates,
   onTeleport,
+  onBookmark,
   onClose,
   teleporting,
 }: {
@@ -124,6 +125,7 @@ function TeleportDialog({
   result: { success: boolean; message: string } | null;
   candidates: TeleportCandidate[];
   onTeleport: (id: string) => void;
+  onBookmark: () => void;
   onClose: () => void;
   teleporting: string | null;
 }) {
@@ -141,6 +143,7 @@ function TeleportDialog({
         </button>
       </div>
       <div className="px-4 py-3">
+        <button type="button" className="dune-button-muted mb-3" onClick={onBookmark}>Bookmark pin</button>
         {target.label ? (
           <p className="text-sm font-medium text-th-text">{target.label}</p>
         ) : null}
@@ -262,6 +265,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
   const [teleportResult, setTeleportResult] = useState<{ success: boolean; message: string } | null>(null);
   const [showManualInput, setShowManualInput] = useState(false);
   const [showPresets, setShowPresets] = useState(false);
+  const [bookmarks, setBookmarks] = usePreference<string[]>('map-bookmarks', []);
   const [landmark, search] = useState('');
   const [group, selectGroup] = useState<string[]>([]);
   const [showBases, setShowBases] = usePreference<boolean>('map-bases', true);
@@ -486,6 +490,24 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
           else section.classList.toggle('map-expanded');
         }}><Maximize className="size-4" />Toggle full screen</button>
       </div>
+      {bookmarks.length > 0 && <div className="flex flex-wrap gap-2 px-5 pt-3">
+        {bookmarks.map(raw => {
+          let pin: TeleportTarget;
+          try {
+            pin = JSON.parse(raw);
+            if (!pin || ![pin.x, pin.y, pin.z].every(Number.isFinite)) return null;
+          } catch {
+            return null;
+          }
+          const label = typeof pin.label === 'string' ? pin.label : Math.round(pin.x) + ', ' + Math.round(pin.y);
+          return <div key={raw} className="flex max-w-full gap-1">
+            <button type="button" className="dune-button-muted min-w-0 wrap-anywhere"
+              onClick={() => setTeleportTarget(pin)}>Open bookmark {label}</button>
+            <button type="button" className="dune-button-muted" aria-label={'Remove bookmark ' + label}
+              onClick={() => setBookmarks(bookmarks.filter(value => value !== raw))}><X className="size-4" aria-hidden /></button>
+          </div>;
+        })}
+      </div>}
       {landmark && <p role="status" className="px-5 pt-2 text-sm">{plottedPois.filter(p => p.name.toLowerCase().includes(landmark.toLowerCase())).length} matching landmarks</p>}
       <div className="border-b border-th-border-m/80 p-5">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -1050,6 +1072,11 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
             result={teleportResult}
             candidates={teleportCandidates}
             onTeleport={handleTeleport}
+            onBookmark={() => {
+              const pin = JSON.stringify(teleportTarget);
+              setBookmarks([pin, ...bookmarks.filter(value => value !== pin)].slice(0, 12));
+              closeTeleport();
+            }}
             onClose={closeTeleport}
             teleporting={teleporting}
           />

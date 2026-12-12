@@ -2,10 +2,10 @@
 
 import { createContext, useContext } from 'react';
 
-export const Role = createContext('legacy');
+export const Role = createContext('pending');
 export function useAccess() {
   const role = useContext(Role);
-  return { role, edit: role !== 'viewer', operate: ['legacy', 'operator', 'admin'].includes(role) };
+  return { role, edit: ['editor', 'legacy', 'operator', 'admin'].includes(role), operate: ['legacy', 'operator', 'admin'].includes(role) };
 }
 
 export function RoleMatrix() {

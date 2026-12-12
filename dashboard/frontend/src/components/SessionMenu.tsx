@@ -29,7 +29,12 @@ export function SessionMenu({ onRole }: { onRole: (role: string) => void }) {
     fetch('/api/v1/auth/me', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((body) => {
-        if (!active || !body || body.method !== 'session') return;
+        if (!active || !body) return;
+        if (body.method === 'token') {
+          onRole('legacy');
+          return;
+        }
+        if (body.method !== 'session' || !body.user) return;
         setUser(body.user as SessionUser);
         onRole(body.user.role);
       })

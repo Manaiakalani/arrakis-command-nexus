@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { expect, test } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -106,6 +107,19 @@ test('map landmarks open a bounded dialog and return keyboard focus', async ({ p
   }
 });
 
+test('map bookmarks survive reload and can be removed', async ({ page }) => {
+  await page.goto('/players');
+  const name = 'Hagga Rift Lookout';
+  await page.getByRole('button', { name, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Bookmark pin' }).click();
+  const remove = page.getByRole('button', { name: 'Remove bookmark ' + name, exact: true }).filter({ visible: true });
+  await expect(remove).toBeVisible();
+  await page.reload();
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+});
+
 test('backup confirmations identify the snapshot and allow keyboard cancellation', async ({ page }) => {
   await page.route('**/api/v1/backups', route => route.fulfill({ json: [
     { id: 'one', name: 'Before maintenance', createdAt: '2026-01-01T00:00:00Z', sizeBytes: 1000, scope: 'full' },
@@ -207,6 +221,13 @@ test('character grants fit a narrow screen and template selection returns to the
   await expect(page.getByRole('dialog')).toContainText('3 × ScrapMetalKnife');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Review selection' })).toBeVisible();
+  await page.route('**/api/v1/characters/fixture/grant-item', route => route.fulfill({
+    status: 409, json: { detail: 'Inventory is temporarily unavailable' },
+  }));
+  await page.getByRole('button', { name: 'Review selection' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Grant', exact: true }).click();
+  await expect(page.getByText('All grants failed', { exact: true })).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Selected quantity for ScrapMetalKnife' })).toHaveValue('3');
   await page.getByRole('textbox', { name: 'Search item templates' }).fill('scrap');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('button', { name: /^Scrap metal/ }).click();
@@ -230,33 +251,74 @@ test('quick links and viewer permissions work on a narrow screen', async ({ page
   await expect(page.getByRole('button', { name: /Create backup/i }).first()).toBeDisabled();
 });
 
-for (const theme of ['light', 'dark']) {
-  for (const path of pageRoutes(join(__dirname, '../src/app'))) {
-    test('visual contract · ' + theme + ' · ' + path, async ({ page }, info) => {
-      await page.setViewportSize({ width: 1280, height: 850 });
-      await page.addInitScript(mode => localStorage.setItem('theme', mode), theme);
-      if (path === '/login') await page.route('**/api/v1/auth/status', r => r.fulfill({ json: { authEnabled: true } }));
-      await page.goto(path);
-      const main = page.getByRole('main');
-      await expect(main).toContainText(/\S/);
-      await expect(page.locator('html')).toHaveClass(new RegExp(theme));
-      await page.evaluate(() => document.fonts.ready);
-      const issues = await main.evaluate(root => {
-        const errors: string[] = [];
-        if (document.documentElement.scrollWidth > innerWidth) errors.push('Horizontal overflow');
-        for (const control of root.querySelectorAll('button, a, input, select')) {
-          const rect = control.getBoundingClientRect();
-          if (!rect.width || control.closest('.overflow-auto,.overflow-x-auto')) continue;
-          if (rect.right > innerWidth + 1) errors.push('Clipped ' + control.outerHTML.slice(0, 100));
-          for (const icon of control.querySelectorAll('svg')) {
-            const box = icon.getBoundingClientRect();
-            if (box.width > 0 && (box.width < 8 || box.height < 8)) errors.push('Collapsed icon ' + icon.getAttribute('class'));
-          }
-        }
-        return errors;
-      });
-      await info.attach('render', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
-      expect(issues).toEqual([]);
+test.describe('interaction accessibility', () => {
+  test.use({ bypassCSP: true });
+
+  test('notification dialog exposes named controls and restores focus', async ({ page }) => {
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'Notifications and shortcuts' });
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: 'Notifications' });
+    await expect(dialog).toBeVisible();
+    await page.addScriptTag({
+      path: createRequire(process.cwd() + '/package.json').resolve('axe-core/axe.min.js'),
     });
+    const violations = await dialog.evaluate(async element => {
+      const scanner = (window as Window & { axe?: typeof import('axe-core') }).axe;
+      if (!scanner) throw new Error('Accessibility scanner unavailable');
+      const result = await scanner.run(element, {
+        runOnly: ['aria-dialog-name', 'button-name', 'link-name', 'aria-valid-attr-value'],
+      });
+      return result.violations.map(violation => violation.id);
+    });
+    expect(violations).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  });
+});
+
+test.describe('rendered route checks', () => {
+  test.use({ bypassCSP: true });
+  test.describe.configure({ timeout: 60000 });
+  for (const theme of ['light', 'dark']) {
+    for (const path of pageRoutes(join(__dirname, '../src/app'))) {
+      test('visual contract · ' + theme + ' · ' + path, async ({ page }, info) => {
+        await page.setViewportSize({ width: 1280, height: 850 });
+        await page.addInitScript(mode => localStorage.setItem('theme', mode), theme);
+        if (path === '/login') await page.route('**/api/v1/auth/status', r => r.fulfill({ json: { authEnabled: true } }));
+        await page.context().route('**/api/events/stream', route => route.abort());
+        await page.goto(path);
+        const main = page.getByRole('main');
+        await expect(main).toContainText(/\S/, { timeout: 15000 });
+        await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+        await page.evaluate(() => document.fonts.ready);
+        const issues = await main.evaluate(root => {
+          const errors: string[] = [];
+          if (document.documentElement.scrollWidth > innerWidth) errors.push('Horizontal overflow');
+          for (const control of root.querySelectorAll('button, a, input, select')) {
+            const rect = control.getBoundingClientRect();
+            if (!rect.width || control.closest('.overflow-auto,.overflow-x-auto')) continue;
+            if (rect.right > innerWidth + 1) errors.push('Clipped ' + control.outerHTML.slice(0, 100));
+            for (const icon of control.querySelectorAll('svg')) {
+              const box = icon.getBoundingClientRect();
+              if (box.width > 0 && (box.width < 8 || box.height < 8)) errors.push('Collapsed icon ' + icon.getAttribute('class'));
+            }
+          }
+          return errors;
+        });
+        const axePath = createRequire(process.cwd() + '/package.json').resolve('axe-core/axe.min.js');
+        await page.addScriptTag({ path: axePath });
+        const accessibility = await page.evaluate(async () => {
+          const axe = (window as Window & { axe?: typeof import('axe-core') }).axe;
+          if (!axe) throw new Error('Accessibility scanner unavailable');
+          return (await axe.run({ runOnly: ['label', 'button-name', 'link-name', 'aria-valid-attr-value'] })).violations
+            .map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }));
+        });
+        expect(accessibility).toEqual([]);
+        await info.attach('render', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+        expect(issues).toEqual([]);
+      });
+    }
   }
-}
+
+});

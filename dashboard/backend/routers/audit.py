@@ -29,20 +29,19 @@ async def list_audit_logs(
     offset: int = Query(0, ge=0),
     action: str | None = Query(None),
     category: str | None = Query(None),
+    character_id: str | None = Query(None, max_length=256),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
-    query = select(AuditLog).order_by(AuditLog.created_at.desc())
-
+    filters = []
     if action:
-        query = query.where(AuditLog.action == action)
+        filters.append(AuditLog.action == action)
     elif category and category in ACTION_CATEGORIES:
-        query = query.where(AuditLog.action.in_(ACTION_CATEGORIES[category]))
+        filters.append(AuditLog.action.in_(ACTION_CATEGORIES[category]))
+    if character_id is not None:
+        filters.append(AuditLog.details["character_id"].as_string() == character_id)
 
-    count_query = select(func.count(AuditLog.id))
-    if action:
-        count_query = count_query.where(AuditLog.action == action)
-    elif category and category in ACTION_CATEGORIES:
-        count_query = count_query.where(AuditLog.action.in_(ACTION_CATEGORIES[category]))
+    query = select(AuditLog).where(*filters).order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+    count_query = select(func.count(AuditLog.id)).where(*filters)
 
     total = (await session.execute(count_query)).scalar_one()
     result = await session.execute(query.offset(offset).limit(limit))

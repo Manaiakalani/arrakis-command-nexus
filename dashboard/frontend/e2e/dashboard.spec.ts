@@ -625,7 +625,7 @@ test.describe('Interactive features', () => {
     await page.waitForLoadState('domcontentloaded');
 
     // Should show service logs heading and filter
-    await expect(page.getByText('Service logs')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'Service Logs', exact: true })).toBeVisible({ timeout: 10000 });
   });
 });
 

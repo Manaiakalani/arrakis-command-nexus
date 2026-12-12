@@ -34,6 +34,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useAccess } from '@/components/RoleAccess';
 import { CharacterContext } from '@/components/CharacterContext';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
+import type { GrantItemRef } from '@/lib/grant-catalog';
 import { GrantCatalog } from '@/components/GrantCatalog';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { useToast } from '@/components/ToastProvider';
@@ -351,7 +352,7 @@ export default function CharactersPage() {
     }
   };
 
-  const handleGrantBatch = async (items: { templateId: string; quantity: number }[], confirmed?: () => void) => {
+  const handleGrantBatch = async (items: GrantItemRef[], onComplete?: (remaining: GrantItemRef[]) => void) => {
     if (!selectedId) {
       setGrantResult({ tone: 'error', title: 'No character selected', message: 'Select a character before granting items.' });
       return;
@@ -360,34 +361,44 @@ export default function CharactersPage() {
     setGrantConfirm({
       title: `Grant ${items.length} items?`,
       message: items.map(i => i.quantity + ' × ' + i.templateId).join(', ') + '. Each row is written to the database. The character must fully log out and back in for the items to appear.',
-      run: () => { confirmed?.(); return executeGrantBatch(items); },
+      run: async () => {
+        const remaining = await executeGrantBatch(items.map(item => ({ ...item, requestId: item.requestId ?? crypto.randomUUID?.() })));
+        onComplete?.(remaining);
+      },
     });
   };
 
-  const executeGrantBatch = async (items: { templateId: string; quantity: number }[]) => {
-    if (!selectedId) return;
+  const executeGrantBatch = async (items: GrantItemRef[]) => {
+    if (!selectedId) return items;
     setGranting(true);
     setGrantingLabel(`${items.length} items`);
     setGrantResult(null);
     let granted = 0;
+    const remaining: typeof items = [];
     const failures: string[] = [];
     for (const item of items) {
       try {
-        await apiClient.grantItem(selectedId, item.templateId, item.quantity);
+        const result = await apiClient.grantItem(selectedId, item.templateId, item.quantity, 0, item.requestId);
+        if (result.inventory_status === 'unconfirmed') {
+          failures.push(item.templateId + ' was previously staged. Its inventory row can no longer be confirmed.');
+          continue;
+        }
         granted++;
       } catch (error) {
+        remaining.push(item);
         failures.push(item.quantity + ' × ' + item.templateId + ' (' + (error instanceof Error ? error.message : 'Grant failed.') + ')');
       }
     }
     if (granted === items.length) {
       setGrantResult({ tone: 'staged', title: `Staged ${granted} items`, message: `${granted} item rows written to the database.`, relogRequired: true });
     } else if (granted > 0) {
-      setGrantResult({ tone: 'error', title: `Partial: ${granted}/${items.length}`, message: 'Check these rows before retrying. ' + failures.join(', ') });
+      setGrantResult({ tone: 'error', title: `Partial: ${granted}/${items.length}`, message: 'Check inventory before retrying. A connection failure can occur after a row was staged. ' + failures.join(', ') });
     } else {
       setGrantResult({ tone: 'error', title: 'All grants failed', message: failures.join(', ') });
     }
     setGranting(false);
     setGrantingLabel(null);
+    return remaining;
   };
 
   const handleGrantSolari = async (amount: number) => {
