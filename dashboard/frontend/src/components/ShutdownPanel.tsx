@@ -120,7 +120,7 @@ export function ShutdownPanel() {
           type="button"
           onClick={() => setPending(true)}
           disabled={submitting || isRunning}
-          className="dune-button bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 disabled:opacity-50"
+          className="dune-button bg-rose-800 hover:bg-rose-900 text-white border border-rose-800 disabled:opacity-50"
         >
           {submitting ? 'Starting…' : isRunning ? 'In progress…' : 'Begin shutdown sequence'}
         </button>

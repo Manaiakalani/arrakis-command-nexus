@@ -7,7 +7,7 @@ COMPOSE_CMD := docker compose --env-file .env $(COMPOSE_FILES)
 COMPOSE_ALL := docker compose --env-file .env $(COMPOSE_FILES) $(COMPOSE_DASHBOARD)
 
 help: ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*## "}; {printf "%-20s %s\n", $$1, $$2}'
 
 init: ## First-time setup
 	@./scripts/setup.sh

@@ -31,6 +31,21 @@ interface DiscordSettingsProps {
 }
 
 export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, onAnnouncement }: DiscordSettingsProps) {
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState('');
+  async function submit(action: () => Promise<void> | void, success: string, reset: () => void) {
+    setPending(true);
+    setNotice('');
+    try {
+      await action();
+      reset();
+      setNotice(success);
+    } catch {
+      setNotice('Request failed. Your draft is still here. Please try again.');
+    } finally {
+      setPending(false);
+    }
+  }
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DiscordWebhook[]>(webhooks);
   const [prevWebhooks, setPrevWebhooks] = useState(webhooks);
@@ -66,29 +81,34 @@ export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, o
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <label className="flex-1">
             <span className="mb-2 block text-sm font-medium text-th-text">Webhook name</span>
-            <input className="dune-input" name="webhook-name" autoComplete="off" value={newWebhook.name} onChange={(event) => setNewWebhook((current) => ({ ...current, name: event.target.value }))} />
+            <input className="dune-input" disabled={pending} name="webhook-name" autoComplete="off" value={newWebhook.name} onChange={(event) => setNewWebhook((current) => ({ ...current, name: event.target.value }))} />
           </label>
           <label className="flex-[2]">
             <span className="mb-2 block text-sm font-medium text-th-text">Webhook URL</span>
-            <input className="dune-input" name="webhook-url" type="url" autoComplete="off" spellCheck={false} value={newWebhook.url} onChange={(event) => setNewWebhook((current) => ({ ...current, url: event.target.value }))} placeholder="https://discord.com/api/webhooks/&#x2026;" />
+            <input className="dune-input" disabled={pending} name="webhook-url" type="url" autoComplete="off" spellCheck={false} value={newWebhook.url} onChange={(event) => setNewWebhook((current) => ({ ...current, url: event.target.value }))} placeholder="https://discord.com/api/webhooks/&#x2026;" />
           </label>
           <button
             type="button"
             className="dune-button"
-            onClick={() => {
-              if (newWebhook.url) {
-                void onAdd({ ...newWebhook, isHealthy: true, lastTriggeredAt: null, recentEvents: [] });
-                setNewWebhook({ name: 'Operations Feed', url: '', enabled: true, events: availableEvents });
-              }
-            }}
+            disabled={pending || !newWebhook.url.trim() || !newWebhook.name.trim()}
+            onClick={() => void submit(
+              () => onAdd({ ...newWebhook, isHealthy: true, lastTriggeredAt: null, recentEvents: [] }),
+              'Webhook added.',
+              () => setNewWebhook({ name: 'Operations Feed', url: '', enabled: true, events: availableEvents }),
+            )}
           >
             <Plus className="mr-2 h-4 w-4" /> Add webhook
           </button>
         </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1.4fr_0.8fr]">
+      {notice && <p role="status" className="text-sm text-th-text">{notice}</p>}
+      <div className="grid items-start gap-5 xl:grid-cols-[1.4fr_0.8fr]">
         <div className="space-y-4">
+          {!drafts.length && <div className="glass-panel p-5">
+            <h3 className="font-semibold">No channels connected</h3>
+            <p className="mt-2 text-sm text-th-text-m">In Discord, open the channel settings, choose Integrations and create a webhook. Copy its URL into the form above.</p>
+          </div>}
           {drafts.map((webhook) => (
             <div key={webhook.id} className="glass-panel p-5">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -151,17 +171,13 @@ export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, o
         <div className="glass-panel p-5">
           <p className="section-title">Manual broadcast</p>
           <h3 className="mt-1 text-lg font-semibold text-th-text">Send announcement</h3>
-          <textarea className="dune-input mt-4 min-h-[200px]" value={announcement} onChange={(event) => setAnnouncement(event.target.value)} placeholder="Attention, sleepers. Maintenance begins at sunset…" />
+          <textarea aria-label="Announcement message" disabled={pending} className="dune-input mt-4 min-h-[200px]" value={announcement} onChange={(event) => setAnnouncement(event.target.value)} placeholder="Attention, sleepers. Maintenance begins at sunset…" />
           <div className="mt-4 flex flex-wrap gap-3">
             <button
               type="button"
               className="dune-button"
-              onClick={() => {
-                if (announcement.trim()) {
-                  void onAnnouncement(announcement.trim());
-                  setAnnouncement('');
-                }
-              }}
+              disabled={pending || !announcement.trim()}
+              onClick={() => void submit(() => onAnnouncement(announcement.trim()), 'Announcement sent.', () => setAnnouncement(''))}
             >
               <Send className="mr-2 h-4 w-4" /> Send announcement
             </button>

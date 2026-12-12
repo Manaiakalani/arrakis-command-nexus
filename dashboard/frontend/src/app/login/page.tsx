@@ -1,6 +1,6 @@
 'use client';
 
-import { KeyRound, Loader2, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { KeyRound, Loader2, TriangleAlert } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 
@@ -23,8 +23,11 @@ async function readError(res: Response, fallback: string): Promise<string> {
 
 function LoginForm() {
   const params = useSearchParams();
-  const nextPath = params.get('next') || '/';
+  const destination = params.get('next') || '/';
+  const nextPath = destination.startsWith('/') && !destination.startsWith('//')
+    && !destination.includes('\\') && !/[\x00-\x1f]/.test(destination) ? destination : '/';
 
+  const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<AuthStatus | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -43,11 +46,11 @@ function LoginForm() {
         setStatus(body);
         setNeedsTotp(Boolean(body.mfaRequired));
       })
-      .catch(() => active && setError('Could not reach the dashboard API. Is the backend running?'));
+      .catch(() => active && setError('Unable to check sign-in options. Check your connection and try again.'));
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   const isSetup = status?.setupRequired === true;
 
@@ -109,21 +112,17 @@ function LoginForm() {
   );
 
   return (
-    <main className="dark flex min-h-screen items-center justify-center bg-th-bg px-4 py-12">
-      <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 ring-1 ring-amber-500/30">
-            <ShieldCheck className="h-7 w-7 text-amber-400" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl font-semibold text-th-text">Arrakis Command Nexus</h1>
-          <p className="mt-2 text-sm text-th-text-s">
-            {isSetup ? 'Create the first administrator account to secure this dashboard.' : 'Sign in to continue.'}
-          </p>
+    <main className="dark flex min-h-screen items-center justify-center bg-th-bg px-4 py-10">
+      <div className="glass-panel grid w-full max-w-4xl overflow-hidden md:grid-cols-2">
+        <div className="flex flex-col justify-between bg-[url('/arrakis-horizon.svg')] bg-bottom-right bg-no-repeat bg-size-[auto_9rem] p-6 pb-40 max-md:bg-size-[100%_auto] max-md:pb-[30%] md:bg-size-[auto_15rem] md:p-10 md:pb-64">
+          <h1 className="text-3xl font-semibold tracking-tight text-th-text md:text-4xl">Arrakis<br />Command Nexus</h1>
         </div>
-
+        <div className="bg-th-bg-s p-6 md:p-10">
+          <h2 className="text-2xl font-semibold text-th-text">{isSetup ? 'Create administrator' : 'Sign in'}</h2>
+          <p className="mb-6 mt-2 text-sm text-th-text-m">{isSetup ? 'Set up the first administrator account.' : 'Use your server administrator credentials.'}</p>
         <form
           onSubmit={submit}
-          className="glass-panel space-y-5 p-6"
+          className="space-y-5"
         >
           {isSetup && (
             <div className="flex gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
@@ -213,27 +212,31 @@ function LoginForm() {
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
               {error}
+              {!status && <button type="button" className="dune-button-muted mt-3 block" onClick={() => {
+                setError('');
+                setAttempt(current => current + 1);
+              }}>Try again</button>}
             </div>
           )}
 
           <button
             type="submit"
             disabled={busy || status === null}
-            className="dune-button w-full disabled:cursor-not-allowed disabled:opacity-50"
+            className="dune-button w-full gap-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
               <KeyRound className="h-4 w-4" aria-hidden="true" />
             )}
-            {isSetup ? 'Create account and sign in' : 'Sign in'}
+            {busy ? 'Signing in…' : !status && !error ? 'Checking sign-in options…' : isSetup ? 'Create account and sign in' : 'Sign in'}
           </button>
         </form>
 
         <p className="mt-6 text-center text-xs text-th-text-m">
-          Locked out? Remove the account rows from <code className="text-th-text-s">admin_users</code> in the dashboard
-          database to return to shared-token access.
+          Locked out? Contact your server owner for help recovering access.
         </p>
+        </div>
       </div>
     </main>
   );

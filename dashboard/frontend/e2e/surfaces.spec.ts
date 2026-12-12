@@ -1,0 +1,177 @@
+import { expect, test } from '@playwright/test';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Enumerate App Router pages so a new blade cannot silently miss the smoke suite.
+function pageRoutes(dir: string, prefix = ''): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    if (entry.name === 'page.tsx') return [prefix || '/'];
+    if (!entry.isDirectory()) return [];
+    const segment = entry.name.startsWith('(') ? '' : '/' + entry.name;
+    return pageRoutes(join(dir, entry.name), prefix + segment);
+  });
+}
+
+for (const path of pageRoutes(join(__dirname, '../src/app'))) {
+  test('narrow viewport · ' + path, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    if (path === '/login') {
+      await page.route('**/api/v1/auth/status', r => r.fulfill({ json: { authEnabled: true } }));
+    }
+    const response = await page.goto(path);
+    expect(response?.ok()).toBeTruthy();
+    if (path === '/incidents') await expect(page).toHaveURL(/\/watchdog$/);
+    const main = page.getByRole('main');
+    await expect(main).toBeVisible();
+    await expect(main).toContainText(/\S/);
+    await expect(main.getByText('This view couldn’t load')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    // The shell clips overflow, so document width alone misses cropped controls.
+    const checkBounds = async () => {
+      const clipped = await main.locator('button:visible, input:visible, p:visible, span:visible').evaluateAll(nodes =>
+        nodes.filter(node => !node.closest('.overflow-x-auto, .overflow-auto, [hidden]') &&
+          node.getBoundingClientRect().right > window.innerWidth + 0.5)
+          .map(node => node.textContent?.slice(0, 60) || node.tagName));
+      expect(clipped).toEqual([]);
+    };
+    await checkBounds();
+    for (const option of await main.getByRole('group', { name: 'Page sections' }).getByRole('button').all()) {
+      await option.click();
+      await checkBounds();
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test('missing page offers public and dashboard destinations', async ({ page }) => {
+  const response = await page.goto('/missing-page');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('link', { name: 'Server status' })).toHaveAttribute('href', '/public');
+});
+
+test('sign-in options recover in place and setup rejects a password mismatch', async ({ page }) => {
+  let available = false;
+  await page.route('**/api/v1/auth/status', r => r.fulfill({
+    status: available ? 200 : 503, json: { setupRequired: true },
+  }));
+  await page.route('**/api/v1/auth/setup', r => r.abort());
+  await page.goto('/login');
+  await page.locator('#username').fill('example');
+  available = true;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('#username')).toHaveValue('example');
+  await page.locator('#password').fill('example-only-123');
+  await page.getByLabel('Confirm password').fill('example-only-456');
+  await page.getByRole('button', { name: 'Create account and sign in' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('do not match');
+});
+
+test('MFA cancellation and a failed sign-out keep the session accessible', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: {
+    method: 'session', user: { username: 'LongUsernameForResponsiveTesting', role: 'operator', mfaEnabled: true },
+  } }));
+  let requests = 0;
+  await page.route('**/api/v1/auth/mfa/disable', route => { requests++; return route.abort(); });
+  await page.route('**/api/v1/auth/logout', route => route.fulfill({ status: 503, json: {} }));
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Security', exact: true }).click();
+  const disable = page.getByRole('button', { name: 'Disable MFA' });
+  await disable.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(disable).toBeFocused();
+  expect(requests).toBe(0);
+  const logout = page.getByRole('button', { name: 'Sign out' });
+  await logout.click();
+  await expect(page.getByText(/Sign-out could not be confirmed/)).toBeInViewport();
+  await expect(logout).toBeEnabled();
+  await expect(page).toHaveURL(/\/settings$/);
+});
+
+test('map landmarks open a bounded dialog and return keyboard focus', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 580 });
+  await page.goto('/players');
+  for (const name of ['Hagga Rift Lookout', 'Imperial Testing Station']) {
+    const marker = page.getByRole('button', { name, exact: true });
+    await marker.click();
+    const dialog = page.getByRole('dialog', { name: 'Teleport character' });
+    await expect(dialog).toContainText(name);
+    await expect(dialog).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press('Escape');
+    await expect(marker).toBeFocused();
+  }
+});
+
+test('backup confirmations identify the snapshot and allow keyboard cancellation', async ({ page }) => {
+  await page.route('**/api/v1/backups', route => route.fulfill({ json: [
+    { id: 'one', name: 'Before maintenance', createdAt: '2026-01-01T00:00:00Z', sizeBytes: 1000, scope: 'full' },
+  ] }));
+  await page.route('**/api/v1/backups/one**', route => route.abort());
+  await page.goto('/backups');
+  for (const name of ['Restore', 'Delete']) {
+    const action = page.getByRole('button', { name, exact: true });
+    await action.click();
+    await expect(page.getByRole('dialog')).toContainText('Before maintenance');
+    await page.keyboard.press('Escape');
+    await expect(action).toBeFocused();
+  }
+});
+
+test('narrow log rows expose the full message and preserve focus on close', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const message = 'Preview service ' + 'started '.repeat(36) + 'successfully';
+  await page.route('**/api/v1/status', r => r.fulfill({ json: { services: [{ name: 'gateway', status: 'healthy' }] } }));
+  await page.route('**/api/v1/logs/gateway?*', r => r.fulfill({ json: { entries: [
+    { timestamp: new Date().toISOString(), severity: 'INFO', message },
+  ] } }));
+  await page.goto('/logs');
+  const row = page.getByRole('button', { name: /Preview service/ });
+  await row.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toContainText(message);
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+});
+
+test('administrator controls fit a phone and identify the affected account', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const username = 'ExampleAdministratorWithALongName';
+  await page.route('**/api/v1/settings/admins', r => r.fulfill({ json: [
+    { id: 1, username, enabled: true, role: 'operator', hasPassword: true, mfaEnabled: false },
+  ] }));
+  await page.route('**/api/v1/settings/admins/*', r => r.abort());
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Security', exact: true }).click();
+  for (const name of ['Reset password', 'Remove ' + username]) {
+    const action = page.getByRole('button', { name, exact: true });
+    await action.scrollIntoViewIfNeeded();
+    await expect(action).toBeInViewport({ ratio: 0.99 });
+    await action.click();
+    await expect(page.getByRole('dialog')).toContainText(username);
+    await page.keyboard.press('Escape');
+    await expect(action).toBeFocused();
+  }
+});
+
+test('server operations can be cancelled without sending a command', async ({ page }) => {
+  const commands: string[] = [];
+  await page.route('**/api/**', route => {
+    if (route.request().method() === 'GET') return route.continue();
+    commands.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('/system');
+  await page.getByRole('button', { name: 'Power & maintenance' }).click();
+  for (const name of ['Stop server', 'Start server', 'Restart server', 'Enter maintenance mode', 'Begin shutdown sequence']) {
+    const action = page.getByRole('button', { name, exact: true });
+    await action.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(action).toBeFocused();
+  }
+  expect(commands).toEqual([]);
+});

@@ -1,10 +1,11 @@
 'use client';
 
-import { AlertTriangle, BadgeAlert, Coins, ShieldCheck } from 'lucide-react';
+import { PageTitle, Readings } from '@/components/Workspace';
+import { BadgeAlert, Coins } from 'lucide-react';
 import { useState } from 'react';
 
+import { ApiError } from '@/components/ApiError';
 import { Skeleton, TableSkeleton } from '@/components/Skeleton';
-import { StatusCard } from '@/components/StatusCard';
 import { useToast } from '@/components/ToastProvider';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { apiClient } from '@/lib/api';
@@ -12,7 +13,7 @@ import type { EconomyAlert } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const severityClasses: Record<EconomyAlert['severity'], string> = {
-  info: 'border-sky-500/20 bg-sky-500/10 text-sky-200',
+  info: 'border-sky-500/20 bg-sky-500/10 text-sky-800 dark:text-sky-200',
   warning: 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-200',
   critical: 'border-red-500/20 bg-red-500/10 text-red-700 dark:text-red-200',
 };
@@ -87,53 +88,23 @@ export default function EconomyPage() {
 
   return (
     <div className="space-y-6">
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <StatusCard icon={BadgeAlert} title="Total alerts" value={summary.data?.totalAlerts ?? 0} subtitle="Retained economy anomaly events" variant="warning" />
-        <StatusCard icon={AlertTriangle} title="Unacknowledged" value={summary.data?.unacknowledgedAlerts ?? 0} subtitle="Alerts still awaiting review" variant={(summary.data?.unacknowledgedAlerts ?? 0) > 0 ? 'error' : 'success'} />
-        <StatusCard icon={ShieldCheck} title="Monitoring" value={summary.data?.enabled ? 'Enabled' : 'Disabled'} subtitle={`Checks every ${summary.data?.checkIntervalSeconds ?? 0}s`} variant={summary.data?.enabled ? 'success' : 'default'} />
-      </section>
-
-      <section className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-        <div className="glass-panel p-5">
-          <p className="section-title">Manual injection</p>
-          <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Coins aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Create economy alert</h2>
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <label className="block">
-              <span className="mb-2 block text-sm font-medium text-th-text">Type</span>
-              <input className="dune-input" name="alert-type" autoComplete="off" value={type} onChange={(event) => setType(event.target.value)} />
-            </label>
-            <label className="block">
-              <span className="mb-2 block text-sm font-medium text-th-text">Severity</span>
-              <select className="dune-input" value={severity} onChange={(event) => setSeverity(event.target.value as EconomyAlert['severity'])}>
-                <option value="info">Info</option>
-                <option value="warning">Warning</option>
-                <option value="critical">Critical</option>
-              </select>
-            </label>
-            <label className="block md:col-span-2">
-              <span className="mb-2 block text-sm font-medium text-th-text">Message</span>
-              <input className="dune-input" name="alert-message" autoComplete="off" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Flag suspicious market behavior&#x2026;" />
-            </label>
-            <label className="block md:col-span-2">
-              <span className="mb-2 block text-sm font-medium text-th-text">Details (JSON)</span>
-              <textarea className="dune-input min-h-[160px]" name="alert-details" autoComplete="off" spellCheck={false} value={detailsText} onChange={(event) => setDetailsText(event.target.value)} />
-            </label>
-          </div>
-          {formError ? <p className="mt-4 text-sm text-red-700 dark:text-red-300">{formError}</p> : null}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-th-text-m">
-            <span>Thresholds: {summary.data?.solariThreshold?.toLocaleString() ?? 0} Solari • {summary.data?.baseClaimThreshold ?? 0} claims</span>
-            <button type="button" className="dune-button" onClick={() => void handleCreateAlert()} disabled={submitting}>
-              <Coins aria-hidden="true" className="mr-2 h-4 w-4" /> {submitting ? 'Creating\u2026' : 'Create alert'}
-            </button>
-          </div>
-        </div>
-
+      <PageTitle title="Economy" hint="Review unusual activity and record incidents reported by players." />
+      <ApiError title="Couldn’t refresh economy totals" error={summary.error} onRetry={summary.refetch} />
+      {summary.data && <Readings items={[
+        ['Unacknowledged', summary.data.unacknowledgedAlerts],
+        ['Total alerts', summary.data.totalAlerts],
+        ['Monitoring', summary.data.enabled ? 'Enabled' : 'Disabled'],
+        ['Check interval', summary.data.checkIntervalSeconds + 's'],
+      ]} />}
+      <section className="grid items-start gap-6 xl:grid-cols-[1.2fr_1fr]">
         <div className="glass-panel overflow-hidden">
           <div className="border-b border-th-border-m/80 p-5">
             <p className="section-title">Anomaly feed</p>
             <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><BadgeAlert aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Economy alerts</h2>
           </div>
           <div className="divide-y divide-th-border-m/80">
+            <ApiError title="Couldn’t refresh alerts" error={alerts.error} onRetry={alerts.refetch} />
+            {alerts.loading && <p role="status" className="p-5">Loading alerts…</p>}
             {(alerts.data ?? []).map((alert) => (
               <div key={alert.id} className="flex flex-col gap-4 p-5 lg:flex-row lg:items-start lg:justify-between">
                 <div className="space-y-3">
@@ -164,15 +135,48 @@ export default function EconomyPage() {
                 </div>
               </div>
             ))}
-            {(alerts.data ?? []).length === 0 ? (
+            {!alerts.loading && !alerts.error && (alerts.data ?? []).length === 0 ? (
               <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 p-8 text-center">
                 <Coins aria-hidden="true" className="h-10 w-10 text-amber-600 dark:text-amber-300" />
                 <div>
-                  <h3 className="text-xl font-semibold text-th-text">No Economy alerts</h3>
-                  <p className="mt-2 max-w-xl text-th-text-m">Monitoring is active, but no anomalies have been recorded yet.</p>
+                  <h3 className="text-xl font-semibold text-th-text">No economy alerts</h3>
+                  <p className="mt-2 max-w-xl text-th-text-m">{summary.data?.enabled ? 'Monitoring is active. New anomalies will appear here.' : 'No alerts have been recorded.'}</p>
                 </div>
               </div>
             ) : null}
+          </div>
+        </div>
+        <div className="glass-panel p-5">
+          <p className="section-title">Manual reporting</p>
+          <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Coins aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Create economy alert</h2>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <label className="block">
+              <span className="mb-2 block text-sm font-medium text-th-text">Type</span>
+              <input className="dune-input" name="alert-type" autoComplete="off" value={type} onChange={(event) => setType(event.target.value)} />
+            </label>
+            <label className="block">
+              <span className="mb-2 block text-sm font-medium text-th-text">Severity</span>
+              <select className="dune-input" value={severity} onChange={(event) => setSeverity(event.target.value as EconomyAlert['severity'])}>
+                <option value="info">Info</option>
+                <option value="warning">Warning</option>
+                <option value="critical">Critical</option>
+              </select>
+            </label>
+            <label className="block md:col-span-2">
+              <span className="mb-2 block text-sm font-medium text-th-text">Message</span>
+              <input className="dune-input" name="alert-message" autoComplete="off" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Flag suspicious market behavior&#x2026;" />
+            </label>
+            <label className="block md:col-span-2">
+              <span className="mb-2 block text-sm font-medium text-th-text">Details (JSON)</span>
+              <textarea className="dune-input min-h-[160px]" name="alert-details" autoComplete="off" spellCheck={false} value={detailsText} onChange={(event) => setDetailsText(event.target.value)} />
+            </label>
+          </div>
+          {formError ? <p className="mt-4 text-sm text-red-700 dark:text-red-300">{formError}</p> : null}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-th-text-m">
+            {summary.data && <span>Thresholds: {summary.data?.solariThreshold?.toLocaleString() ?? 0} Solari • {summary.data?.baseClaimThreshold ?? 0} claims</span>}
+            <button type="button" className="dune-button" onClick={() => void handleCreateAlert()} disabled={submitting}>
+              <Coins aria-hidden="true" className="mr-2 h-4 w-4" /> {submitting ? 'Creating\u2026' : 'Create alert'}
+            </button>
           </div>
         </div>
       </section>

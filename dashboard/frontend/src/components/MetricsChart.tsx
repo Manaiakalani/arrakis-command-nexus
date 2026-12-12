@@ -93,7 +93,7 @@ export const MetricsChart = memo(function MetricsChart({
   const tooltipStyles = getTooltipStyles();
 
   return (
-    <div className="glass-panel p-5" role="img" aria-label={`${title} chart: ${series.map((s) => s.label).join(', ')}`}>
+    <div className="glass-panel p-5" role="group" aria-label={`${title} chart: ${series.map((s) => s.label).join(', ')}`}>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="section-title">Telemetry</p>
@@ -104,6 +104,7 @@ export const MetricsChart = memo(function MetricsChart({
           {ranges.map((range) => (
             <button
               key={range}
+              aria-pressed={selectedRange === range}
               type="button"
               onClick={() => onRangeChange?.(range)}
               className={selectedRange === range ? 'dune-button px-3 py-2 text-xs' : 'dune-button-muted px-3 py-2 text-xs'}

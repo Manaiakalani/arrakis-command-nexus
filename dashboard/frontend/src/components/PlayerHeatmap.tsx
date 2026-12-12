@@ -103,7 +103,7 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
             <p className="mt-2 text-sm text-th-text-m">Grid cells brighten as more players cluster together, weighted by session duration.</p>
           </div>
           <div className="flex items-center gap-3 text-sm text-th-text-m">
-            <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-amber-700 dark:text-amber-200">
+            <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-amber-900 dark:text-amber-200">
               <Users className="h-4 w-4" /> {normalizedPlayers.length} sampled
             </span>
           </div>
@@ -175,7 +175,7 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
                       style={{ backgroundColor: `rgba(251, 191, 36, ${Math.min(a + 0.3, 1).toFixed(2)})` }}
                     />
                     <div className="pointer-events-none absolute bottom-[calc(100%+0.5rem)] left-1/2 hidden min-w-max -translate-x-1/2 rounded-xl border border-amber-500/20 bg-th-bg/95 px-3 py-2 text-left text-xs text-th-text-s shadow-2xl group-hover:block">
-                      <p className="font-semibold text-amber-700 dark:text-amber-200">
+                      <p className="font-semibold text-amber-900 dark:text-amber-200">
                         {cell.count} player{cell.count === 1 ? '' : 's'}
                       </p>
                       <p className="mt-1 text-th-text-m">Avg. session {formatSessionDuration(cell.averageSessionSeconds)}</p>
@@ -190,8 +190,8 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
 
               {/* Empty state */}
               {cells.length === 0 ? (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
-                  <div className="rounded-full border border-amber-500/20 bg-amber-500/10 p-4 text-amber-600 dark:text-amber-300">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-th-bg/90 px-6 text-center">
+                  <div className="hidden sm:block rounded-full border border-amber-500/20 bg-amber-500/10 p-4 text-amber-600 dark:text-amber-300">
                     <LocateFixed className="h-6 w-6" />
                   </div>
                   <div>
@@ -203,35 +203,35 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
             </div>
 
             {/* Fixed overlay labels */}
-          <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full border border-amber-400/20 bg-th-bg/70 px-3 py-1 text-xs font-medium uppercase tracking-[0.24em] text-amber-700/90 dark:text-amber-200/90">
+          <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full border border-amber-400/20 bg-th-bg/95 px-3 py-1 text-xs font-medium uppercase tracking-[0.24em] text-amber-900 dark:text-amber-200">
             <Flame className="h-3.5 w-3.5" /> Weighted density
           </div>
-          <div className="pointer-events-none absolute bottom-4 left-4 rounded-full border border-th-border/80 bg-th-bg/70 px-2.5 py-1 text-[10px] text-th-text-m">
+          <div className="pointer-events-none absolute bottom-4 left-4 hidden sm:block rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-[10px] text-th-text-m">
             X: {Math.round(bounds.minX).toLocaleString()} to {Math.round(bounds.maxX).toLocaleString()} &bull; Y: {Math.round(bounds.minY).toLocaleString()} to {Math.round(bounds.maxY).toLocaleString()}
           </div>
 
           {/* Zoom controls + legend */}
           <div className="absolute bottom-4 right-4 flex items-center gap-2">
-            <span className="flex items-center gap-1.5 rounded-full border border-th-border/80 bg-th-bg/70 px-2.5 py-1 text-[10px] text-th-text-m">
+            <span className="flex items-center gap-1.5 rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-[10px] text-th-text-m">
               <span className="h-2 w-2 rounded-full bg-amber-500/30" /> Low
             </span>
-            <span className="flex items-center gap-1.5 rounded-full border border-th-border/80 bg-th-bg/70 px-2.5 py-1 text-[10px] text-th-text-m">
+            <span className="flex items-center gap-1.5 rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-[10px] text-th-text-m">
               <span className="h-2 w-2 rounded-full bg-amber-300" /> High
             </span>
             <span className="mx-1 h-4 w-px bg-th-border-m/40" />
             {zoom.scale > 1 ? (
-              <span className="rounded-full border border-th-border/80 bg-th-bg/70 px-2.5 py-1 text-[10px] text-th-text-m">
+              <span className="rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-[10px] text-th-text-m">
                 {Math.round(zoom.scale * 100)}%
               </span>
             ) : null}
-            <button type="button" onClick={zoom.zoomIn} className="rounded-full border border-th-border/80 bg-th-bg/70 p-1.5 text-th-text-m hover:bg-th-bg hover:text-th-text transition-colors" aria-label="Zoom in">
+            <button type="button" onClick={zoom.zoomIn} className="rounded-full border border-th-border/80 bg-th-bg/95 p-1.5 text-th-text-m hover:bg-th-bg hover:text-th-text transition-colors" aria-label="Zoom in">
               <Plus className="h-3.5 w-3.5" />
             </button>
-            <button type="button" onClick={zoom.zoomOut} className="rounded-full border border-th-border/80 bg-th-bg/70 p-1.5 text-th-text-m hover:bg-th-bg hover:text-th-text transition-colors" aria-label="Zoom out">
+            <button type="button" onClick={zoom.zoomOut} className="rounded-full border border-th-border/80 bg-th-bg/95 p-1.5 text-th-text-m hover:bg-th-bg hover:text-th-text transition-colors" aria-label="Zoom out">
               <Minus className="h-3.5 w-3.5" />
             </button>
             {zoom.scale > 1 ? (
-              <button type="button" onClick={zoom.resetZoom} className="rounded-full border border-th-border/80 bg-th-bg/70 p-1.5 text-th-text-m hover:bg-th-bg hover:text-th-text transition-colors" aria-label="Reset zoom">
+              <button type="button" onClick={zoom.resetZoom} className="rounded-full border border-th-border/80 bg-th-bg/95 p-1.5 text-th-text-m hover:bg-th-bg hover:text-th-text transition-colors" aria-label="Reset zoom">
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
             ) : null}

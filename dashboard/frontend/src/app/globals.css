@@ -5,7 +5,6 @@
 /* ── Light mode tokens ── */
 :root {
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --duration-fast: 150ms;
   --duration-normal: 200ms;
 
@@ -47,18 +46,18 @@
 
 /* ── Dark mode tokens ── */
 .dark {
-  --th-bg:        2 6 23;        /* slate-950 */
-  --th-bg-s:      15 23 42;      /* slate-900 */
-  --th-surface:   30 41 59;      /* slate-800 */
-  --th-surface-s: 15 23 42;      /* slate-900 */
-  --th-border:    51 65 85;      /* slate-700 */
-  --th-border-m:  30 41 59;      /* slate-800 */
+  --th-bg:        17 21 29;
+  --th-bg-s:      12 15 21;
+  --th-surface:   24 30 41;
+  --th-surface-s:  29 36 48;
+  --th-border:    57 65 79;
+  --th-border-m:  44 52 66;
   --th-text:      248 250 252;   /* slate-50 */
   --th-text-s:    203 213 225;   /* slate-300 */
-  --th-text-m:    148 163 184;   /* slate-400 */
+  --th-text-m:    163 175 194;
 
   /* Semantic accent tokens */
-  --th-accent: 252 211 77;            /* amber-300 for dark */
+  --th-accent: 249 191 104;
   --th-accent-success: 110 231 183;   /* emerald-300 */
   --th-accent-danger: 252 165 165;    /* red-300 */
 
@@ -75,7 +74,7 @@
   --scrollbar-thumb: rgba(245, 158, 11, 0.65);
   --scrollbar-track: rgba(15, 23, 42, 0.4);
   --grid-line: rgba(148, 163, 184, 0.06);
-  --glass-shadow: 0 20px 60px -24px rgba(15, 23, 42, 0.75);
+  --glass-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
 
   color-scheme: dark;
 }
@@ -119,11 +118,6 @@ html {
   [data-shell-main] {
     transition: none !important;
   }
-}
-
-html[data-sidebar-instant] [data-testid="sidebar"],
-html[data-sidebar-instant] [data-shell-main] {
-  transition: none !important;
 }
 
 body {
@@ -174,7 +168,7 @@ body {
 
 @layer components {
   .glass-panel {
-    @apply rounded-2xl border border-th-border/70 bg-th-surface/[0.78] backdrop-blur-xl;
+    @apply rounded-xl border border-th-border/70 bg-th-surface;
     box-shadow: var(--glass-shadow);
   }
 
@@ -184,55 +178,55 @@ body {
   }
 
   .section-title {
-    @apply text-sm font-semibold uppercase tracking-[0.24em] text-th-accent;
+    @apply text-sm font-semibold text-th-accent;
   }
 
   .dune-button {
-    @apply inline-flex min-h-[44px] items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15 px-4 py-2 text-sm font-semibold text-amber-700 dark:text-amber-200
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-lg border border-transparent bg-th-accent px-4 py-2 text-sm font-semibold text-th-bg
       transition-[color,background-color,border-color,box-shadow,transform]
       duration-[var(--duration-fast)]
       ease-[var(--ease-out-expo)]
-      hover:border-amber-400/50 hover:bg-amber-500/25
+      enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60
       active:scale-[0.97]
-      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-th-accent focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
   }
 
   .dune-button-secondary {
-    @apply inline-flex min-h-[44px] items-center justify-center rounded-xl border border-th-border bg-th-surface/70 px-4 py-2 text-sm font-semibold text-th-text
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-lg border border-th-border bg-th-surface/70 px-4 py-2 text-sm font-semibold text-th-text
       transition-[color,background-color,border-color,box-shadow,transform]
       duration-[var(--duration-fast)]
       ease-[var(--ease-out-expo)]
       hover:border-th-border hover:bg-th-surface
       active:scale-[0.97]
-      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-th-accent focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
   }
 
   .dune-button-muted {
-    @apply inline-flex min-h-[44px] items-center justify-center rounded-xl border border-th-border bg-th-surface-s/70 px-4 py-2 text-sm font-medium text-th-text
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-lg border border-th-border bg-th-surface-s/70 px-4 py-2 text-sm font-medium text-th-text
       transition-[color,background-color,border-color,box-shadow,transform]
       duration-[var(--duration-fast)]
       ease-[var(--ease-out-expo)]
       hover:border-th-border hover:bg-th-surface
       active:scale-[0.97]
-      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-th-accent focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
   }
 
   .dune-input {
-    @apply w-full min-h-[44px] rounded-xl border border-th-border bg-th-surface-s/70 px-4 py-2.5 text-sm text-th-text
+    @apply w-full min-h-[44px] rounded-lg border border-th-border bg-th-surface-s/70 px-4 py-2.5 text-sm text-th-text
       outline-none ring-0
       transition-[color,background-color,border-color,box-shadow]
       duration-[var(--duration-normal)]
       placeholder:text-th-text-m
       focus:border-amber-400/60 focus:bg-th-surface
-      focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
+      focus-visible:ring-2 focus-visible:ring-th-accent focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
   }
 
   .dune-focus {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-th-accent focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
   }
 
   .header-chip {
-    @apply inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-th-border/80 bg-th-surface-s/70 px-3 text-xs font-medium leading-none text-th-text-s;
+    @apply inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-th-text-s sm:px-2;
   }
 
   .header-chip-icon {
@@ -249,12 +243,34 @@ body {
   textarea,
   [role="button"],
   [tabindex]:not([tabindex="-1"]) {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-th-accent focus-visible:ring-offset-2 focus-visible:ring-offset-th-bg;
   }
 }
 
 @layer utilities {
   .sand-glow {
     box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.1), 0 0 30px rgba(245, 158, 11, 0.15);
+  }
+}
+
+/* Keep the illustrated horizon clear of the overview readings. */
+.arrakis-horizon {
+  background: linear-gradient(90deg, rgb(var(--th-surface)) 49%, rgb(var(--th-surface) / .95) 58%, transparent 78%),
+    url('/arrakis-horizon.svg') right center / auto 100% no-repeat, rgb(var(--th-surface));
+}
+@media (max-width: 79.99rem) {
+  .arrakis-horizon {
+    background-image: linear-gradient(90deg, rgb(var(--th-surface)) 42%, rgb(var(--th-surface) / .92) 75%, transparent),
+      url('/arrakis-horizon.svg');
+    background-position: center, right -4rem center;
+  }
+}
+@media (max-width: 39.99rem) {
+  .arrakis-horizon {
+    padding-top: 5rem;
+    background-image: linear-gradient(to top, rgb(var(--th-surface)) calc(100% - 6rem), transparent calc(100% - 2rem)),
+      url('/arrakis-horizon.svg');
+    background-position: center, right top;
+    background-size: cover, 100% auto;
   }
 }

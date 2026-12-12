@@ -27,15 +27,14 @@ export const StatusCard = memo(function StatusCard({ icon: Icon, title, value, s
 
   return (
     <div className={cn('glass-panel relative min-w-0 overflow-hidden p-5 transition-[border-color,box-shadow] duration-200', variantClasses[variant])}>
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/60 to-transparent" />
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-[0.22em] text-th-text-m">{title}</p>
-          <p className="mt-3 break-words text-3xl font-semibold tabular-nums leading-tight">{value}</p>
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-th-text-s">{title}</p>
+          <p className="mt-2 wrap-anywhere text-2xl font-semibold tabular-nums leading-tight">{value}</p>
           {subtitle ? <p className="mt-2 text-sm text-th-text-m">{subtitle}</p> : null}
         </div>
-        <div className="rounded-2xl border border-th-border/30 dark:border-white/5 bg-th-bg/40 p-3 text-th-accent shadow-dune">
-          <Icon className="h-6 w-6" aria-hidden="true" />
+        <div className="shrink-0 text-th-accent">
+          <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
       </div>
       {trend ? (

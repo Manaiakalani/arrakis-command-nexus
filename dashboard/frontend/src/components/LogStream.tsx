@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { List, useListRef } from 'react-window';
 import type { RowComponentProps } from 'react-window';
 
+import { Modal } from '@/components/Modal';
 import { apiClient } from '@/lib/api';
 import { useSSE } from '@/hooks/useSSE';
 import { useNow } from '@/lib/now';
@@ -13,12 +14,12 @@ import { cn, friendlyServiceName } from '@/lib/utils';
 
 const severityClasses: Record<Severity, string> = {
   ERROR: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
-  WARN: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-200',
-  INFO: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+  WARN: 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200',
+  INFO: 'border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300',
   DEBUG: 'border-th-border bg-th-surface text-th-text-s',
 };
 
-const ROW_HEIGHT = 36;
+const ROW_HEIGHT = 40;
 const MAX_BUFFER = 2000;
 
 function parseLogEvent(raw: unknown): LogEvent {
@@ -57,24 +58,28 @@ interface LogStreamProps {
 
 interface LogRowProps {
   messages: LogEvent[];
+  compact: boolean;
+  inspect: (entry: LogEvent) => void;
 }
 
-function LogRow({ index, style, messages, ariaAttributes }: RowComponentProps<LogRowProps>) {
+function LogRow({ index, style, messages, compact, inspect, ariaAttributes }: RowComponentProps<LogRowProps>) {
   const entry = messages[index];
   return (
-    <div style={style} {...ariaAttributes} className="flex items-center border-b border-th-border-m/40 hover:bg-th-surface-s/60 px-2">
-      <span className="w-[6.5rem] shrink-0 whitespace-nowrap tabular-nums text-th-text-m">{new Date(entry.timestamp).toLocaleTimeString()}</span>
-      <span className="w-[4.5rem] shrink-0 px-1">
-        <span className={cn('inline-block w-[3.5rem] text-center rounded border px-1 py-0.5 text-[10px] font-bold uppercase', severityClasses[entry.level])}>{entry.level}</span>
-      </span>
-      <span className="w-[8rem] shrink-0 truncate whitespace-nowrap text-th-text-m">{friendlyServiceName(entry.service)}</span>
-      <span className="min-w-0 flex-1 truncate text-th-text-s">{entry.message}</span>
+    <div style={style} {...ariaAttributes}>
+      <button type="button" onClick={() => inspect(entry)} aria-haspopup="dialog"
+        className={cn('dune-focus grid h-full w-full items-center gap-x-2 border-b border-th-border-m/40 px-2 text-left hover:bg-th-surface-s',
+          compact ? 'grid-cols-[auto_auto_minmax(0,1fr)] py-1' : 'grid-cols-[6.5rem_4rem_8rem_minmax(0,1fr)]')}>
+        <span className="whitespace-nowrap tabular-nums text-th-text-m">{new Date(entry.timestamp).toLocaleTimeString()}</span>
+        <span className={cn('rounded border px-1 py-0.5 text-center text-[10px] font-bold uppercase', severityClasses[entry.level])}>{entry.level}</span>
+        <span className="truncate text-th-text-m">{friendlyServiceName(entry.service)}</span>
+        <span className={cn('truncate text-th-text-s', compact && 'col-span-full')}>{entry.message}</span>
+      </button>
     </div>
   );
 }
 
 export function LogStream({ endpoint, selectedService: controlledService, onServiceChange, services, externalSearch, timeRangeMs }: LogStreamProps) {
-  const now = useNow(1000);
+  const now = useNow(10_000);
   const [uncontrolledService, setUncontrolledService] = useState('all');
   const [query, setQuery] = useState('');
   const [autoScroll, setAutoScroll] = useState(true);
@@ -82,6 +87,8 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
   const [sseMessages, setSseMessages] = useState<LogEvent[]>([]);
   const listRef = useListRef(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const [selectedEntry, inspect] = useState<LogEvent | null>(null);
   const [listHeight, setListHeight] = useState(500);
 
   const handleEvent = useCallback((event: { type: string; data: unknown }) => {
@@ -99,12 +106,14 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
     const observer = new ResizeObserver((entries) => {
       const height = entries[0]?.contentRect.height;
       if (height) setListHeight(height);
+      if (entries[0]) setCompact(entries[0].contentRect.width < 600);
     });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
   // Fetch initial log tail on mount
+  const [historyStatus, setHistoryStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const seeded = useRef(false);
   useEffect(() => {
     if (seeded.current) return;
@@ -113,6 +122,7 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
       try {
         const containers = await apiClient.getServices();
         const running = containers.filter((s) => s.status === 'healthy' || s.status === 'starting').map((s) => s.name);
+        let failed = 0;
         const results = await Promise.all(
           running.slice(0, 10).map(async (svc) => {
             try {
@@ -125,14 +135,16 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
                 message: e.message ?? '',
               }));
             } catch {
+              failed++;
               return [];
             }
           }),
         );
         const all = results.flat().sort((a, b) => a.timestamp.localeCompare(b.timestamp));
         setSeedLogs(all);
+        setHistoryStatus(failed && failed === results.length ? 'failed' : 'ready');
       } catch {
-        // Silently fail — SSE will still provide live logs
+        setHistoryStatus('failed');
       }
     };
     void fetchInitial();
@@ -150,11 +162,11 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
   }, [allMessages, services]);
 
   const visibleMessages = useMemo(() => {
-    const combinedQuery = externalSearch || query;
+    const combinedQuery = (externalSearch || query).toLowerCase();
     const cutoff = timeRangeMs && timeRangeMs > 0 ? now - timeRangeMs : 0;
     return allMessages.filter((message) => {
       const matchesService = selectedService === 'all' || message.service === selectedService;
-      const matchesQuery = combinedQuery.length === 0 || `${message.message} ${message.service}`.toLowerCase().includes(combinedQuery.toLowerCase());
+      const matchesQuery = combinedQuery.length === 0 || `${message.message} ${message.service}`.toLowerCase().includes(combinedQuery);
       const matchesTime = cutoff === 0 || new Date(message.timestamp).getTime() >= cutoff;
       return matchesService && matchesQuery && matchesTime;
     });
@@ -162,9 +174,9 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
-    if (!autoScroll || !listRef.current || visibleMessages.length === 0) return;
+    if (selectedEntry || !autoScroll || !listRef.current || visibleMessages.length === 0) return;
     listRef.current.scrollToRow({ index: visibleMessages.length - 1, align: 'end' });
-  }, [autoScroll, visibleMessages.length, listRef]);
+  }, [autoScroll, visibleMessages.length, listRef, selectedEntry, compact]);
 
   const setService = useCallback((service: string) => {
     onServiceChange?.(service);
@@ -175,6 +187,16 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
 
   return (
     <div className="glass-panel overflow-hidden">
+      {selectedEntry && (
+        <Modal labelledBy="log-entry-title" onCancel={() => inspect(null)}>
+          <div className="glass-panel w-full max-w-2xl p-5 [overflow-wrap:anywhere]">
+            <h3 id="log-entry-title" className="text-lg font-semibold">{selectedEntry.service}</h3>
+            <p className="mt-1 text-sm text-th-text-m">{selectedEntry.level} · {new Date(selectedEntry.timestamp).toLocaleString()}</p>
+            <pre className="my-5 max-h-[50dvh] overflow-y-auto whitespace-pre-wrap rounded-lg bg-th-bg p-3 text-sm">{selectedEntry.message}</pre>
+            <button type="button" className="dune-button-muted" onClick={() => inspect(null)}>Close</button>
+          </div>
+        </Modal>
+      )}
       <div className="border-b border-th-border-m/80 p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2">
@@ -186,7 +208,7 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
                 className={cn(
                   'inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-semibold transition-[color,background-color,border-color] dune-focus',
                   selectedService === service
-                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-200'
+                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
                     : 'border-th-border bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',
                 )}
               >
@@ -218,14 +240,19 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
             listRef={listRef}
             style={{ height: listHeight, width: '100%' }}
             rowCount={visibleMessages.length}
-            rowHeight={ROW_HEIGHT}
+            rowHeight={compact ? 64 : ROW_HEIGHT}
             rowComponent={LogRow}
-            rowProps={{ messages: visibleMessages }}
+            rowProps={{ messages: visibleMessages, compact, inspect }}
             overscanCount={20}
           />
         ) : (
-          <div className="flex min-h-[320px] items-center justify-center text-th-text-m">
-            {status === 'connecting' ? 'Connecting to log stream\u2026' : seedLogs.length === 0 ? 'Loading initial logs\u2026' : 'No matching log events.'}
+          <div className="flex min-h-[320px] items-center justify-center p-5 text-center text-th-text-m">
+            <span role="status">
+              {allMessages.length ? 'No matching log events.'
+                : historyStatus === 'loading' ? 'Loading initial logs…'
+                : historyStatus === 'failed' ? 'Log history unavailable. Check service connectivity.'
+                : status === 'open' ? 'Waiting for log events…' : 'No history available. Live stream disconnected.'}
+            </span>
           </div>
         )}
       </div>

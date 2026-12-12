@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from db.database import SessionLocal
+from services.discord_embed import notification_payload
 
 import httpx
 from sqlalchemy import select
@@ -34,13 +35,6 @@ class DiscordService:
         # container restarts; surfaces real send activity in the dashboard
         # without requiring a DB schema migration.
         self._stats: dict[int, dict[str, Any]] = {}
-        self._colors = {
-            "start": 0x2ECC71,
-            "stop": 0xE74C3C,
-            "crash": 0xE67E22,
-            "player": 0x3498DB,
-            "test": 0x9B59B6,
-        }
         self._event_flags = {
             "start": "notify_start",
             "stop": "notify_stop",
@@ -105,7 +99,7 @@ class DiscordService:
                     "event": "test",
                     "message": message,
                     "url": webhook.url,
-                    "payload": self._build_payload("test", "Dune Dashboard Test", message),
+                    "payload": notification_payload("test", "Webhook connection test", message),
                 }
             ):
                 queued += 1
@@ -121,7 +115,7 @@ class DiscordService:
                     "event": event_type,
                     "message": message,
                     "url": webhook.url,
-                    "payload": self._build_payload(event_type, title, message),
+                    "payload": notification_payload(event_type, title, message),
                 }
             ):
                 queued += 1
@@ -133,7 +127,6 @@ class DiscordService:
     async def enqueue(self, event_type: str, message: str, title: str | None = None) -> int:
         async with SessionLocal() as session:
             webhooks = await self._select_targets(session, event_type=event_type)
-            rendered_title = title or f"Dune Dashboard {event_type.title()}"
             queued = 0
             for webhook in webhooks:
                 if self._enqueue_job(
@@ -142,7 +135,7 @@ class DiscordService:
                         "event": event_type,
                         "message": message,
                         "url": webhook.url,
-                        "payload": self._build_payload(event_type, rendered_title, message),
+                        "payload": notification_payload(event_type, title, message),
                     }
                 ):
                     queued += 1
@@ -188,17 +181,6 @@ class DiscordService:
         if not flag:
             return webhooks
         return [webhook for webhook in webhooks if getattr(webhook, "enabled", True) and getattr(webhook, flag, False)]
-
-    def _build_payload(self, event_type: str, title: str, message: str) -> dict[str, Any]:
-        return {
-            "embeds": [
-                {
-                    "title": title,
-                    "description": message,
-                    "color": self._colors.get(event_type, self._colors["player"]),
-                }
-            ]
-        }
 
     async def _dispatch_loop(self) -> None:
         while True:

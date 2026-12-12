@@ -28,7 +28,7 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
   const [ascending, setAscending] = useState(true);
 
   const filtered = useMemo(() => {
-    const lowered = query.toLowerCase();
+    const lowered = query.trim().toLowerCase();
     const next = players.filter((player) => {
       return [player.name, player.steamId, player.map].some((value) => value.toLowerCase().includes(lowered));
     });
@@ -72,9 +72,9 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
           />
         </div>
       </div>
-      <div className="min-w-0 overflow-x-auto">
+      {filtered.length > 0 && <div className="min-w-0 overflow-x-auto">
         <table className="min-w-full divide-y divide-th-border-m text-left text-sm">
-          <thead className="bg-th-surface-s/50 text-xs uppercase tracking-[0.2em] text-th-text-m">
+          <thead className="bg-th-surface-s/50 text-xs text-th-text-m">
             <tr>
               {onToggleSelect && (
                 <th className="w-10 px-3 py-4 font-medium">
@@ -125,7 +125,7 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
                       >
                         <ShieldX className="mr-1.5 h-3.5 w-3.5" /> Kick
                       </button>
-                      <button type="button" className="dune-button px-3 py-2 text-xs" onClick={() => onBan?.(player)}>
+                      <button type="button" className="dune-button-muted px-3 py-2 text-xs text-th-accent-danger" onClick={() => onBan?.(player)}>
                         <Ban className="mr-1.5 h-3.5 w-3.5" /> Ban
                       </button>
                     </div>
@@ -134,9 +134,13 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
               ))}
           </tbody>
         </table>
-      </div>
+      </div>}
       {filtered.length === 0 ? (
-        <p className="px-5 py-12 text-center text-th-text-m">No players match the current search. The sands are quiet right now.</p>
+        <p className="px-5 py-12 text-center text-th-text-m" role="status">
+          {query.trim() ? (
+            <>No matching players. <button type="button" className="min-h-11 text-th-accent underline" onClick={() => setQuery('')}>Clear search</button></>
+          ) : 'No players online. New connections will appear here automatically.'}
+        </p>
       ) : null}
     </div>
   );

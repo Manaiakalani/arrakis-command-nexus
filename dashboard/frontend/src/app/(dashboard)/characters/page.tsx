@@ -1,5 +1,6 @@
 'use client';
 
+import { PageTitle, Readings } from '@/components/Workspace';
 import {
   AlertTriangle,
   Backpack,
@@ -8,7 +9,6 @@ import {
   Coins,
   Droplets,
   Flame,
-  Heart,
   Loader2,
   MapPin,
   Package,
@@ -17,11 +17,9 @@ import {
   Save,
   Search,
   Server,
-  Shield,
-  Swords,
   UserCog,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -200,9 +198,9 @@ export default function CharactersPage() {
   }, [characters.data, search]);
 
   const availableCategories = useMemo<CategoryKey[]>(() => {
-    const categories = schema.data?.summary.categories ?? initialSchema.summary.categories;
+    const categories = schema.data?.summary?.categories ?? initialSchema.summary.categories;
     return categories.filter((category): category is CategoryKey => category in categoryMeta);
-  }, [schema.data?.summary.categories]);
+  }, [schema.data?.summary?.categories]);
 
   const fieldsByCategory = useMemo(() => {
     return (schema.data?.stats ?? []).reduce<Record<CategoryKey, CharacterStatField[]>>(
@@ -275,7 +273,7 @@ export default function CharactersPage() {
   const loadingCharacter = Boolean(selectedId) && loadedId !== selectedId;
   const activeFields = fieldsByCategory[activeCategory] ?? [];
   const selectedSource = selectedCharacter?.source ?? 'unknown';
-  const mutationsEnabled = schema.data?.summary.mutationsEnabled ?? false;
+  const mutationsEnabled = schema.data?.summary?.mutationsEnabled ?? false;
   const isEmpty = (characters.data ?? []).length === 0;
 
   const handleReset = async () => {
@@ -523,84 +521,30 @@ export default function CharactersPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center gap-3">
-        <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300">
-          <UserCog className="h-5 w-5" aria-hidden="true" />
-        </div>
-        <div>
-          <h2 className="text-2xl font-semibold text-th-text">Characters</h2>
-          <p className="text-sm text-th-text-m">Inspect and edit player characters from the game database.</p>
-        </div>
-      </div>
-      <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-        <div className="metric-card">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="section-title">Roster</p>
-              <p className="mt-1 text-3xl font-semibold text-th-text">{characters.data?.length ?? 0}</p>
-              <p className="mt-2 text-sm text-th-text-m">Detected characters from the game DB or the safe mock fallback.</p>
-            </div>
-            <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300">
-              <UserCog className="h-6 w-6" />
-            </div>
-          </div>
-        </div>
-        <div className="metric-card">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="section-title">Editable stats</p>
-              <p className="mt-1 text-3xl font-semibold text-th-text">{schema.data?.summary.editableStats ?? 0}</p>
-              <p className="mt-2 text-sm text-th-text-m">Organized into {availableCategories.length} category views.</p>
-            </div>
-            <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300">
-              <Swords className="h-6 w-6" />
-            </div>
-          </div>
-        </div>
-        <div className="metric-card">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="section-title">Mutation mode</p>
-              <p className="mt-1 text-3xl font-semibold text-th-text">{mutationsEnabled ? 'Live' : 'Safe'}</p>
-              <p className="mt-2 text-sm text-th-text-m">Writes require DUNE_ADMIN_MUTATIONS_ENABLED=true.</p>
-            </div>
-            <div className={cn('rounded-2xl p-3', mutationsEnabled ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-600 dark:text-amber-300')}>
-              <AlertTriangle className="h-6 w-6" />
-            </div>
-          </div>
-        </div>
-        <div className="metric-card">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="section-title">Selected source</p>
-              <p className="mt-1 text-3xl font-semibold capitalize text-th-text">{selectedSource}</p>
-              <p className="mt-2 text-sm text-th-text-m">Showing {selectedCharacter?.table ?? 'no active character yet'}.</p>
-            </div>
-            <div className="rounded-2xl bg-th-surface-s/70 p-3 text-th-text-s">
-              <Flame className="h-6 w-6" />
-            </div>
-          </div>
-        </div>
-      </section>
-
+    <div className="space-y-6">
+      <PageTitle title="Characters" hint="Choose a character to inspect stats, manage inventory or grant items." />
+      <Readings items={[
+        ['Roster', characters.data?.length],
+        ['Editing', mutationsEnabled ? 'Live' : 'Read only'],
+        ['Editable stats', schema.data?.summary?.editableStats],
+        ['Selected source', selectedCharacter ? selectedSource : '—'],
+      ]} />
       {!mutationsEnabled ? (
-        <div className="rounded-3xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm text-amber-800 dark:text-amber-100">
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm text-amber-800 dark:text-amber-100">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
             <div>
-              <p className="font-semibold text-amber-700 dark:text-amber-200">Character editing is in safe preview mode.</p>
-              <p className="mt-1 text-amber-800/80 dark:text-amber-100/80">Fields, schema, and DB discovery are live, but saving remains disabled until DUNE_ADMIN_MUTATIONS_ENABLED is set to true.</p>
+              <p className="font-semibold text-amber-800 dark:text-amber-200">Character editing is in safe preview mode.</p>
+              <p className="mt-1 text-amber-800 dark:text-amber-100/80">You can inspect characters. Saving requires <code className="break-all">DUNE_ADMIN_MUTATIONS_ENABLED</code> on the server.</p>
             </div>
           </div>
         </div>
       ) : null}
 
-      <section className="grid gap-8 xl:grid-cols-[0.8fr_1.2fr]">
+      <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="glass-panel overflow-hidden">
           <div className="border-b border-th-border-m/80 p-5">
-            <p className="section-title">Character roster</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Search className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Search and Select</h2>
+            <h2 className="text-xl font-semibold">Character roster</h2>
             <label className="relative mt-4 block">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-th-text-m" />
               <input
@@ -612,17 +556,17 @@ export default function CharactersPage() {
             </label>
           </div>
 
-          {characters.error ? <p className="px-5 pt-5 text-sm text-red-700 dark:text-red-300">{characters.error.message}</p> : null}
+          {characters.error ? <p className="px-5 pt-5 text-sm text-red-800 dark:text-red-300">{characters.error.message}</p> : null}
 
-          <div className="max-h-[720px] space-y-4 overflow-y-auto p-5">
+          <div className="max-h-[45vh] xl:max-h-[720px] space-y-4 overflow-y-auto p-5">
             {characters.loading && (characters.data ?? []).length === 0 ? (
-              <div className="flex items-center justify-center gap-3 rounded-3xl border border-th-border-m/80 bg-th-bg/30 px-4 py-12 text-th-text-m">
-                <Loader2 className="h-5 w-5 animate-spin" /> Loading characters\u2026
+              <div className="flex items-center justify-center gap-3 rounded-xl border border-th-border-m/80 bg-th-bg/30 px-4 py-12 text-th-text-m">
+                <Loader2 className="h-5 w-5 animate-spin" /> Loading characters…
               </div>
             ) : null}
 
-            {isEmpty ? (
-              <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 rounded-3xl border border-th-border-m/80 bg-th-bg/30 p-8 text-center">
+            {isEmpty && !characters.error ? (
+              <div className="flex min-h-40 flex-col items-center justify-center gap-4 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-8 text-center">
                 <UserCog className="h-10 w-10 text-amber-600 dark:text-amber-300" />
                 <div>
                   <h3 className="text-xl font-semibold text-th-text">No characters discovered</h3>
@@ -632,7 +576,7 @@ export default function CharactersPage() {
             ) : null}
 
             {!isEmpty && filteredCharacters.length === 0 ? (
-              <div className="rounded-3xl border border-th-border-m/80 bg-th-bg/30 px-4 py-12 text-center text-th-text-m">No characters matched your filter.</div>
+              <div className="rounded-xl border border-th-border-m/80 bg-th-bg/30 px-4 py-12 text-center text-th-text-m">No characters matched your filter.</div>
             ) : null}
 
             {filteredCharacters.map((character) => {
@@ -647,7 +591,7 @@ export default function CharactersPage() {
                     setSaveState(null);
                   }}
                   className={cn(
-                    'w-full rounded-3xl border p-4 text-left transition-[color,background-color,border-color,box-shadow] dune-focus',
+                    'w-full rounded-xl border p-4 text-left transition-[color,background-color,border-color,box-shadow] dune-focus',
                     active
                       ? 'border-amber-500/40 bg-amber-500/10 shadow-dune'
                       : 'border-th-border-m/80 bg-th-bg/30 hover:border-th-border hover:bg-th-surface-s/60',
@@ -661,7 +605,7 @@ export default function CharactersPage() {
                         {character.id}
                       </p>
                     </div>
-                    <span className={cn('shrink-0 rounded-full border px-3 py-1 text-[11px] uppercase tracking-[0.2em]', character.source === 'mock' ? 'border-sky-500/20 bg-sky-500/10 text-sky-200' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200')}>
+                    <span className={cn('shrink-0 rounded-full border px-3 py-1 text-[11px] uppercase tracking-[0.2em]', character.source === 'mock' ? 'border-sky-500/20 bg-sky-500/10 text-sky-200' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200')}>
                       {character.source}
                     </span>
                   </div>
@@ -676,8 +620,8 @@ export default function CharactersPage() {
           </div>
         </div>
 
-        <div className="space-y-8">
-          <div className="glass-panel p-5">
+        <div className="space-y-6">
+          <div hidden={isEmpty && !selectedId} className="glass-panel p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
                 <p className="section-title">Character editor</p>
@@ -698,15 +642,15 @@ export default function CharactersPage() {
               </div>
             </div>
 
-            {characterError ? <p className="mt-4 text-sm text-red-700 dark:text-red-300">{characterError}</p> : null}
+            {characterError ? <p className="mt-4 text-sm text-red-800 dark:text-red-300">{characterError}</p> : null}
             {saveState ? (
-              <div className={cn('mt-4 rounded-2xl border px-4 py-3 text-sm', saveState.tone === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200' : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-200')}>
+              <div className={cn('mt-4 rounded-2xl border px-4 py-3 text-sm', saveState.tone === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200' : 'border-red-500/30 bg-red-500/10 text-red-800 dark:text-red-200')}>
                 {saveState.message}
               </div>
             ) : null}
 
             {!selectedCharacter ? (
-              <div className="mt-6 flex min-h-[360px] flex-col items-center justify-center gap-4 rounded-3xl border border-dashed border-th-border/80 bg-th-bg/25 p-8 text-center text-th-text-m">
+              <div className="mt-6 flex min-h-40 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-th-border/80 bg-th-bg/25 p-8 text-center text-th-text-m">
                 <UserCog className="h-10 w-10 text-amber-600 dark:text-amber-300" />
                 <div>
                   <h3 className="text-xl font-semibold text-th-text">Select a Character</h3>
@@ -726,7 +670,7 @@ export default function CharactersPage() {
                         type="button"
                         onClick={() => setActiveCategory(category)}
                         className={cn(
-                          'rounded-3xl border px-4 py-4 text-left transition-[color,background-color,border-color] dune-focus',
+                          'rounded-xl border px-4 py-4 text-left transition-[color,background-color,border-color] dune-focus',
                           isActive ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-100' : 'border-th-border-m/80 bg-th-bg/30 text-th-text-s hover:border-th-border hover:bg-th-surface-s/60',
                         )}
                       >
@@ -743,7 +687,7 @@ export default function CharactersPage() {
                   })}
                 </div>
 
-                <div className="mt-6 rounded-3xl border border-th-border-m/80 bg-th-bg/30 p-5">
+                <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
                   <div className="flex items-center gap-3">
                     {(() => {
                       const Icon = categoryMeta[activeCategory].icon;
@@ -775,15 +719,14 @@ export default function CharactersPage() {
             )}
           </div>
 
-          <div className="glass-panel p-5">
-            <p className="section-title">Schema summary</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><BookOpen className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Editable Stat Layout</h2>
+          <details className="glass-panel p-5">
+            <summary className="dune-focus cursor-pointer font-semibold">Editable stats by category</summary>
             <div className="mt-5 grid gap-3 md:grid-cols-2">
               {availableCategories.map((category) => {
                 const meta = categoryMeta[category];
                 const Icon = meta.icon;
                 return (
-                  <div key={category} className="rounded-3xl border border-th-border-m/80 bg-th-bg/30 p-4">
+                  <div key={category} className="rounded-xl border border-th-border-m/80 bg-th-bg/30 p-4">
                     <div className="flex items-center gap-3">
                       <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300">
                         <Icon className="h-5 w-5" />
@@ -804,7 +747,7 @@ export default function CharactersPage() {
                 );
               })}
             </div>
-          </div>
+          </details>
 
           {selectedCharacter && mutationsEnabled ? (
             <div className="glass-panel p-5">
@@ -819,7 +762,7 @@ export default function CharactersPage() {
               </div>
 
               {granting && grantingLabel ? (
-                <div className="mt-4 flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-200" aria-live="polite">
+                <div className="mt-4 flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200" aria-live="polite">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   Granting {grantingLabel}…
                 </div>
@@ -827,9 +770,9 @@ export default function CharactersPage() {
 
               {grantResult ? (
                 <div className={cn('mt-4 rounded-2xl border px-4 py-3 text-sm',
-                  grantResult.tone === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200'
+                  grantResult.tone === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
                   : grantResult.tone === 'staged' ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'
-                  : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-200')}
+                  : 'border-red-500/30 bg-red-500/10 text-red-800 dark:text-red-200')}
                   aria-live="polite"
                 >
                   <div className="flex items-start gap-2">
@@ -890,7 +833,7 @@ export default function CharactersPage() {
                 onSetHealth={(hp) => void handleSetHealth(hp)}
               />
 
-              <div className="mt-6 rounded-3xl border border-th-border-m/80 bg-th-bg/30 p-5">
+              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
                 <p className="text-sm font-semibold text-th-text">Custom item grant</p>
                 <p className="mt-1 text-xs text-th-text-m">Enter any item template ID. Search below to find valid IDs.</p>
                 <div className="mt-3 grid gap-3 md:grid-cols-[1fr_auto_auto]">
@@ -919,7 +862,7 @@ export default function CharactersPage() {
                 </div>
               </div>
 
-              <div className="mt-6 rounded-3xl border border-th-border-m/80 bg-th-bg/30 p-5">
+              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-semibold text-th-text">Item Template Search</p>
@@ -1007,7 +950,7 @@ export default function CharactersPage() {
                 ) : null}
               </div>
 
-              <div className="mt-6 rounded-3xl border border-th-border-m/80 bg-th-bg/30 p-5">
+              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <Backpack className="h-5 w-5 text-amber-600 dark:text-amber-300" />
@@ -1073,7 +1016,7 @@ export default function CharactersPage() {
                 ) : null}
               </div>
 
-              <div className="mt-6 rounded-3xl border border-th-border-m/80 bg-th-bg/30 p-5">
+              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
                 <div className="flex items-center gap-3">
                   <MapPin className="h-5 w-5 text-amber-600 dark:text-amber-300" />
                   <div>
@@ -1124,7 +1067,7 @@ export default function CharactersPage() {
                   </div>
                   <p className="mt-2 text-xs text-th-text-m">Player must relog for teleport to take effect. Rotation is preserved.</p>
                   {teleportResult ? (
-                    <div className={cn('mt-3 rounded-2xl border px-4 py-3 text-sm', teleportResult.tone === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200' : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-200')}>
+                    <div className={cn('mt-3 rounded-2xl border px-4 py-3 text-sm', teleportResult.tone === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200' : 'border-red-500/30 bg-red-500/10 text-red-800 dark:text-red-200')}>
                       {teleportResult.message}
                     </div>
                   ) : null}

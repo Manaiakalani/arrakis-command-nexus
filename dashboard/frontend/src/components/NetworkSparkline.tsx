@@ -1,7 +1,6 @@
 'use client';
 
-import { memo, useId, useMemo } from 'react';
-import { Area, AreaChart, ResponsiveContainer } from 'recharts';
+import { memo } from 'react';
 
 import type { MetricsPoint } from '@/lib/types';
 
@@ -10,35 +9,24 @@ interface NetworkSparklineProps {
   height?: number;
 }
 
+// Use one scale for both directions. A simple sparkline needs no chart runtime.
 export const NetworkSparkline = memo(function NetworkSparkline({ history, height = 64 }: NetworkSparklineProps) {
-  const gradientPrefix = useId().replace(/:/g, '');
-  const data = useMemo(
-    () =>
-      history.map((point) => ({
-        inbound: point.networkInMbps,
-        outbound: point.networkOutMbps,
-      })),
-    [history],
-  );
+  const peak = history.reduce((max, point) =>
+    Math.max(max, point.networkInMbps ?? 0, point.networkOutMbps ?? 0), 0) || 1;
+  const points = (field: 'networkInMbps' | 'networkOutMbps') => history.map((item, index) => {
+    const x = (index / (history.length - 1)) * 100;
+    const y = 96 - (Math.max(0, item[field] ?? 0) / peak) * 90;
+    return `${x},${y}`;
+  }).join(' ');
+
+  if (history.length < 2) return <p className="text-xs text-th-text-m">Waiting for more network readings…</p>;
 
   return (
-    <div style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 4, right: 0, bottom: 4, left: 0 }}>
-          <defs>
-            <linearGradient id={`${gradientPrefix}-in`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.45} />
-              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.02} />
-            </linearGradient>
-            <linearGradient id={`${gradientPrefix}-out`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#fdba74" stopOpacity={0.42} />
-              <stop offset="95%" stopColor="#fdba74" stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-          <Area type="monotone" dataKey="inbound" stroke="#f59e0b" fill={`url(#${gradientPrefix}-in)`} strokeWidth={2} dot={false} />
-          <Area type="monotone" dataKey="outbound" stroke="#fdba74" fill={`url(#${gradientPrefix}-out)`} strokeWidth={2} dot={false} />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height={height}
+      role="img" aria-label="Network traffic over time. Solid line for inbound, dashed for outbound."
+      fill="none" strokeWidth="2" strokeLinejoin="round">
+      <polyline points={points('networkInMbps')} className="stroke-th-accent" vectorEffect="non-scaling-stroke" />
+      <polyline points={points('networkOutMbps')} className="stroke-th-text-m" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 });

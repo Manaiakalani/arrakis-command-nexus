@@ -1,9 +1,11 @@
 'use client';
 
-import { CheckCircle2, FileCode, FileText, SlidersHorizontal } from 'lucide-react';
+import { PageTitle } from '@/components/Workspace';
+import { CheckCircle2, FileText, SlidersHorizontal } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useCallback, useMemo } from 'react';
 
+import { ApiError } from '@/components/ApiError';
 import { Skeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/ToastProvider';
 import { useApiSWR } from '@/hooks/useApiSWR';
@@ -23,7 +25,7 @@ const ConfigEditor = dynamic(
         </div>
         <div className="space-y-6 p-4 sm:p-5">
           {Array.from({ length: 2 }).map((_, index) => (
-            <div key={index} className="rounded-3xl border border-th-border-m/80 bg-th-bg-s/40 p-5 space-y-5">
+            <div key={index} className="rounded-xl border border-th-border-m/80 bg-th-bg-s/40 p-5 space-y-5">
               <div className="space-y-2">
                 <Skeleton className="h-3 w-20" />
                 <Skeleton className="h-7 w-32" />
@@ -88,6 +90,10 @@ export default function ConfigPage() {
 
   const isLoading = configs.loading || driftStatus.loading;
 
+  if (configs.error && !configs.data?.length) {
+    return <ApiError title="Couldn’t load configuration files" error={configs.error} onRetry={configs.refetch} />;
+  }
+
   if (isLoading) {
     return <ConfigPageSkeleton />;
   }
@@ -96,13 +102,10 @@ export default function ConfigPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="glass-panel p-5">
-        <p className="section-title">Server configuration</p>
-        <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><FileCode aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Battlegroup Settings</h2>
-        <p className="mt-2 max-w-3xl text-sm text-th-text-m">
-          Edit server settings below, then click <strong className="text-th-text-s">Save</strong> to write changes to the config file. A service restart is required for changes to take effect.
-        </p>
+      <ApiError title="Couldn’t load configuration files" error={configs.error} onRetry={configs.refetch} />
+      <ApiError title="Couldn’t check configuration changes" error={driftStatus.error} onRetry={driftStatus.refetch} />
+      <PageTitle title="Config files" hint="Save edits to the selected file. A service restart is required for changes to take effect." />
+      <div>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-2 rounded-full border border-th-border bg-th-surface-s/60 px-3 py-1.5 text-xs font-medium text-th-text-m">
             <FileText aria-hidden="true" className="h-3.5 w-3.5" /> {configFiles.length} config files
@@ -110,12 +113,12 @@ export default function ConfigPage() {
           <span className="inline-flex items-center gap-2 rounded-full border border-th-border bg-th-surface-s/60 px-3 py-1.5 text-xs font-medium text-th-text-m">
             <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" /> {totalSettings} settings
           </span>
-          {driftedCount > 0 ? (
-            <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-200">
+          {driftStatus.error ? <span>Baseline status unavailable</span> : driftedCount > 0 ? (
+            <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-200">
               {driftedCount} drifted
             </span>
           ) : (
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-200">
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
               <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" /> All baselines current
             </span>
           )}
@@ -144,7 +147,7 @@ function ConfigPageSkeleton() {
         </div>
         <div className="space-y-6 p-4 sm:p-5">
           {Array.from({ length: 2 }).map((_, index) => (
-            <div key={index} className="rounded-3xl border border-th-border-m/80 bg-th-bg-s/40 p-5 space-y-5">
+            <div key={index} className="rounded-xl border border-th-border-m/80 bg-th-bg-s/40 p-5 space-y-5">
               <div className="space-y-2">
                 <Skeleton className="h-3 w-20" />
                 <Skeleton className="h-7 w-32" />

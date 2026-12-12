@@ -26,19 +26,19 @@ These use RGB channel format for Tailwind alpha support (`rgb(var(--token) / alp
 
 | Token | Dark Value | Light Value | Usage |
 |-------|-----------|-------------|-------|
-| `--th-bg` | slate-950 `2 6 23` | parchment `253 251 247` | Page background |
-| `--th-bg-s` | slate-900 `15 23 42` | warm sand `247 243 235` | Secondary background |
-| `--th-surface` | slate-800 `30 41 59` | warm white `255 253 250` | Card/panel surface |
-| `--th-surface-s` | slate-900 `15 23 42` | warm sand `247 243 235` | Recessed surface |
-| `--th-border` | slate-700 `51 65 85` | sand border `214 204 186` | Primary border |
-| `--th-border-m` | slate-800 `30 41 59` | light sand `232 224 210` | Muted border |
+| `--th-bg` | `17 21 29` | parchment `253 251 247` | Page background |
+| `--th-bg-s` | `12 15 21` | warm sand `247 243 235` | Secondary background |
+| `--th-surface` | `24 30 41` | warm white `255 253 250` | Card/panel surface |
+| `--th-surface-s` | `29 36 48` | warm sand `247 243 235` | Recessed surface |
+| `--th-border` | `57 65 79` | sand border `214 204 186` | Primary border |
+| `--th-border-m` | `44 52 66` | light sand `232 224 210` | Muted border |
 | `--th-text` | slate-50 `248 250 252` | warm brown-black `41 32 18` | Primary text |
 | `--th-text-s` | slate-300 `203 213 225` | warm brown `92 76 52` | Secondary text |
-| `--th-text-m` | slate-400 `148 163 184` | muted brown `105 89 63` | Muted text |
+| `--th-text-m` | `163 175 194` | muted brown `105 89 63` | Muted text |
 
-Light mode is parchment, not slate. Source of truth is `dashboard/frontend/src/app/globals.css`.
+The dark theme uses charcoal surfaces and sand highlights. Light mode uses warm parchment. The semantic tokens in `dashboard/frontend/src/app/globals.css` govern the interface.
 
-`viewport.themeColor` follows the page background: light `#fdfbf7`, dark `#020617` (dune-night / `--th-bg`), not panel slate `#0f172a`.
+`viewport.themeColor` follows the page background: light `#fdfbf7`, dark `#11151d` (`--th-bg`).
 
 ### Brand Colors (Tailwind)
 
@@ -73,7 +73,7 @@ dune-muted:      #94a3b8     Subdued text
 
 - **Font family:** Inter (variable), system-ui fallback
 - **Headings:** `text-2xl font-semibold text-th-text` (page title). The shell already renders the server name as the document `h1`; page titles should be `h2`.
-- **Section labels:** `.section-title` uses `--th-accent`. Prefer a real heading over an eyebrow when the heading can carry the meaning.
+- **Section labels:** `.section-title` uses medium-size sentence case with `text-sm font-semibold text-th-accent`. Prefer a real heading over an eyebrow when the heading can carry the meaning.
 - **Body:** `text-sm text-th-text-s`
 - **Muted:** `text-sm text-th-text-m`
 
@@ -81,23 +81,23 @@ dune-muted:      #94a3b8     Subdued text
 
 ## 4. Component Patterns
 
-### Glass Panel (`.glass-panel`)
+### Panel (`.glass-panel`)
 ```css
-rounded-2xl border border-th-border/70 bg-th-surface/70 backdrop-blur-xl
-box-shadow: 0 20px 60px -24px rgba(15, 23, 42, 0.75);  /* dark */
-box-shadow: 0 20px 60px -24px rgba(0, 0, 0, 0.08);     /* light */
+rounded-xl border border-th-border/70 bg-th-surface
+box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);  /* dark */
+box-shadow: 0 20px 60px -24px rgba(133, 117, 90, 0.18);     /* light */
 ```
 
 ### Metric Card (`.metric-card`)
-Extends `.glass-panel` with `p-5`. Used for at-a-glance stats on the overview page.
+Keep secondary metrics within a single panel. On Overview the four top-line metrics are links to the relevant operator pages.
 
 ### Primary Button (`.dune-button`)
 ```
-rounded-xl border border-amber-500/30 bg-amber-500/15
-text-sm font-semibold text-amber-700 dark:text-amber-200
-hover:border-amber-400/50 hover:bg-amber-500/25
+rounded-lg border border-transparent bg-th-accent
+text-sm font-semibold text-th-bg
+enabled:hover:brightness-110
 active:scale-[0.97]
-focus-visible:ring-2 ring-amber-400/60
+focus-visible:ring-2 ring-th-accent
 ```
 
 ### Muted Button (`.dune-button-muted`)
@@ -108,7 +108,7 @@ Same shape, neutral colors: `border-th-border bg-th-surface-s/70`.
 rounded-xl border border-th-border bg-th-surface-s/70
 px-4 py-2.5 text-sm
 focus:border-amber-400/60 focus:bg-th-surface
-focus-visible:ring-2 ring-amber-400/60
+focus-visible:ring-2 ring-th-accent
 ```
 
 ### Badge
@@ -126,15 +126,21 @@ Variant colors follow the action palette (red for destructive, green for positiv
 ## 5. Layout
 
 ### Sidebar Navigation
+- Organize all 19 destinations under Monitor, Community, Server and Administration. Include common operator verbs in each destination’s search keywords.
+- Enter opens the first match. Escape clears a search before it closes the drawer.
+- Change rail width and main margin together without animating layout. The mobile drawer translates. Restore focus when closing and release background inertness at desktop width.
 - Collapsible rail (`w-[4.5rem]` collapsed, `17rem` expanded)
 - Collapse persists in `localStorage` (`arrakis-sidebar-collapsed`); `[` toggles it
 - Minimize control at the bottom of the rail in addition to the header chevron
 - Icons from `lucide-react`
-- Active link: `bg-amber-500/15 text-amber-500`
+- Active link uses `bg-amber-500/15 text-th-accent`
 - Server health indicator dot in the logo area (not a second labeled Healthy panel; the header chip is the readable status)
 
 ### Header chrome
-World name is left; operator (signed-in name and role), sign-out, and theme sit top-right like a normal admin app. Connection (region + Live) and cluster (Players + health) share `.header-chip` (`h-11`) on the row under the title. Icon-only controls use `.header-chip-icon` (`h-11 w-11 p-0`) so the glyph is centered.
+The world name anchors the header. At wide widths player count, health, region, stream state and account controls share one row. On small screens, the status group moves to its own scrollable row. Keep health and stream state distinct.
+
+### Overview
+Reserve the illustrated horizon for the server summary. Keep labels and numbers on the solid surface. On phones the landscape sits above the readings. Service status is visible at rest. Use disclosure rows for secondary data and controls, with confirmation for interruptions. Show readiness failures expanded. Link directly to the management page from each section.
 
 ### Scrollbars
 Thin overlay bars (`8px`, transparent track). Thumb is invisible until the overflowing surface is hovered or focused so Windows does not paint a 16px classic bar over the glass chrome. Do not set `scrollbar-gutter: stable` — it reserves a dead strip even when the thumb is hidden.
@@ -212,7 +218,6 @@ For contextual form feedback (e.g., grant result near the grant form):
 | `--duration-fast` | 150ms | Button press, hover |
 | `--duration-normal` | 200ms | Input focus, panel transitions |
 | `--ease-out-expo` | `cubic-bezier(0.16, 1, 0.3, 1)` | Smooth deceleration |
-| `--ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | Bouncy feedback |
 
 Animations:
 - `animate-float` - Gentle 4s bob for status indicators
@@ -225,6 +230,16 @@ Respect `prefers-reduced-motion` by disabling decorative animation (float, shimm
 ---
 
 ## 8. Data Tables
+
+Give each scrollable table wrapper a keyboard stop, region role and task-specific accessible name. Put a button with `aria-expanded` in expandable rows. Preserve table semantics.
+
+### Feedback and confirmation
+
+- Reserve zero counts and empty messages for successful reads. Include the affected resource, a persistent message and a local retry on failure. Use `ApiError` for request failures and `ToastProvider` for brief action feedback.
+- Use `ConfirmDialog` for decisions and the shared `Modal` for custom forms. Mount only while open. Supply a labelled heading, an explicit Cancel action and a meaningful commit label. Keep the least destructive action first in confirmation dialogs.
+- Give charts with controls a labelled group and use `aria-pressed` for the selected range. Keep decorative marks out of the accessible name.
+
+### Table example
 
 ```tsx
 <table className="w-full text-sm">
@@ -258,7 +273,7 @@ Respect `prefers-reduced-motion` by disabling decorative animation (float, shimm
 
 ## 10. Accessibility
 
-- All interactive elements have `focus-visible:ring-2 focus-visible:ring-amber-400/60`
+- All interactive elements have `focus-visible:ring-2 focus-visible:ring-th-accent`
 - Toast container uses `aria-live="polite"` and `role="alert"`
 - Status dots include `aria-label` text
 - Color is never the only indicator of state (always paired with text or icons)

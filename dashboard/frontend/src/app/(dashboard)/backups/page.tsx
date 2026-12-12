@@ -1,13 +1,14 @@
 'use client';
 
-import { CalendarClock, Database, HardDrive, Save } from 'lucide-react';
+import { PageTitle, Readings } from '@/components/Workspace';
+import { Database, Save } from 'lucide-react';
 import { useState } from 'react';
 
+import { ApiError } from '@/components/ApiError';
 import { BackupList } from '@/components/BackupList';
 import { Skeleton, TableSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/ToastProvider';
 import { useApiSWR } from '@/hooks/useApiSWR';
-import { usePropState } from '@/hooks/usePropState';
 import { apiClient } from '@/lib/api';
 import type { BackupSchedule } from '@/lib/types';
 
@@ -27,7 +28,8 @@ export default function BackupsPage() {
   const { toast } = useToast();
   const backups = useApiSWR('api/backups', () => apiClient.getBackups(), { refreshInterval: 15000, initialData: [] });
   const scheduleApi = useApiSWR('api/backups/schedule', () => apiClient.getBackupSchedule(), { refreshInterval: 15000, initialData: DEFAULT_SCHEDULE });
-  const [schedule, setSchedule] = usePropState<BackupSchedule>(scheduleApi.data ?? DEFAULT_SCHEDULE);
+  const [draft, setDraft] = useState<BackupSchedule | null>(null);
+  const schedule = draft ?? scheduleApi.data ?? DEFAULT_SCHEDULE;
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [scheduleMessage, setScheduleMessage] = useState<string | null>(null);
 
@@ -40,12 +42,51 @@ export default function BackupsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="glass-panel p-5">
-        <p className="section-title">Storage usage summary</p>
-        <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><HardDrive aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Recovery footprint</h2>
-        <p className="mt-2 text-sm text-th-text-m">{(totalSize / 1024 / 1024 / 1024).toFixed(2)} GB retained across {(backups.data ?? []).length} snapshots.</p>
-      </div>
-      <div className="glass-panel p-5">
+      <PageTitle title="Backups" hint="Create a snapshot before maintenance or restore an earlier server state." />
+      {backups.error ? (
+        <ApiError title="Couldn’t refresh backup history" error={backups.error} onRetry={backups.refetch} />
+      ) : <Readings items={[
+        ['Snapshots', backups.data?.length],
+        ['Storage used', (totalSize / 1024 / 1024 / 1024).toFixed(2) + ' GB'],
+        ['Saved schedule', scheduleApi.data ? (scheduleApi.data.enabled ? 'Enabled' : 'Disabled') : '—'],
+      ]} />}
+      <BackupList
+        historyUnavailable={!!backups.error}
+        backups={backups.data ?? []}
+        onCreate={async (scope) => {
+          try {
+            await apiClient.createBackup(scope);
+            await backups.refetch();
+            await scheduleApi.refetch();
+            toast('Backup created successfully.', 'success');
+          } catch (error) {
+            const message = error instanceof Error ? error.message : 'Backup creation failed.';
+            toast(`Failed to create backup: ${message}`, 'error');
+          }
+        }}
+        onRestore={async (id) => {
+          try {
+            await apiClient.restoreBackup(id);
+            toast('Backup restored successfully.', 'success');
+          } catch (error) {
+            const message = error instanceof Error ? error.message : 'Restore failed.';
+            toast(`Failed to restore backup: ${message}`, 'error');
+          }
+        }}
+        onDelete={async (id) => {
+          try {
+            await apiClient.deleteBackup(id);
+            await backups.refetch();
+            toast('Backup deleted successfully.', 'success');
+          } catch (error) {
+            const message = error instanceof Error ? error.message : 'Delete failed.';
+            toast(`Failed to delete backup: ${message}`, 'error');
+          }
+        }}
+      />
+      {scheduleApi.error ? (
+        <ApiError title="Couldn’t load the backup schedule" error={scheduleApi.error} onRetry={scheduleApi.refetch} />
+      ) : <div className="glass-panel p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <p className="section-title">Schedule configuration</p>
@@ -57,7 +98,7 @@ export default function BackupsPage() {
             className="dune-button-muted"
             onClick={() => {
               setScheduleMessage(null);
-              setSchedule((current) => ({ ...current, enabled: !current.enabled }));
+              setDraft({ ...schedule, enabled: !schedule.enabled });
             }}
           >
             <Database aria-hidden="true" className="mr-2 h-4 w-4" /> {schedule.enabled ? 'Disable scheduling' : 'Enable scheduling'}
@@ -91,7 +132,7 @@ export default function BackupsPage() {
               value={schedule.intervalHours}
               onChange={(event) => {
                 setScheduleMessage(null);
-                setSchedule((current) => ({ ...current, intervalHours: Math.max(1, Number(event.target.value) || 1) }));
+                setDraft({ ...schedule, intervalHours: Math.max(1, Number(event.target.value) || 1) });
               }}
             />
           </label>
@@ -104,7 +145,7 @@ export default function BackupsPage() {
               value={schedule.retentionDays}
               onChange={(event) => {
                 setScheduleMessage(null);
-                setSchedule((current) => ({ ...current, retentionDays: Math.max(0, Number(event.target.value) || 0) }));
+                setDraft({ ...schedule, retentionDays: Math.max(0, Number(event.target.value) || 0) });
               }}
             />
           </label>
@@ -124,7 +165,7 @@ export default function BackupsPage() {
                   retentionDays: schedule.retentionDays,
                 });
                 scheduleApi.setData(updated);
-                setSchedule(updated);
+                setDraft(null);
                 setScheduleMessage('Backup schedule saved.');
                 toast('Backup schedule saved.', 'success');
               } catch (error) {
@@ -139,40 +180,8 @@ export default function BackupsPage() {
             <Save aria-hidden="true" className="mr-2 h-4 w-4" /> {savingSchedule ? 'Saving…' : 'Save schedule'}
           </button>
         </div>
-      </div>
-      <BackupList
-        backups={backups.data ?? []}
-        onCreate={async (scope) => {
-          try {
-            await apiClient.createBackup(scope);
-            await backups.refetch();
-            await scheduleApi.refetch();
-            toast('Backup created successfully.', 'success');
-          } catch (error) {
-            const message = error instanceof Error ? error.message : 'Backup creation failed.';
-            toast(`Failed to create backup: ${message}`, 'error');
-          }
-        }}
-        onRestore={async (id) => {
-          try {
-            await apiClient.restoreBackup(id);
-            toast('Backup restored successfully.', 'success');
-          } catch (error) {
-            const message = error instanceof Error ? error.message : 'Restore failed.';
-            toast(`Failed to restore backup: ${message}`, 'error');
-          }
-        }}
-        onDelete={async (id) => {
-          try {
-            await apiClient.deleteBackup(id);
-            await backups.refetch();
-            toast('Backup deleted successfully.', 'success');
-          } catch (error) {
-            const message = error instanceof Error ? error.message : 'Delete failed.';
-            toast(`Failed to delete backup: ${message}`, 'error');
-          }
-        }}
-      />
+      </div>}
+
     </div>
   );
 }

@@ -47,10 +47,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const collapsed = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const sseOpenRef = useRef(false);
-  const { data: overview, mutate: overviewMutate } = useSWR(
+  const { data: overview, error: overviewError, mutate: overviewMutate } = useSWR(
     'api/overview',
     () => apiClient.getOverview(),
-    { refreshInterval: () => (sseOpenRef.current ? 0 : 30_000) },
+    // Keep a reconciliation timer alive even when SSE is open. A zero
+    // interval stops SWR scheduling and ref changes cannot restart it.
+    { refreshInterval: () => (sseOpenRef.current ? 60_000 : 30_000) },
   );
   const { data: version } = useApiSWR('api/version', () => apiClient.getVersion(), { refreshInterval: 60_000 });
   const mainRef = useRef<HTMLDivElement>(null);
@@ -84,14 +86,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== '[' || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key !== '[' || document.querySelector('dialog[open]') || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       event.preventDefault();
-      document.documentElement.dataset.sidebarInstant = '1';
-      window.setTimeout(() => {
-        delete document.documentElement.dataset.sidebarInstant;
-      }, 80);
       toggleSidebar();
     };
     window.addEventListener('keydown', onKey);
@@ -127,18 +125,28 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeMobile();
     };
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const onResize = () => {
+      if (desktop.matches) {
+        setMobileOpen(false);
+        mainRef.current?.removeAttribute('inert');
+        mainRef.current?.querySelector('main')?.focus({ preventScroll: true });
+      }
+    };
+    desktop.addEventListener('change', onResize);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', handler);
     return () => {
+      desktop.removeEventListener('change', onResize);
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', handler);
     };
   }, [mobileOpen, closeMobile]);
 
-  const clusterHealth = asDisplayHealth(overview?.status.status);
-  const liveLabel = sseStatus === 'open' ? 'Live' : sseStatus === 'connecting' ? 'Connecting…' : 'Polling';
-  const liveTone =
+  const clusterHealth = asDisplayHealth(overviewError ? undefined : overview?.status.status);
+  const liveLabel = overviewError ? 'Refresh failed' : sseStatus === 'open' ? 'Live' : sseStatus === 'connecting' ? 'Connecting…' : 'Polling';
+  const liveTone = overviewError ? 'text-th-accent-danger' :
     sseStatus === 'open'
       ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
       : sseStatus === 'connecting'
@@ -146,27 +154,26 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         : 'border-th-border/80 bg-th-surface-s/70 text-th-text-s';
 
   return (
-    <div className="relative min-h-screen bg-dune-radial">
+    <div className="relative min-h-screen bg-th-bg-s text-th-text">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[70] focus:rounded-xl focus:bg-th-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-th-text focus:shadow-lg"
       >
         Skip to content
       </a>
-      <div className="absolute inset-0 bg-dune-grid bg-[size:42px_42px] opacity-[0.08]" />
       <div className="relative flex min-h-screen">
         <Sidebar
           collapsed={collapsed}
           mobileOpen={mobileOpen}
           onClose={closeMobile}
           onToggle={toggleSidebar}
-          status={overview?.status.status}
+          status={overviewError ? undefined : overview?.status.status}
           version={version}
           closeRef={sidebarCloseRef}
         />
-        <div ref={mainRef} data-shell-main="" className={cn('flex min-h-screen min-w-0 max-w-full flex-1 flex-col overflow-x-clip transition-[margin] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]', collapsed ? 'lg:ml-[4.5rem]' : 'lg:ml-[17rem]')}>
-          <header className="sticky top-0 z-30 max-w-full border-b border-th-border-m/80 bg-th-bg/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 backdrop-blur-xl sm:px-6 sm:pb-3 lg:px-8">
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div ref={mainRef} data-shell-main="" className={cn('flex min-h-screen min-w-0 max-w-full flex-1 flex-col overflow-x-clip', collapsed ? 'lg:ml-[4.5rem]' : 'lg:ml-[17rem]')}>
+          <header className="sticky top-0 z-30 max-w-full border-b border-th-border-m bg-th-bg px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 sm:px-6 sm:pb-3 lg:px-8 xl:flex xl:items-center xl:gap-6">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3 xl:contents">
               <button
                 ref={menuButtonRef}
                 type="button"
@@ -178,19 +185,24 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-th-text sm:text-2xl">
-                {overview?.status.serverName?.trim() || (overview ? 'Status unavailable' : 'Loading…')}
+              <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-th-text">
+                {overview?.status.serverName?.trim() || (overview || overviewError ? 'Status unavailable' : 'Loading…')}
               </h1>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2 xl:order-last">
                 <SessionMenu />
                 <ThemeToggle />
               </div>
             </div>
-            <div className="mt-2 flex max-w-full items-center gap-3 overflow-x-auto overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] sm:mt-3 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
+            <div
+              role="region"
+              aria-label="Cluster status"
+              tabIndex={0}
+              className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto overscroll-x-contain sm:gap-4 sm:flex-wrap sm:overflow-visible xl:flex-nowrap xl:overflow-x-auto"
+            >
               <div className="flex shrink-0 items-center gap-1.5" data-testid="header-cluster">
                 <div className="header-chip">
                   <span className="text-th-text-m">Players</span>
-                  <span className="font-semibold tabular-nums text-th-text">{overview?.status.playersOnline ?? '—'}</span>
+                  <span className="font-semibold tabular-nums text-th-text">{overviewError ? '—' : overview?.status.playersOnline ?? '—'}</span>
                 </div>
                 <div
                   data-testid="header-health"
@@ -200,23 +212,24 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     className={cn('h-2 w-2 rounded-full', healthDotClass[clusterHealth])}
                     aria-hidden="true"
                   />
-                  <span>{healthLabel[clusterHealth]}</span>
+                  <span>{overviewError ? 'Unknown' : healthLabel[clusterHealth]}</span>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <div data-testid="region-chip" className="header-chip max-sm:max-w-[9.5rem]">
-                  <Signal className="h-3.5 w-3.5 text-amber-500 dark:text-amber-300" aria-hidden="true" />
+              <div className="flex shrink-0 items-center gap-1.5 max-sm:flex-row-reverse">
+                <div data-testid="region-chip" className="header-chip max-w-44">
+                  <Signal className="h-3.5 w-3.5 text-th-text-m" aria-hidden="true" />
                   <span className="min-w-0 truncate">{overview?.status.region ?? 'Self-hosted cluster'}</span>
                 </div>
                 <div
                   data-testid="sse-status"
+                  role="status"
                   className={cn('header-chip', liveTone)}
                   title="Event stream from the dashboard API"
                 >
                   <span
                     className={cn(
                       'h-2 w-2 rounded-full',
-                      sseStatus === 'open'
+                      overviewError ? 'bg-th-accent-danger' : sseStatus === 'open'
                         ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.85)]'
                         : sseStatus === 'connecting'
                           ? 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.85)]'
@@ -229,7 +242,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           </header>
-          <main id="main-content" tabIndex={-1} className="min-w-0 max-w-full flex-1 scroll-mt-24 px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8">{children}</main>
+          <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 scroll-mt-36 px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8">{children}</main>
         </div>
       </div>
     </div>

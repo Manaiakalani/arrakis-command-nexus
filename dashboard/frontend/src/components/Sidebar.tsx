@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -25,7 +25,8 @@ import {
   Terminal,
   UserCog,
   Users,
-  Worm,
+  Search,
+  ExternalLink,
   X,
 } from 'lucide-react';
 
@@ -35,46 +36,44 @@ import type { HealthState, SystemVersion } from '@/lib/types';
 
 const navigationSections = [
   {
+    header: 'Monitor',
     items: [
-      { href: '/', label: 'Overview', icon: Home },
-      { href: '/players', label: 'Players', icon: Users },
-      { href: '/maps', label: 'Maps', icon: Map },
+      { href: '/', label: 'Overview', icon: Home, keywords: 'dashboard home health' },
+      { href: '/maps', label: 'Maps', icon: Map, keywords: 'fleet restart shards' },
+      { href: '/system', label: 'System', icon: Cpu, keywords: 'cpu disk usage memory metrics uptime shutdown' },
+      { href: '/logs', label: 'Logs', icon: Terminal, keywords: 'stream console' },
+      { href: '/watchdog', label: 'Watchdog', icon: ShieldAlert, keywords: 'crashes incidents restart' },
     ],
   },
   {
-    header: 'People',
+    header: 'Community',
     items: [
-      { href: '/characters', label: 'Characters', icon: UserCog },
-      { href: '/economy', label: 'Economy', icon: Coins },
-      { href: '/moderation', label: 'Moderation', icon: Shield },
+      { href: '/players', label: 'Players', icon: Users, keywords: 'online ban history allowlist teleport' },
+      { href: '/characters', label: 'Characters', icon: UserCog, keywords: 'items grant stats' },
+      { href: '/moderation', label: 'Moderation', icon: Shield, keywords: 'spam chat guard' },
+      { href: '/economy', label: 'Economy', icon: Coins, keywords: 'alerts solari' },
+      { href: '/announcements', label: 'Announcements', icon: Megaphone, keywords: 'messages broadcast schedule' },
+      { href: '/discord', label: 'Discord', icon: MessageSquare, keywords: 'webhooks notifications' },
     ],
   },
   {
-    header: 'Keep running',
+    header: 'Server',
     items: [
-      { href: '/backups', label: 'Backups', icon: Database },
-      { href: '/announcements', label: 'Announcements', icon: Megaphone },
-      { href: '/watchdog', label: 'Watchdog', icon: ShieldAlert },
-      { href: '/updates', label: 'Updates', icon: Download },
+      { href: '/backups', label: 'Backups', icon: Database, keywords: 'restore recovery snapshots schedule' },
+      { href: '/updates', label: 'Updates', icon: Download, keywords: 'steam rollback version' },
+      { href: '/resources', label: 'Resource limits', icon: Gauge, keywords: 'resources cpu ram memory caps' },
+      { href: '/game-settings', label: 'Game settings', icon: SlidersHorizontal, keywords: 'gameplay' },
+      { href: '/config', label: 'Config files', icon: Settings, keywords: 'configuration ini drift' },
     ],
   },
   {
-    header: 'Console',
+    header: 'Administration',
     items: [
-      { href: '/config', label: 'Configuration', icon: Settings },
-      { href: '/game-settings', label: 'Game settings', icon: SlidersHorizontal },
-      { href: '/resources', label: 'Resources', icon: Gauge },
-      { href: '/system', label: 'System', icon: Cpu },
-      { href: '/logs', label: 'Logs', icon: Terminal },
-      { href: '/settings', label: 'Settings', icon: KeyRound },
+      { href: '/audit', label: 'Audit trail', icon: ClipboardList, keywords: 'history events' },
+      { href: '/settings', label: 'Dashboard settings', icon: KeyRound, keywords: 'account password access admin users mfa' },
+      { href: '/public', label: 'Public status', icon: Globe, keywords: 'share' },
     ],
   },
-];
-
-const footerLinks = [
-  { href: '/discord', label: 'Discord', icon: MessageSquare },
-  { href: '/audit', label: 'Audit', icon: ClipboardList },
-  { href: '/public', label: 'Public status', icon: Globe },
 ];
 
 interface SidebarProps {
@@ -90,18 +89,33 @@ interface SidebarProps {
 export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, version, closeRef }: SidebarProps) {
   const pathname = usePathname();
   const asideRef = useRef<HTMLElement>(null);
-  const environmentLabel = version?.environment === 'beta' ? 'PTC' : 'Live';
+  const environmentLabel = version?.environment === 'beta' ? 'PTC' : 'Retail';
   const clusterHealth = asDisplayHealth(status);
   // Desktop collapse must not strip labels from the phone drawer.
   const compact = collapsed && !mobileOpen;
+  const [query, setQuery] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  const term = compact ? '' : query.trim().toLowerCase();
+  const sections = navigationSections.map((section) => ({
+    ...section,
+    items: section.items.filter(({ label, keywords }) =>
+      [label, keywords, section.header].join(' ').toLowerCase().includes(term)),
+  })).filter((section) => section.items.length);
+
+  function leaveNavigation() {
+    setQuery('');
+    if (mobileOpen) onClose();
+  }
 
   useEffect(() => {
     if (!mobileOpen) return;
     const aside = asideRef.current;
     if (!aside) return;
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setQuery('');
       if (event.key !== 'Tab') return;
-      const items = [...aside.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')];
+      const items = [...aside.querySelectorAll<HTMLElement>('a[href], input, button:not([disabled])')]
+        .filter((item) => item.getClientRects().length > 0);
       if (items.length === 0) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -125,7 +139,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
           'fixed inset-0 z-40 bg-th-bg/70 backdrop-blur-sm transition-opacity duration-200 lg:hidden',
           mobileOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
         )}
-        onClick={onClose}
+        onClick={leaveNavigation}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') onClose();
         }}
@@ -142,8 +156,8 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
         id="dashboard-navigation"
         aria-label="Navigation"
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-[min(17rem,calc(100vw-3.25rem))] flex-col overflow-x-hidden border-r border-th-border-m/70 bg-th-bg/95 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl',
-          'transition-[width,transform,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]',
+          'fixed inset-y-0 left-0 z-50 flex w-[min(17rem,calc(100vw-3.25rem))] flex-col overflow-x-hidden border-r border-th-border-m/70 bg-th-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
+          'transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]',
           compact ? 'lg:w-[4.5rem]' : 'lg:w-[17rem]',
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0 max-lg:invisible',
         )}
@@ -153,14 +167,17 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
           compact ? 'flex-col items-center gap-2 px-2 py-3' : 'items-center justify-between gap-2 px-3 py-3',
         )}>
           <div className={cn(
-            'flex min-w-0 items-center overflow-hidden rounded-xl border border-amber-500/20 bg-amber-500/10',
-            compact ? 'justify-center p-2' : 'min-w-0 flex-1 gap-2.5 px-2.5 py-2',
+            'flex min-w-0 items-center overflow-hidden',
+            compact ? 'justify-center p-2' : 'min-w-0 flex-1 gap-3 px-2',
           )}>
             <div className={cn(
-              'relative flex shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-th-accent',
+              'relative flex shrink-0 items-center justify-center text-th-accent',
               compact ? 'h-9 w-9' : 'h-10 w-10',
             )}>
-              <Worm className="h-5 w-5" aria-hidden="true" />
+              <svg viewBox="0 0 40 40" className="size-10" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="20" cy="20" r="18" />
+                <path d="M5 30 20 9l15 21M12 30l8-11 8 11M8 30h24" />
+              </svg>
               <span
                 data-testid="cluster-health"
                 className={cn('absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-th-bg', healthDotClass[clusterHealth])}
@@ -170,15 +187,15 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
             </div>
             {!compact && (
               <div className="min-w-0 overflow-hidden">
-                <p className="truncate text-sm font-semibold leading-tight text-th-text">Command Nexus</p>
-                <p className="truncate text-xs text-th-text-m">Arrakis</p>
+                <p className="truncate text-lg font-semibold leading-tight text-th-text">Arrakis</p>
+                <p className="truncate text-xs text-th-text-m">Command Nexus</p>
               </div>
             )}
           </div>
 
           <button
             type="button"
-            onClick={onToggle}
+            onClick={() => { setQuery(''); onToggle(); }}
             data-testid="sidebar-toggle"
             className={cn(
               'hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-th-border/60 bg-th-surface-s/60 text-th-text-m lg:inline-flex',
@@ -193,7 +210,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
           <button
             ref={closeRef}
             type="button"
-            onClick={onClose}
+            onClick={leaveNavigation}
             data-testid="sidebar-close"
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-th-border/60 bg-th-surface-s/60 text-th-text-m transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-th-border hover:bg-th-surface hover:text-th-text-s active:scale-[0.97] lg:hidden"
             aria-label="Close navigation"
@@ -202,93 +219,75 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
           </button>
         </div>
 
-        <nav className="mx-3 mt-4 min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain" aria-label="Dashboard">
-          {navigationSections.map((section, index) => (
-            <div key={section.header ?? `core-${index}`} className={cn(index > 0 && compact && 'mt-4')}>
-              {section.header && !compact && (
-                <div className="mt-3 mb-1 border-t border-th-border-m/40 pt-3">
-                  <p className="px-3 text-[0.65rem] font-medium uppercase tracking-[0.08em] text-th-text-m">
-                    {section.header}
-                  </p>
-                </div>
-              )}
-              <div className="space-y-1">
-                {section.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={onClose}
-                      title={compact ? item.label : undefined}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'group flex min-h-11 items-center rounded-xl border text-sm font-medium',
-                        'transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98]',
-                        compact ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5',
-                        active
-                          ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-200 shadow-dune'
-                          : 'border-transparent text-th-text-s hover:border-th-border hover:bg-th-surface-s/70 hover:text-th-text',
-                      )}
-                    >
-                      <Icon aria-hidden="true" className={cn('h-[1.125rem] w-[1.125rem] shrink-0', active ? 'text-th-accent' : 'text-th-text-m group-hover:text-th-text-s')} />
-                      <span className={cn(
-                        'overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-300',
-                        compact ? 'max-w-0 opacity-0' : 'max-w-[9rem] opacity-100',
-                      )}>
-                        {item.label}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
+        {!compact && (
+          <div className="relative mx-4 mt-4">
+            <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-th-text-m" aria-hidden="true" />
+            <input
+              ref={search}
+              aria-label="Find a page"
+              placeholder="Find a page…"
+              value={query}
+              className="h-11 w-full rounded-lg border border-th-border bg-th-surface-s pl-9 pr-10 text-sm placeholder:text-th-text-m"
+              onChange={(event) => {
+                setQuery(event.target.value);
+                asideRef.current?.querySelector('nav')?.scrollTo(0, 0);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && query) {
+                  event.stopPropagation();
+                  setQuery('');
+                }
+                if (event.key === 'Enter' && term && !event.nativeEvent.isComposing) {
+                  asideRef.current?.querySelector<HTMLAnchorElement>('nav a')?.click();
+                }
+              }}
+            />
+            {query && (
+              <button type="button" aria-label="Clear search" className="absolute right-0 top-0 grid size-11 place-items-center"
+                onClick={() => { setQuery(''); search.current?.focus(); }}>
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
+
+        <nav className="mx-2 mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3" aria-label="Dashboard">
+          {sections.length === 0 && <p role="status" className="px-2 py-5 text-sm text-th-text-m">No matching pages. Try a task like “restore” or “ban”.</p>}
+          {sections.map(({ header, items }) => (
+            <div key={header} className={compact ? 'mt-2 border-b border-th-border-m pb-2' : 'mt-4'}>
+              {!compact && <p className="mb-1 px-3 text-xs font-medium text-th-text-m">{header}</p>}
+              {items.map(({ href, label, icon: Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={leaveNavigation}
+                  title={compact ? label : undefined}
+                  aria-current={pathname === href ? 'page' : undefined}
+                  target={href === '/public' ? '_blank' : undefined}
+                  rel={href === '/public' ? 'noreferrer' : undefined}
+                  className={cn(
+                    'flex min-h-11 items-center rounded-lg text-sm font-medium transition-colors',
+                    compact ? 'justify-center' : 'gap-3 px-3',
+                    pathname === href ? 'bg-amber-500/15 text-th-accent' : 'text-th-text-s hover:bg-th-surface-s hover:text-th-text',
+                  )}
+                >
+                  <Icon aria-hidden="true" className="size-[1.125rem] shrink-0" />
+                  <span className={compact ? 'sr-only opacity-0' : ''}>{label}</span>
+                  {!compact && href === '/public' && <ExternalLink className="ml-auto size-3.5" aria-label="Opens in a new tab" />}
+                </Link>
+              ))}
             </div>
           ))}
         </nav>
-
-        <div className={cn('mx-3 mb-4 mt-3 space-y-3', compact && 'px-0')}>
-          <div className={cn('flex', compact ? 'flex-col items-center gap-1' : 'flex-wrap gap-2 px-1')}>
-            {footerLinks.map((link) => {
-              const Icon = link.icon;
-              const active = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={onClose}
-                  title={link.label}
-                  target={link.href === '/public' ? '_blank' : undefined}
-                  rel={link.href === '/public' ? 'noreferrer' : undefined}
-                  className={cn(
-                    'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-th-text-m hover:text-th-text',
-                    active && 'text-amber-700 dark:text-amber-200',
-                    compact && 'justify-center px-0',
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {!compact && link.label}
-                </Link>
-              );
-            })}
-          </div>
-          <div className={cn('glass-panel overflow-hidden border-amber-500/10', compact ? 'px-2 py-2' : 'px-3 py-2.5')}>
-            {compact ? (
-              <div className="flex justify-center text-amber-700 dark:text-amber-200">
-                <Worm className="h-5 w-5" aria-hidden="true" />
-              </div>
-            ) : (
-              <p className="truncate text-xs text-th-text-m" title={`Version ${version?.version ?? 'unknown'} · ${version?.profile ?? 'basic'} · ${environmentLabel}`}>
-                <span className="font-medium text-th-text">{version?.version ?? 'unknown'}</span>
-                <span> · </span>
-                <span className="capitalize">{version?.profile ?? 'basic'}</span>
-                <span> · {environmentLabel}</span>
-              </p>
-            )}
-          </div>
+        <div className="mx-3 border-t border-th-border-m py-2">
+          {!compact && version && (
+            <p className="truncate px-3 py-2 text-xs text-th-text-m">
+              v{version.version} / {version.profile} / {environmentLabel}
+            </p>
+          )}
           <button
             type="button"
-            onClick={onToggle}
+            onClick={() => { setQuery(''); onToggle(); }}
             data-testid="sidebar-minimize"
             className={cn(
               'hidden lg:inline-flex min-h-11 w-full items-center rounded-xl border border-th-border/60 bg-th-surface-s/60 text-th-text-m',
