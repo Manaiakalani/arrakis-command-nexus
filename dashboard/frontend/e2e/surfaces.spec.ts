@@ -175,3 +175,32 @@ test('server operations can be cancelled without sending a command', async ({ pa
   }
   expect(commands).toEqual([]);
 });
+
+test('character grants fit a narrow screen and template selection returns to the form', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const character = { id: 'fixture', name: 'Example character', stats: {}, source: 'game' };
+  await page.route('**/api/v1/characters', route => route.fulfill({ json: [character] }));
+  await page.route('**/api/v1/characters/fixture', route => route.fulfill({ json: character }));
+  await page.route('**/api/v1/characters/fixture/inventory', route => route.fulfill({ json: { inventories: {} } }));
+  await page.route('**/api/v1/characters/stats-schema', route => route.fulfill({ json: {
+    stats: [], summary: { mutationsEnabled: true, editableStats: 0, categories: ['stats'] },
+  } }));
+  await page.route('**/api/v1/items/templates?*', route => route.fulfill({ json: {
+    templates: [{ id: 'ScrapMetal', name: 'Scrap metal', count: 4 }], total: 1,
+  } }));
+  await page.goto('/characters');
+  await page.getByRole('button', { name: /Example character/ }).first().click();
+  const categories = page.getByRole('group', { name: 'Grant categories' });
+  const combat = categories.getByRole('button', { name: 'Combat & armor' });
+  await combat.click();
+  await expect(combat).toHaveAttribute('aria-pressed', 'true');
+  await expect(combat).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByRole('button', { name: '+1,000 Solari' })).toHaveCount(0);
+
+  await page.getByRole('textbox', { name: 'Search item templates' }).fill('scrap');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: /^Scrap metal/ }).click();
+  const template = page.getByRole('textbox', { name: 'Item template ID' });
+  await expect(template).toHaveValue('ScrapMetal');
+  await expect(template).toBeFocused();
+});

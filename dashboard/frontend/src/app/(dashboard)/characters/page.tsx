@@ -4,6 +4,14 @@ import { PageTitle, Readings } from '@/components/Workspace';
 import {
   AlertTriangle,
   Backpack,
+  Radio,
+  Shirt,
+  Sparkles,
+  Swords,
+  Tractor,
+  Utensils,
+  Wrench,
+  Zap,
   BookOpen,
   Check,
   Coins,
@@ -19,7 +27,7 @@ import {
   Server,
   UserCog,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -143,47 +151,24 @@ export default function CharactersPage() {
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [activeGrantCat, setActiveGrantCat] = useState<string>('quick');
 
-  const grantCategories = useMemo(() => ([
-    { id: 'quick', label: 'Quick Grants', icon: '⚡' },
-    { id: 'combat', label: 'Combat & Armor', icon: '⚔️' },
-    { id: 'tools', label: 'Tools', icon: '🛠️' },
-    { id: 'vehicles', label: 'Vehicles', icon: '🚜' },
-    { id: 'materials', label: 'Materials', icon: '📦' },
-    { id: 'survival', label: 'Survival', icon: '🍞' },
-    { id: 'apparel', label: 'Apparel', icon: '🛡️' },
-    { id: 'cosmetics', label: 'Cosmetics & Custom', icon: '✨' },
-    { id: 'live', label: 'Live finds', icon: '📡' },
-  ]), []);
+  const templateInput = useRef<HTMLInputElement>(null);
+  const grantCategories = [
+    { id: 'quick', label: 'Quick grants', icon: Zap },
+    { id: 'combat', label: 'Combat & armor', icon: Swords },
+    { id: 'tools', label: 'Tools', icon: Wrench },
+    { id: 'vehicles', label: 'Vehicles', icon: Tractor },
+    { id: 'materials', label: 'Materials', icon: Package },
+    { id: 'survival', label: 'Survival', icon: Utensils },
+    { id: 'apparel', label: 'Apparel', icon: Shirt },
+    { id: 'cosmetics', label: 'Cosmetics & custom', icon: Sparkles },
+    { id: 'live', label: 'Live finds', icon: Radio },
+  ];
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const headerOffset = 96;
-    const ids = ['quick', 'combat', 'tools', 'vehicles', 'materials', 'survival', 'apparel', 'cosmetics', 'live'];
-    const elements = ids
-      .map((id) => ({ id, el: document.getElementById(`grant-cat-${id}`) }))
-      .filter((x): x is { id: string; el: HTMLElement } => x.el !== null);
-    if (elements.length === 0) return;
-    const onScroll = () => {
-      const y = window.scrollY + headerOffset;
-      let current = elements[0].id;
-      for (const { id, el } of elements) {
-        if (el.offsetTop <= y) current = id;
-      }
-      setActiveGrantCat((prev) => (prev === current ? prev : current));
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [grantCategories]);
-
-  const handleGrantCatJump = (id: string) => {
-    if (typeof document === 'undefined') return;
-    const el = document.getElementById(`grant-cat-${id}`);
-    if (!el) return;
-    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
-    setActiveGrantCat(id);
+  const selectTemplate = (id: string) => {
+    setGrantTemplate(id);
+    templateInput.current?.focus();
   };
+
 
   const filteredCharacters = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -541,7 +526,7 @@ export default function CharactersPage() {
         </div>
       ) : null}
 
-      <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="glass-panel overflow-hidden">
           <div className="border-b border-th-border-m/80 p-5">
             <h2 className="text-xl font-semibold">Character roster</h2>
@@ -620,7 +605,7 @@ export default function CharactersPage() {
           </div>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div hidden={isEmpty && !selectedId} className="glass-panel p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
@@ -752,12 +737,12 @@ export default function CharactersPage() {
           {selectedCharacter && mutationsEnabled ? (
             <div className="glass-panel p-5">
               <div className="flex items-center gap-3">
-                <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300">
-                  <Package className="h-5 w-5" />
+                <div className="shrink-0 rounded-xl bg-th-accent/10 p-3 text-th-accent">
+                  <Package className="size-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <p className="section-title">Grant items and resources</p>
-                  <h2 className="mt-1 text-xl font-semibold text-th-text">Quick Grant to {selectedCharacter.name}</h2>
+                  <h2 className="text-xl font-semibold text-th-text">Grant items and resources</h2>
+                  <p className="mt-1 text-sm text-th-text-m [overflow-wrap:anywhere]">Recipient · {selectedCharacter.name}</p>
                 </div>
               </div>
 
@@ -795,37 +780,19 @@ export default function CharactersPage() {
                 </div>
               ) : null}
 
-              <nav
-                className="sticky top-2 z-10 mt-6 rounded-2xl border border-th-border-m/40 bg-th-bg/85 p-2 backdrop-blur supports-[backdrop-filter]:bg-th-bg/65"
-                aria-label="Grant categories"
-              >
-                <ul className="flex flex-wrap items-center gap-1.5" role="tablist">
-                  {grantCategories.map((cat) => {
-                    const active = activeGrantCat === cat.id;
-                    return (
-                      <li key={cat.id} role="presentation">
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          aria-current={active ? 'true' : undefined}
-                          onClick={() => handleGrantCatJump(cat.id)}
-                          className={cn(
-                            'inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60',
-                            active
-                              ? 'bg-amber-500/20 text-amber-800 dark:text-amber-100'
-                              : 'text-th-text-m hover:bg-th-border-m/30 hover:text-th-text',
-                          )}
-                        >
-                          <span aria-hidden="true">{cat.icon}</span> <span translate="no">{cat.label}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </nav>
+              <div role="group" aria-label="Grant categories" className="mt-5 flex flex-wrap gap-2">
+                {grantCategories.map(({ id, label, icon: Icon }) => (
+                  <button key={id} type="button" aria-pressed={activeGrantCat === id}
+                    aria-controls="grant-presets" onClick={() => setActiveGrantCat(id)}
+                    className="dune-button-muted min-w-0 gap-2 px-3 text-xs aria-pressed:border-th-accent aria-pressed:text-th-accent">
+                    <Icon aria-hidden="true" className="size-4 shrink-0" />
+                    {label}
+                  </button>
+                ))}
+              </div>
 
               <GrantCatalog
+                category={activeGrantCat}
                 granting={granting}
                 onGrantItem={(id, qty) => void handleGrantItem(id, qty)}
                 onGrantBatch={(items) => void handleGrantBatch(items)}
@@ -834,11 +801,12 @@ export default function CharactersPage() {
               />
 
               <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
-                <p className="text-sm font-semibold text-th-text">Custom item grant</p>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-th-text"><Package aria-hidden="true" className="size-4 text-th-accent" /> Custom item grant</h3>
                 <p className="mt-1 text-xs text-th-text-m">Enter any item template ID. Search below to find valid IDs.</p>
-                <div className="mt-3 grid gap-3 md:grid-cols-[1fr_auto_auto]">
+                <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem_auto]">
                   <input
                     className="dune-input"
+                    ref={templateInput}
                     placeholder="Template ID (e.g. ScrapMetal)"
                     aria-label="Item template ID"
                     value={grantTemplate}
@@ -846,7 +814,7 @@ export default function CharactersPage() {
                     disabled={granting}
                   />
                   <input
-                    className="dune-input w-24"
+                    className="dune-input w-full"
                     type="number"
                     min={1}
                     placeholder="Qty"
@@ -863,9 +831,9 @@ export default function CharactersPage() {
               </div>
 
               <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-th-text">Item Template Search</p>
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-th-text"><Search aria-hidden="true" className="size-4 text-th-accent" /> Find an item template</h3>
                     <p className="mt-1 text-xs text-th-text-m">Search items from inventory, recipes, and the known catalog. Press Enter or click Search with empty field to browse all.</p>
                   </div>
                   <button type="button" className="dune-button-muted text-xs" disabled={loadingCatalog} onClick={() => void handleBrowseCatalog()}>
@@ -873,15 +841,16 @@ export default function CharactersPage() {
                     {catalogOpen ? 'Hide catalog' : 'Browse all'}
                   </button>
                 </div>
-                <div className="mt-3 flex gap-3">
+                <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <input
-                    className="dune-input flex-1"
-                    placeholder="Search items (e.g. Knife, Armor, Oil) or press Enter for all"
+                    className="dune-input min-w-0"
+                    aria-label="Search item templates"
+                    placeholder="Search by name or template ID"
                     value={grantSearch}
                     onChange={(e) => setGrantSearch(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') void handleSearchTemplates(); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !searchingTemplates && !loadingCatalog) void handleSearchTemplates(); }}
                   />
-                  <button type="button" className="dune-button-muted" disabled={searchingTemplates} onClick={() => void handleSearchTemplates()}>
+                  <button type="button" className="dune-button-muted" disabled={searchingTemplates || loadingCatalog} onClick={() => void handleSearchTemplates()}>
                     {searchingTemplates ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                     Search
                   </button>
@@ -891,16 +860,16 @@ export default function CharactersPage() {
                     {templateResults.map((t) => (
                       <div
                         key={t.id}
-                        className="flex w-full items-center justify-between border-b border-th-border-m/40 px-4 py-2.5 text-left text-sm last:border-b-0 transition-colors hover:bg-th-surface-s/60"
+                        className="flex w-full flex-wrap items-center justify-between gap-2 border-b border-th-border-m/40 px-4 py-2.5 text-left text-sm last:border-b-0 transition-colors hover:bg-th-surface-s/60"
                       >
-                        <button type="button" className="flex-1 text-left" onClick={() => { setGrantTemplate(t.id); setTemplateResults([]); }}>
+                        <button type="button" className="min-h-11 min-w-0 flex-1 text-left [overflow-wrap:anywhere]" onClick={() => { selectTemplate(t.id); }}>
                           <span className="font-medium text-th-text">{t.name || t.id}</span>
                           {t.name && t.name !== t.id && <span className="ml-2 text-xs text-th-text-m font-mono">{t.id}</span>}
                         </button>
                         <span className="flex items-center gap-2 text-xs text-th-text-m">
                           {t.category && <span className="rounded-full bg-th-surface-s px-2 py-0.5">{t.category}</span>}
                           {t.source === 'inventory' ? `${t.count} in DB` : t.source === 'recipe' ? 'from recipe' : 'catalog'}
-                          <button type="button" className="ml-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-amber-600 hover:bg-amber-500/30 dark:text-amber-300" disabled={granting} onClick={() => void handleGrantItem(t.id, 1)}>
+                          <button type="button" className="dune-button-muted min-h-11 px-2.5" aria-label={'Grant one ' + (t.name || t.id)} disabled={granting} onClick={() => void handleGrantItem(t.id, 1)}>
                             +1
                           </button>
                         </span>
@@ -934,9 +903,9 @@ export default function CharactersPage() {
                               <button
                                 key={item.id}
                                 type="button"
-                                className="group relative flex flex-col items-start rounded-lg border border-th-border px-3 py-1.5 text-xs text-th-text-s hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
+                                className="group relative flex min-h-11 min-w-0 max-w-full flex-col items-start text-left [overflow-wrap:anywhere] rounded-lg border border-th-border px-3 py-1.5 text-xs text-th-text-s hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
                                 disabled={granting}
-                                onClick={() => { setGrantTemplate(item.id); setCatalogOpen(false); }}
+                                onClick={() => { selectTemplate(item.id); }}
                               >
                                 <span className="font-medium text-th-text">{item.name || item.id}{item.count > 0 && <span className="ml-1 font-normal text-th-text-m">({item.count})</span>}</span>
                                 {item.name && item.name !== item.id && <span className="font-mono text-[10px] text-th-text-m leading-tight">{item.id}</span>}
@@ -951,7 +920,7 @@ export default function CharactersPage() {
               </div>
 
               <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <Backpack className="h-5 w-5 text-amber-600 dark:text-amber-300" />
                     <div>
@@ -975,14 +944,14 @@ export default function CharactersPage() {
                         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-th-text-m">{invName} ({items.length} items)</p>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {items.map((item, i) => (
-                            <span
+                            <button type="button"
                               key={`${item.template_id}-${i}`}
-                              className="cursor-pointer rounded-full border border-th-border px-3 py-1 text-xs text-th-text-s hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
+                              className="dune-focus min-h-11 max-w-full rounded-lg border border-th-border px-3 py-1 text-left text-xs [overflow-wrap:anywhere] text-th-text-s hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
                               title={`Slot ${item.position_index}, Quality ${item.quality_level}`}
-                              onClick={() => setGrantTemplate(item.template_id)}
+                              onClick={() => selectTemplate(item.template_id)}
                             >
-                              {item.template_id} x{item.stack_size}
-                            </span>
+                              {item.template_id} ×{item.stack_size}
+                            </button>
                           ))}
                         </div>
                       </div>
