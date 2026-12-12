@@ -1,6 +1,21 @@
 'use client';
 
-import { AlertCircle, Archive, Bell, CheckCircle2, Clock, Database, Download, Loader2, RefreshCw, RotateCcw, Settings2, Terminal, ThumbsUp, Wrench, Zap, ZapOff } from 'lucide-react';
+import { PageTitle } from '@/components/Workspace';
+import {
+  AlertCircle,
+  Bell,
+  CheckCircle2,
+  Clock,
+  Download,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  Settings2,
+  Terminal,
+  ThumbsUp,
+  Zap,
+  ZapOff,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 
@@ -318,17 +333,12 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
   };
 
   return (
-    <div className="container mx-auto max-w-5xl space-y-6 p-6">
-      {/* Header */}
-      <div>
-        <h2 className="inline-flex items-center gap-3 text-3xl font-bold text-th-text"><Download aria-hidden="true" className="h-7 w-7 text-amber-600 dark:text-amber-300" /> Server updates</h2>
-        <p className="mt-1 text-sm text-th-text-m">Check for and manage Dune Awakening server updates</p>
-      </div>
-
+    <div className="space-y-6">
+      <PageTitle title="Server updates" hint="Check the installed build and manage automatic updates." />
       {/* Status Card */}
-      <div className="rounded-3xl border border-th-border-m bg-th-bg/30 p-6">
+      <div className="glass-panel p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><RefreshCw aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Update Status</h2>
+          <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><RefreshCw aria-hidden="true" className="h-5 w-5 text-amber-800 dark:text-amber-300" /> Update Status</h2>
           <div className="flex flex-wrap items-center gap-2">
             {status?.update_available && (
               <>
@@ -345,9 +355,9 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
                   type="button"
                   onClick={() => setPending('update')}
                   disabled={triggering || updateRunning || loading}
-                  className="dune-button bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-600"
+                  className="dune-button"
                 >
-                  <Download aria-hidden="true" className={cn('mr-1.5 h-4 w-4', (triggering || updateRunning) && 'animate-bounce')} />
+                  <Download aria-hidden="true" className={cn('mr-1.5 h-4 w-4', (triggering || updateRunning) && 'animate-pulse')} />
                   {updateRunning ? 'Updating…' : triggering ? 'Starting…' : 'Apply Update'}
                 </button>
               </>
@@ -425,7 +435,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
               <div className="flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
                 <AlertCircle aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-500" />
                 <div className="flex-1">
-                  <p className="font-semibold text-amber-600 dark:text-amber-300">Update available</p>
+                  <p className="font-semibold text-amber-800 dark:text-amber-300">Update available</p>
                   <p className="mt-1 text-sm text-th-text-m">
                     A new server build is available on Steam (build {status.latest_build}). Click{' '}
                     <strong>Apply Update</strong> to auto-update, or follow the manual steps below.
@@ -435,10 +445,10 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
             )}
 
             {/* Up to date banner */}
-            {!status.update_available && status.latest_build && (
+            {!status.update_available && status.latest_build && status.current_build && (
               <div className="flex items-center gap-3 rounded-2xl border border-green-500/30 bg-green-500/10 p-4">
                 <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-green-500" />
-                <p className="text-sm font-semibold text-green-600 dark:text-green-400">
+                <p className="text-sm font-semibold text-green-800 dark:text-green-400">
                   Server is up to date (Steam build {status.latest_build})
                 </p>
               </div>
@@ -480,8 +490,8 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-th-text-m">
                   <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" /> Status
                 </div>
-                <p className={cn('mt-2 text-sm font-medium', status.update_available ? 'text-amber-600 dark:text-amber-300' : 'text-green-600 dark:text-green-400')}>
-                  {status.update_available ? 'Update available' : 'Up to date'}
+                <p className={cn('mt-2 text-sm font-medium', status.update_available ? 'text-amber-800 dark:text-amber-300' : status.latest_build && status.current_build ? 'text-green-800 dark:text-green-400' : 'text-th-text-m')}>
+                  {status.update_available ? 'Update available' : status.latest_build && status.current_build ? 'Up to date' : 'Build comparison unavailable'}
                 </p>
               </div>
             </div>
@@ -492,11 +502,11 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
       </div>
 
       {/* Steam Account Settings */}
-      <div className="rounded-3xl border border-th-border-m bg-th-bg/30 p-6">
+      <div className="glass-panel p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text">
-              <Settings2 aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Steam Account
+              <Settings2 aria-hidden="true" className="h-5 w-5 text-amber-800 dark:text-amber-300" /> Steam Account
             </h2>
             <p className="mt-1 text-sm text-th-text-m">
               Configure a dedicated Steam account for server updates. When unset, SteamCMD uses anonymous login.
@@ -586,7 +596,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
               </div>
             )}
 
-            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
+            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-300">
               <p className="font-medium">Steam Guard note</p>
               <p className="mt-1">After saving, click &quot;Test connection&quot; to cache the auth token. If Steam Guard is enabled on the account, you may need to approve the login via email/mobile first.</p>
             </div>
@@ -595,17 +605,17 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
       </div>
 
       {/* Auto-Update Settings */}
-      <div className="rounded-3xl border border-th-border-m bg-th-bg/30 p-6">
-        <div className="flex items-start justify-between gap-4">
+      <div className="glass-panel p-5">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
           <div>
-            <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><Settings2 aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Automatic Updates</h2>
+            <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><Settings2 aria-hidden="true" className="h-5 w-5 text-amber-800 dark:text-amber-300" /> Automatic Updates</h2>
             <p className="mt-1 text-sm text-th-text-m">
               When enabled, the dashboard will automatically download, load, and apply server updates when a new
               Steam build is detected. A backup is created before restarting. Discord notifications are sent
               before and after the update.
             </p>
             {status?.auto_update_enabled && (
-              <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+              <p className="mt-2 text-xs text-amber-800 dark:text-amber-400">
                 ⚠️ Auto-update is active — game servers will restart automatically when an update is detected.
               </p>
             )}
@@ -620,7 +630,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
             className={cn(
               'flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors',
               status?.auto_update_enabled
-                ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
+                ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
                 : 'border-th-border bg-th-surface/40 text-th-text-m hover:bg-th-surface'
             )}
           >
@@ -634,8 +644,8 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
       </div>
 
       {/* Manual Update Instructions */}
-      <div className="rounded-3xl border border-th-border-m bg-th-bg/30 p-6">
-        <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><Wrench aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Manual Update</h2>
+      <details className="glass-panel p-5">
+        <summary className="dune-focus cursor-pointer text-lg font-semibold">Manual update instructions</summary>
         <p className="mt-2 text-sm text-th-text-m">
           Use <strong>Apply Update</strong> above for one-click updates, or run these steps manually on the host:
         </p>
@@ -647,7 +657,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
             { label: 'Run the update script', cmd: './dune update', note: 'Downloads the latest server files via SteamCMD, loads new Docker images, and optionally restarts the server.' },
           ].map((step, index) => (
             <div key={index} className="flex gap-4">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-sm font-bold text-amber-600 dark:text-amber-300">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-sm font-bold text-amber-800 dark:text-amber-300">
                 {index + 1}
               </div>
               <div>
@@ -672,14 +682,14 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
             </div>
           </div>
         </div>
-      </div>
+      </details>
 
       {/* Update Notifications */}
-      <div className="rounded-3xl border border-th-border-m bg-th-bg/30 p-6">
-        <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><Bell aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Update Notifications</h2>
+      <div className="glass-panel p-5">
+        <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><Bell aria-hidden="true" className="h-5 w-5 text-amber-800 dark:text-amber-300" /> Update Notifications</h2>
         <p className="mt-2 text-sm text-th-text-m">
           Configure Discord webhooks in the{' '}
-          <a href="/discord" className="text-amber-600 underline hover:text-amber-700 dark:text-amber-400">Discord page</a>{' '}
+          <a href="/discord" className="text-amber-800 underline hover:text-amber-700 dark:text-amber-400">Discord page</a>{' '}
           to receive notifications when updates are available or applied automatically.
         </p>
         <p className="mt-2 text-xs text-th-text-s">
@@ -688,7 +698,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
       </div>
 
       {/* Technical Details */}
-      <details className="rounded-3xl border border-th-border-m bg-th-bg/30 p-6">
+      <details className="glass-panel p-5">
         <summary className="cursor-pointer text-lg font-semibold text-th-text hover:text-amber-600">
           Technical Details
         </summary>

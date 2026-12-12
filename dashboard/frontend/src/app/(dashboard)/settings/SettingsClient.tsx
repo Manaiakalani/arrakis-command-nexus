@@ -1,5 +1,6 @@
 'use client';
 
+import { PageTitle, ViewPicker } from '@/components/Workspace';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Download,
@@ -12,7 +13,6 @@ import {
   Plus,
   Save,
   Server,
-  Settings,
   Shield,
   Trash2,
   Upload,
@@ -35,7 +35,9 @@ interface SettingsClientProps {
 
 export default function SettingsClient({ initialSettings, initialAdmins }: SettingsClientProps) {
   const { toast } = useToast();
+  const [view, setView] = useState('Preferences');
   const [pendingRemoveAdminId, setPendingRemoveAdminId] = useState<number | null>(null);
+
   const [passwordTarget, setPasswordTarget] = useState<{ id: number; username: string } | null>(null);
   const [passwordDraft, setPasswordDraft] = useState('');
   const settings = useApiSWR('api/settings', () => apiClient.getSettings(), { initialData: initialSettings });
@@ -229,24 +231,9 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="glass-panel border-amber-500/20 bg-amber-500/10 p-5 text-amber-800 dark:text-amber-100">
-        <p className="section-title text-amber-600/80 dark:text-amber-200/80">Command Nexus</p>
-        <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold"><Settings aria-hidden="true" className="h-5 w-5" /> Dashboard settings</h2>
-        <p className="mt-2 max-w-3xl text-sm text-amber-800/80 dark:text-amber-100/80">
-          Configure the Command Nexus dashboard itself. Server-specific game settings live under Configuration.
-        </p>
-      </div>
-
-      {/* Import / Export */}
-      <div className="glass-panel p-5">
-        <p className="section-title">Data portability</p>
-        <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Download aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Import and export</h2>
-        <p className="mt-2 text-sm text-th-text-m">
-          Transfer your dashboard settings between instances or create a backup of all Nexus preferences.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <button type="button" className="dune-button" onClick={handleExport}>
+      <PageTitle title="Dashboard settings">
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className="dune-button-muted" onClick={handleExport}>
             <Download className="mr-2 h-4 w-4" aria-hidden="true" />
             Export Settings
           </button>
@@ -256,448 +243,456 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
           </button>
           <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={handleImport} aria-label="Import settings file" />
         </div>
-      </div>
+      </PageTitle>
+      <ViewPicker options={['Preferences', 'Server access', 'Security', 'Integrations']} value={view} onChange={setView} />
+      <div hidden={view !== 'Preferences'}>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="glass-panel p-5">
+            <div className="mb-4 flex items-center gap-2 text-amber-800 dark:text-amber-400">
+              <Server className="h-5 w-5" aria-hidden="true" />
+              <h3 className="text-lg font-semibold text-th-text">General</h3>
+            </div>
+            <p className="mb-4 text-xs text-th-text-m">
+              The in-game server name is managed under Server identity above. These fields are dashboard-only labels.
+            </p>
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                saveSection('general', {
+                  serverDescription: fd.get('serverDescription') as string,
+                  motd: fd.get('motd') as string,
+                  timezone: fd.get('timezone') as string,
+                });
+              }}
+            >
+              <div>
+                <label htmlFor="serverDescription" className="block text-sm font-medium text-th-text-s">Description</label>
+                <input id="serverDescription" name="serverDescription" className="dune-input mt-1 w-full" defaultValue={general.serverDescription as string ?? ''} key={`sd-${general.serverDescription}`} />
+              </div>
+              <div>
+                <label htmlFor="motd" className="block text-sm font-medium text-th-text-s">Message of the day</label>
+                <textarea id="motd" name="motd" rows={2} className="dune-input mt-1 w-full resize-none" defaultValue={general.motd as string ?? ''} key={`motd-${general.motd}`} />
+              </div>
+              <div>
+                <label htmlFor="timezone" className="block text-sm font-medium text-th-text-s">Timezone</label>
+                <input id="timezone" name="timezone" className="dune-input mt-1 w-full" defaultValue={general.timezone as string ?? ''} key={`tz-${general.timezone}`} />
+              </div>
+              <button type="submit" className="dune-button" disabled={saving === 'general'}>
+                <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'general' ? 'Saving\u2026' : 'Save general'}
+              </button>
+            </form>
+          </section>
 
-      {/* Server access — password toggle */}
-      <div className="glass-panel p-5">
-        <div className="mb-4 flex items-center gap-2">
-          {effectivePasswordEnabled
-            ? <Lock className="h-5 w-5 text-amber-400" aria-hidden="true" />
-            : <LockOpen className="h-5 w-5 text-emerald-400" aria-hidden="true" />}
-          <h2 className="text-xl font-semibold text-th-text">Server access</h2>
-          <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-            effectivePasswordEnabled
-              ? 'bg-amber-500/20 text-amber-300'
-              : 'bg-emerald-500/20 text-emerald-300'
-          }`}>
-            {effectivePasswordEnabled ? 'Password protected' : 'Open access'}
-          </span>
+          <section className="glass-panel p-5">
+            <div className="mb-4 flex items-center gap-2 text-purple-400">
+              <Palette className="h-5 w-5" aria-hidden="true" />
+              <h3 className="text-lg font-semibold text-th-text">Appearance</h3>
+            </div>
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                saveSection('appearance', {
+                  accentColor: fd.get('accentColor') as string,
+                  compactMode: fd.get('compactMode') === 'on',
+                  showPublicStatus: fd.get('showPublicStatus') === 'on',
+                });
+              }}
+            >
+              <div>
+                <label htmlFor="accentColor" className="block text-sm font-medium text-th-text-s">Accent color</label>
+                <select id="accentColor" name="accentColor" className="dune-input mt-1 w-full" defaultValue={appearance.accentColor as string ?? 'amber'} key={`ac-${appearance.accentColor}`} aria-label="Accent color">
+                  <option value="amber">Amber (default)</option>
+                  <option value="blue">Blue</option>
+                  <option value="emerald">Emerald</option>
+                  <option value="rose">Rose</option>
+                  <option value="violet">Violet</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-3">
+                <input id="compactMode" name="compactMode" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={appearance.compactMode as boolean ?? false} key={`cm-${appearance.compactMode}`} />
+                <label htmlFor="compactMode" className="text-sm font-medium text-th-text-s">Compact mode</label>
+              </div>
+              <div className="flex items-center gap-3">
+                <input id="showPublicStatus" name="showPublicStatus" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={appearance.showPublicStatus as boolean ?? true} key={`ps-${appearance.showPublicStatus}`} />
+                <label htmlFor="showPublicStatus" className="text-sm font-medium text-th-text-s">Show public status page</label>
+              </div>
+              <button type="submit" className="dune-button" disabled={saving === 'appearance'}>
+                <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'appearance' ? 'Saving\u2026' : 'Save appearance'}
+              </button>
+            </form>
+          </section>
         </div>
-        <p className="mb-4 text-sm text-th-text-m">
-          When enabled, players must enter a password to join. Changing this setting immediately restarts the
-          game servers. The password is preserved when disabled so you can re-enable it later.
-        </p>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <label htmlFor="serverPassword" className="block text-sm font-medium text-th-text-s">
-              Join password{!effectivePasswordEnabled && serverPassword.data?.hasPassword ? ' (stored, not active)' : ''}
-            </label>
-            <input
-              id="serverPassword"
-              type="password"
-              className="dune-input mt-1 w-full"
-              placeholder={serverPassword.data?.hasPassword ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022' : 'Enter a password\u2026'}
-              value={passwordValue}
-              onChange={(e) => setPasswordValue(e.target.value)}
-              disabled={savingPassword}
-            />
-          </div>
-          <div className="flex gap-3">
-            {effectivePasswordEnabled ? (
-              <button
-                type="button"
-                className="dune-button-muted"
-                onClick={() => handleSavePassword(false)}
-                disabled={savingPassword}
-              >
-                <LockOpen className="mr-2 h-4 w-4" aria-hidden="true" />
-                {savingPassword ? 'Disabling\u2026' : 'Disable password'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="dune-button"
-                onClick={() => handleSavePassword(true)}
-                disabled={savingPassword || (!passwordValue && !serverPassword.data?.hasPassword)}
-              >
-                <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-                {savingPassword ? 'Enabling\u2026' : 'Enable password'}
-              </button>
+      </div>
+      <div hidden={view !== 'Server access'}>
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Server access — password toggle */}
+          <div className="glass-panel p-5">
+            <div className="mb-4 flex items-center gap-2">
+              {effectivePasswordEnabled
+                ? <Lock className="h-5 w-5 text-amber-800 dark:text-amber-400" aria-hidden="true" />
+                : <LockOpen className="h-5 w-5 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />}
+              <h2 className="text-xl font-semibold text-th-text">Server access</h2>
+              <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                effectivePasswordEnabled
+                  ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                  : 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
+              }`}>
+                {effectivePasswordEnabled ? 'Password protected' : 'Open access'}
+              </span>
+            </div>
+            <p className="mb-4 text-sm text-th-text-m">
+              When enabled, players must enter a password to join. Changing this setting immediately restarts the
+              game servers. The password is preserved when disabled so you can re-enable it later.
+            </p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+              <div className="flex-1">
+                <label htmlFor="serverPassword" className="block text-sm font-medium text-th-text-s">
+                  Join password{!effectivePasswordEnabled && serverPassword.data?.hasPassword ? ' (stored, not active)' : ''}
+                </label>
+                <input
+                  id="serverPassword"
+                  type="password"
+                  className="dune-input mt-1 w-full"
+                  placeholder={serverPassword.data?.hasPassword ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022' : 'Enter a password\u2026'}
+                  value={passwordValue}
+                  onChange={(e) => setPasswordValue(e.target.value)}
+                  disabled={savingPassword}
+                />
+              </div>
+              <div className="flex gap-3">
+                {effectivePasswordEnabled ? (
+                  <button
+                    type="button"
+                    className="dune-button-muted"
+                    onClick={() => handleSavePassword(false)}
+                    disabled={savingPassword}
+                  >
+                    <LockOpen className="mr-2 h-4 w-4" aria-hidden="true" />
+                    {savingPassword ? 'Disabling\u2026' : 'Disable password'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="dune-button"
+                    onClick={() => handleSavePassword(true)}
+                    disabled={savingPassword || (!passwordValue && !serverPassword.data?.hasPassword)}
+                  >
+                    <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
+                    {savingPassword ? 'Enabling\u2026' : 'Enable password'}
+                  </button>
+                )}
+              </div>
+            </div>
+            {!effectivePasswordEnabled && (
+              <p className="mt-3 text-xs text-emerald-800 dark:text-emerald-400">
+                Server is publicly visible in the in-game browser. Players can join without a password.
+              </p>
             )}
           </div>
-        </div>
-        {!effectivePasswordEnabled && (
-          <p className="mt-3 text-xs text-emerald-400">
-            Server is publicly visible in the in-game browser. Players can join without a password.
-          </p>
-        )}
-      </div>
 
-      {/* Server identity — in-game name + broadcast address */}
-      <div className="glass-panel p-5">
-        <div className="mb-4 flex items-center gap-2">
-          <Globe className="h-5 w-5 text-amber-400" aria-hidden="true" />
-          <h2 className="text-xl font-semibold text-th-text">Server identity</h2>
-        </div>
-        <p className="mb-4 text-sm text-th-text-m">
-          The name players see in the in-game server browser and the address they use to connect.
-          Saving recreates the game-server containers so the new values take effect, which briefly
-          interrupts active sessions.
-        </p>
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const fd = new FormData(e.currentTarget);
-            handleSaveIdentity({
-              worldName: ((fd.get('worldName') as string) ?? '').trim(),
-              externalAddress: ((fd.get('externalAddress') as string) ?? '').trim() || 'auto',
-            });
-          }}
-        >
-          <div>
-            <label htmlFor="worldName" className="block text-sm font-medium text-th-text-s">In-game server name</label>
-            <input
-              id="worldName"
-              name="worldName"
-              maxLength={64}
-              className="dune-input mt-1 w-full"
-              defaultValue={serverIdentity.data?.worldName ?? ''}
-              key={`wn-${serverIdentity.data?.worldName}`}
-              disabled={savingIdentity}
-            />
-            <p className="mt-1 text-xs text-th-text-m">
-              Shown in the in-game server browser (WORLD_NAME). Apostrophes, double quotes, and the | character are not allowed.
+          {/* Server identity — in-game name + broadcast address */}
+          <div className="glass-panel p-5">
+            <div className="mb-4 flex items-center gap-2">
+              <Globe className="h-5 w-5 text-amber-800 dark:text-amber-400" aria-hidden="true" />
+              <h2 className="text-xl font-semibold text-th-text">Server identity</h2>
+            </div>
+            <p className="mb-4 text-sm text-th-text-m">
+              The name players see in the in-game server browser and the address they use to connect.
+              Saving recreates the game-server containers so the new values take effect, which briefly
+              interrupts active sessions.
             </p>
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                handleSaveIdentity({
+                  worldName: ((fd.get('worldName') as string) ?? '').trim(),
+                  externalAddress: ((fd.get('externalAddress') as string) ?? '').trim() || 'auto',
+                });
+              }}
+            >
+              <div>
+                <label htmlFor="worldName" className="block text-sm font-medium text-th-text-s">In-game server name</label>
+                <input
+                  id="worldName"
+                  name="worldName"
+                  maxLength={64}
+                  className="dune-input mt-1 w-full"
+                  defaultValue={serverIdentity.data?.worldName ?? ''}
+                  key={`wn-${serverIdentity.data?.worldName}`}
+                  disabled={savingIdentity}
+                />
+                <p className="mt-1 text-xs text-th-text-m">
+                  Shown in the in-game server browser (WORLD_NAME). Apostrophes, double quotes, and the | character are not allowed.
+                </p>
+              </div>
+              <div>
+                <label htmlFor="externalAddress" className="block text-sm font-medium text-th-text-s">Broadcast address</label>
+                <input
+                  id="externalAddress"
+                  name="externalAddress"
+                  className="dune-input mt-1 w-full"
+                  placeholder="auto"
+                  defaultValue={serverIdentity.data?.externalAddress ?? 'auto'}
+                  key={`ea-${serverIdentity.data?.externalAddress}`}
+                  disabled={savingIdentity}
+                />
+                <p className="mt-1 text-xs text-th-text-m">
+                  Public IP or hostname players connect to (EXTERNAL_ADDRESS). Use <span className="font-mono">auto</span> to
+                  detect it automatically. An incorrect value can make the server unreachable.
+                </p>
+              </div>
+              <button type="submit" className="dune-button" disabled={savingIdentity}>
+                <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {savingIdentity ? 'Saving\u2026' : 'Save and restart servers'}
+              </button>
+            </form>
           </div>
-          <div>
-            <label htmlFor="externalAddress" className="block text-sm font-medium text-th-text-s">Broadcast address</label>
-            <input
-              id="externalAddress"
-              name="externalAddress"
-              className="dune-input mt-1 w-full"
-              placeholder="auto"
-              defaultValue={serverIdentity.data?.externalAddress ?? 'auto'}
-              key={`ea-${serverIdentity.data?.externalAddress}`}
-              disabled={savingIdentity}
-            />
-            <p className="mt-1 text-xs text-th-text-m">
-              Public IP or hostname players connect to (EXTERNAL_ADDRESS). Use <span className="font-mono">auto</span> to
-              detect it automatically. An incorrect value can make the server unreachable.
-            </p>
-          </div>
-          <button type="submit" className="dune-button" disabled={savingIdentity}>
-            <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {savingIdentity ? 'Saving\u2026' : 'Save and restart servers'}
-          </button>
-        </form>
+        </div>
       </div>
+      <div hidden={view !== 'Security'}>
+        <div className="space-y-6">
+          <section className="glass-panel p-5">
+            <div className="mb-4 flex items-center gap-2 text-red-600 dark:text-red-400">
+              <Shield className="h-5 w-5" aria-hidden="true" />
+              <h3 className="text-lg font-semibold text-th-text">Security</h3>
+            </div>
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                saveSection('security', {
+                  sessionTimeoutMinutes: Number(fd.get('sessionTimeout')),
+                  mfaEnabled: fd.get('mfaEnabled') === 'on',
+                  ipAllowlist: (fd.get('ipAllowlist') as string).split(',').map((s) => s.trim()).filter(Boolean),
+                });
+              }}
+            >
+              <div>
+                <label htmlFor="sessionTimeout" className="block text-sm font-medium text-th-text-s">Session timeout (minutes)</label>
+                <input id="sessionTimeout" name="sessionTimeout" type="number" min={5} max={1440} className="dune-input mt-1 w-full" defaultValue={security.sessionTimeoutMinutes as number ?? 60} key={`st-${security.sessionTimeoutMinutes}`} />
+              </div>
+              <div className="flex items-center gap-3">
+                <input id="mfaEnabled" name="mfaEnabled" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={security.mfaEnabled as boolean ?? false} key={`mfa-${security.mfaEnabled}`} />
+                <label htmlFor="mfaEnabled" className="text-sm font-medium text-th-text-s">Enable multi-factor authentication</label>
+              </div>
+              <div>
+                <label htmlFor="ipAllowlist" className="block text-sm font-medium text-th-text-s">IP allowlist (comma-separated)</label>
+                <input id="ipAllowlist" name="ipAllowlist" className="dune-input mt-1 w-full" placeholder="Leave empty for unrestricted access" defaultValue={Array.isArray(security.ipAllowlist) ? (security.ipAllowlist as string[]).join(', ') : ''} key={`ip-${JSON.stringify(security.ipAllowlist)}`} />
+              </div>
+              <button type="submit" className="dune-button" disabled={saving === 'security'}>
+                <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'security' ? 'Saving\u2026' : 'Save security'}
+              </button>
+            </form>
+            <MfaPanel />
+          </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* General */}
-        <section className="glass-panel p-5">
-          <div className="mb-4 flex items-center gap-2 text-amber-400">
-            <Server className="h-5 w-5" aria-hidden="true" />
-            <h3 className="text-lg font-semibold text-th-text">General</h3>
+        {/* Admin management */}
+        <div className="glass-panel overflow-hidden">
+          <div className="border-b border-th-border-m/80 p-5">
+            <div className="flex items-center gap-2 text-amber-800 dark:text-amber-400">
+              <Key className="h-5 w-5" aria-hidden="true" />
+              <div>
+                <p className="section-title">Access control</p>
+                <h2 className="mt-1 text-xl font-semibold text-th-text">Administrators</h2>
+              </div>
+            </div>
+            <p className="mt-2 text-sm text-th-text-m">
+              Track who has access to the Command Nexus. Assign roles to control access levels.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">Operator — full control</span>
+              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-200">Editor — can change settings</span>
+              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">Viewer — read-only</span>
+            </div>
           </div>
-          <p className="mb-4 text-xs text-th-text-m">
-            The in-game server name is managed under Server identity above. These fields are dashboard-only labels.
-          </p>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const fd = new FormData(e.currentTarget);
-              saveSection('general', {
-                serverDescription: fd.get('serverDescription') as string,
-                motd: fd.get('motd') as string,
-                timezone: fd.get('timezone') as string,
-              });
-            }}
-          >
-            <div>
-              <label htmlFor="serverDescription" className="block text-sm font-medium text-th-text-s">Description</label>
-              <input id="serverDescription" name="serverDescription" className="dune-input mt-1 w-full" defaultValue={general.serverDescription as string ?? ''} key={`sd-${general.serverDescription}`} />
-            </div>
-            <div>
-              <label htmlFor="motd" className="block text-sm font-medium text-th-text-s">Message of the day</label>
-              <textarea id="motd" name="motd" rows={2} className="dune-input mt-1 w-full resize-none" defaultValue={general.motd as string ?? ''} key={`motd-${general.motd}`} />
-            </div>
-            <div>
-              <label htmlFor="timezone" className="block text-sm font-medium text-th-text-s">Timezone</label>
-              <input id="timezone" name="timezone" className="dune-input mt-1 w-full" defaultValue={general.timezone as string ?? ''} key={`tz-${general.timezone}`} />
-            </div>
-            <button type="submit" className="dune-button" disabled={saving === 'general'}>
-              <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'general' ? 'Saving\u2026' : 'Save general'}
-            </button>
-          </form>
-        </section>
 
-        {/* Security */}
-        <section className="glass-panel p-5">
-          <div className="mb-4 flex items-center gap-2 text-red-600 dark:text-red-400">
-            <Shield className="h-5 w-5" aria-hidden="true" />
-            <h3 className="text-lg font-semibold text-th-text">Security</h3>
+          <div className="divide-y divide-th-border-m/80">
+            {(admins.data ?? []).map((admin) => {
+              const roleBadge = admin.role === 'viewer'
+                ? 'border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300'
+                : admin.role === 'editor'
+                  ? 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300';
+              return (
+                <div key={admin.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-400">
+                      <UserPlus className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-th-text [overflow-wrap:anywhere]">{admin.username}</p>
+                      <p className="text-xs text-th-text-m">
+                        <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${roleBadge}`}>{admin.role}</span>
+                        {' '}&middot; {admin.enabled ? 'Active' : 'Disabled'}
+                        {admin.mfaEnabled ? ' \u00b7 MFA on' : ''}
+                        {admin.lastLogin ? ` \u00b7 Last seen ${new Date(admin.lastLogin).toLocaleDateString()}` : ''}
+                      </p>
+                      {!admin.hasPassword ? (
+                        <p className="mt-1 text-xs text-amber-800 dark:text-amber-400">
+                          No password set — this account cannot sign in yet.
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={admin.role}
+                      onChange={(e) => void handleChangeRole(admin.id, e.target.value)}
+                      className="dune-input text-xs"
+                      aria-label={`Role for ${admin.username}`}
+                    >
+                      <option value="viewer">Viewer</option>
+                      <option value="editor">Editor</option>
+                      <option value="operator">Operator</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="dune-button-muted text-xs"
+                      onClick={() => {
+                        setPasswordTarget({ id: admin.id, username: admin.username });
+                        setPasswordDraft('');
+                      }}
+                    >
+                      {admin.hasPassword ? 'Reset password' : 'Set password'}
+                    </button>
+                    <button
+                      type="button"
+                      className="dune-button-muted text-xs"
+                      onClick={() => handleToggleAdmin(admin.id, !admin.enabled)}
+                    >
+                      {admin.enabled ? 'Disable' : 'Enable'}
+                    </button>
+                    <button
+                      type="button"
+                      className="dune-button-muted text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+                      onClick={() => confirmRemoveAdmin(admin.id)}
+                      aria-label={`Remove ${admin.username}`}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            {(admins.data ?? []).length === 0 ? (
+              <div className="p-10 text-center text-th-text-m">
+                No administrators registered. Use the form below to track team members with dashboard access.
+              </div>
+            ) : null}
           </div>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const fd = new FormData(e.currentTarget);
-              saveSection('security', {
-                sessionTimeoutMinutes: Number(fd.get('sessionTimeout')),
-                mfaEnabled: fd.get('mfaEnabled') === 'on',
-                ipAllowlist: (fd.get('ipAllowlist') as string).split(',').map((s) => s.trim()).filter(Boolean),
-              });
-            }}
-          >
-            <div>
-              <label htmlFor="sessionTimeout" className="block text-sm font-medium text-th-text-s">Session timeout (minutes)</label>
-              <input id="sessionTimeout" name="sessionTimeout" type="number" min={5} max={1440} className="dune-input mt-1 w-full" defaultValue={security.sessionTimeoutMinutes as number ?? 60} key={`st-${security.sessionTimeoutMinutes}`} />
-            </div>
-            <div className="flex items-center gap-3">
-              <input id="mfaEnabled" name="mfaEnabled" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={security.mfaEnabled as boolean ?? false} key={`mfa-${security.mfaEnabled}`} />
-              <label htmlFor="mfaEnabled" className="text-sm font-medium text-th-text-s">Enable multi-factor authentication</label>
-            </div>
-            <div>
-              <label htmlFor="ipAllowlist" className="block text-sm font-medium text-th-text-s">IP allowlist (comma-separated)</label>
-              <input id="ipAllowlist" name="ipAllowlist" className="dune-input mt-1 w-full" placeholder="Leave empty for unrestricted access" defaultValue={Array.isArray(security.ipAllowlist) ? (security.ipAllowlist as string[]).join(', ') : ''} key={`ip-${JSON.stringify(security.ipAllowlist)}`} />
-            </div>
-            <button type="submit" className="dune-button" disabled={saving === 'security'}>
-              <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'security' ? 'Saving\u2026' : 'Save security'}
-            </button>
-          </form>
-          <MfaPanel />
-        </section>
 
-        {/* Integrations */}
-        <section className="glass-panel p-5">
-          <div className="mb-4 flex items-center gap-2 text-blue-400">
-            <Link2 className="h-5 w-5" aria-hidden="true" />
-            <h3 className="text-lg font-semibold text-th-text">Integrations</h3>
-          </div>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const fd = new FormData(e.currentTarget);
-              saveSection('integrations', {
-                grafanaUrl: fd.get('grafanaUrl') as string,
-                prometheusUrl: fd.get('prometheusUrl') as string,
-               uptimeKumaUrl: fd.get('uptimeKumaUrl') as string,
-               uptimeKumaPushToken: fd.get('uptimeKumaPushToken') as string,
-             });
-           }}
-          >
-           <div>
-             <label htmlFor="grafanaUrl" className="block text-sm font-medium text-th-text-s">Grafana URL</label>
-             <input id="grafanaUrl" name="grafanaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://grafana.example.com" defaultValue={integrations.grafanaUrl as string ?? ''} key={`gf-${integrations.grafanaUrl}`} />
-           </div>
-           <div>
-             <label htmlFor="prometheusUrl" className="block text-sm font-medium text-th-text-s">Prometheus URL</label>
-             <input id="prometheusUrl" name="prometheusUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://prometheus.example.com" defaultValue={integrations.prometheusUrl as string ?? ''} key={`pm-${integrations.prometheusUrl}`} />
-           </div>
-           <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-             <p className="mb-3 text-sm font-medium text-emerald-700 dark:text-emerald-300">Uptime Kuma</p>
-             <div className="space-y-3">
-               <div>
-                 <label htmlFor="uptimeKumaUrl" className="block text-sm font-medium text-th-text-s">Instance URL</label>
-                 <input id="uptimeKumaUrl" name="uptimeKumaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://uptime.example.com" defaultValue={integrations.uptimeKumaUrl as string ?? ''} key={`uk-${integrations.uptimeKumaUrl}`} />
-               </div>
-               <div>
-                 <label htmlFor="uptimeKumaPushToken" className="block text-sm font-medium text-th-text-s">Push monitor token</label>
-                 <input id="uptimeKumaPushToken" name="uptimeKumaPushToken" className="dune-input mt-1 w-full" placeholder="abc123…" defaultValue={integrations.uptimeKumaPushToken as string ?? ''} key={`ukt-${integrations.uptimeKumaPushToken}`} />
-                 <p className="mt-1 text-xs text-th-text-m">Found in your Push monitor&apos;s URL: /api/push/[token]</p>
+          <div className="border-t border-th-border-m/80 p-5">
+            <form
+              className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleAddAdmin();
+              }}
+            >
+              <div className="flex-1">
+                <label htmlFor="newAdminUser" className="block text-sm font-medium text-th-text-s">Add administrator</label>
+                <input
+                  id="newAdminUser"
+                  className="dune-input mt-1 w-full"
+                  placeholder="Username"
+                  value={newAdmin}
+                  onChange={(e) => setNewAdmin(e.target.value)}
+                />
+              </div>
+              <div className="flex-1">
+                <label htmlFor="newAdminPassword" className="block text-sm font-medium text-th-text-s">Password (optional)</label>
+                <input
+                  id="newAdminPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  className="dune-input mt-1 w-full"
+                  placeholder="Leave blank to create without sign-in"
+                  value={newAdminPassword}
+                  onChange={(e) => setNewAdminPassword(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="newAdminRole" className="block text-sm font-medium text-th-text-s">Role</label>
+                <select
+                  id="newAdminRole"
+                  className="dune-input mt-1"
+                  value={newAdminRole}
+                  onChange={(e) => setNewAdminRole(e.target.value)}
+                >
+                  <option value="viewer">Viewer</option>
+                  <option value="editor">Editor</option>
+                  <option value="operator">Operator</option>
+                </select>
+              </div>
+              <button type="submit" className="dune-button" disabled={!newAdmin.trim()}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add
+              </button>
+            </form>
+        </div>
+      </div>
+        </div>
+      </div>
+      <div hidden={view !== 'Integrations'}>
+        <div className="space-y-6">
+          <section className="glass-panel p-5">
+            <div className="mb-4 flex items-center gap-2 text-blue-400">
+              <Link2 className="h-5 w-5" aria-hidden="true" />
+              <h3 className="text-lg font-semibold text-th-text">Integrations</h3>
+            </div>
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                saveSection('integrations', {
+                  grafanaUrl: fd.get('grafanaUrl') as string,
+                  prometheusUrl: fd.get('prometheusUrl') as string,
+                 uptimeKumaUrl: fd.get('uptimeKumaUrl') as string,
+                 uptimeKumaPushToken: fd.get('uptimeKumaPushToken') as string,
+               });
+             }}
+            >
+             <div>
+               <label htmlFor="grafanaUrl" className="block text-sm font-medium text-th-text-s">Grafana URL</label>
+               <input id="grafanaUrl" name="grafanaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://grafana.example.com" defaultValue={integrations.grafanaUrl as string ?? ''} key={`gf-${integrations.grafanaUrl}`} />
+             </div>
+             <div>
+               <label htmlFor="prometheusUrl" className="block text-sm font-medium text-th-text-s">Prometheus URL</label>
+               <input id="prometheusUrl" name="prometheusUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://prometheus.example.com" defaultValue={integrations.prometheusUrl as string ?? ''} key={`pm-${integrations.prometheusUrl}`} />
+             </div>
+             <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+               <p className="mb-3 text-sm font-medium text-emerald-800 dark:text-emerald-300">Uptime Kuma</p>
+               <div className="space-y-3">
+                 <div>
+                   <label htmlFor="uptimeKumaUrl" className="block text-sm font-medium text-th-text-s">Instance URL</label>
+                   <input id="uptimeKumaUrl" name="uptimeKumaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://uptime.example.com" defaultValue={integrations.uptimeKumaUrl as string ?? ''} key={`uk-${integrations.uptimeKumaUrl}`} />
+                 </div>
+                 <div>
+                   <label htmlFor="uptimeKumaPushToken" className="block text-sm font-medium text-th-text-s">Push monitor token</label>
+                   <input id="uptimeKumaPushToken" name="uptimeKumaPushToken" className="dune-input mt-1 w-full" placeholder="abc123…" defaultValue={integrations.uptimeKumaPushToken as string ?? ''} key={`ukt-${integrations.uptimeKumaPushToken}`} />
+                   <p className="mt-1 text-xs text-th-text-m">Found in your Push monitor&apos;s URL: /api/push/[token]</p>
+                 </div>
                </div>
              </div>
-           </div>
-            <button type="submit" className="dune-button" disabled={saving === 'integrations'}>
-              <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'integrations' ? 'Saving\u2026' : 'Save integrations'}
-            </button>
-          </form>
-        </section>
-
-        {/* Appearance */}
-        <section className="glass-panel p-5">
-          <div className="mb-4 flex items-center gap-2 text-purple-400">
-            <Palette className="h-5 w-5" aria-hidden="true" />
-            <h3 className="text-lg font-semibold text-th-text">Appearance</h3>
-          </div>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const fd = new FormData(e.currentTarget);
-              saveSection('appearance', {
-                accentColor: fd.get('accentColor') as string,
-                compactMode: fd.get('compactMode') === 'on',
-                showPublicStatus: fd.get('showPublicStatus') === 'on',
-              });
-            }}
-          >
-            <div>
-              <label htmlFor="accentColor" className="block text-sm font-medium text-th-text-s">Accent color</label>
-              <select id="accentColor" name="accentColor" className="dune-input mt-1 w-full" defaultValue={appearance.accentColor as string ?? 'amber'} key={`ac-${appearance.accentColor}`} aria-label="Accent color">
-                <option value="amber">Amber (default)</option>
-                <option value="blue">Blue</option>
-                <option value="emerald">Emerald</option>
-                <option value="rose">Rose</option>
-                <option value="violet">Violet</option>
-              </select>
-            </div>
-            <div className="flex items-center gap-3">
-              <input id="compactMode" name="compactMode" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={appearance.compactMode as boolean ?? false} key={`cm-${appearance.compactMode}`} />
-              <label htmlFor="compactMode" className="text-sm font-medium text-th-text-s">Compact mode</label>
-            </div>
-            <div className="flex items-center gap-3">
-              <input id="showPublicStatus" name="showPublicStatus" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={appearance.showPublicStatus as boolean ?? true} key={`ps-${appearance.showPublicStatus}`} />
-              <label htmlFor="showPublicStatus" className="text-sm font-medium text-th-text-s">Show public status page</label>
-            </div>
-            <button type="submit" className="dune-button" disabled={saving === 'appearance'}>
-              <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'appearance' ? 'Saving\u2026' : 'Save appearance'}
-            </button>
-          </form>
-        </section>
-      </div>
-
-      {/* Admin management */}
-      <div className="glass-panel overflow-hidden">
-        <div className="border-b border-th-border-m/80 p-5">
-          <div className="flex items-center gap-2 text-amber-400">
-            <Key className="h-5 w-5" aria-hidden="true" />
-            <div>
-              <p className="section-title">Access control</p>
-              <h2 className="mt-1 text-xl font-semibold text-th-text">Administrators</h2>
-            </div>
-          </div>
-          <p className="mt-2 text-sm text-th-text-m">
-            Track who has access to the Command Nexus. Assign roles to control access levels.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Operator — full control</span>
-            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-200">Editor — can change settings</span>
-            <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">Viewer — read-only</span>
-          </div>
-        </div>
-
-        <div className="divide-y divide-th-border-m/80">
-          {(admins.data ?? []).map((admin) => {
-            const roleBadge = admin.role === 'viewer'
-              ? 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300'
-              : admin.role === 'editor'
-                ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-200'
-                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
-            return (
-              <div key={admin.id} className="flex items-center justify-between p-5">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500/20 text-amber-400">
-                    <UserPlus className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <p className="font-medium text-th-text">{admin.username}</p>
-                    <p className="text-xs text-th-text-m">
-                      <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${roleBadge}`}>{admin.role}</span>
-                      {' '}&middot; {admin.enabled ? 'Active' : 'Disabled'}
-                      {admin.mfaEnabled ? ' \u00b7 MFA on' : ''}
-                      {admin.lastLogin ? ` \u00b7 Last seen ${new Date(admin.lastLogin).toLocaleDateString()}` : ''}
-                    </p>
-                    {!admin.hasPassword ? (
-                      <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
-                        No password set — this account cannot sign in yet.
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <select
-                    value={admin.role}
-                    onChange={(e) => void handleChangeRole(admin.id, e.target.value)}
-                    className="dune-input text-xs"
-                    aria-label={`Role for ${admin.username}`}
-                  >
-                    <option value="viewer">Viewer</option>
-                    <option value="editor">Editor</option>
-                    <option value="operator">Operator</option>
-                  </select>
-                  <button
-                    type="button"
-                    className="dune-button-muted text-xs"
-                    onClick={() => {
-                      setPasswordTarget({ id: admin.id, username: admin.username });
-                      setPasswordDraft('');
-                    }}
-                  >
-                    {admin.hasPassword ? 'Reset password' : 'Set password'}
-                  </button>
-                  <button
-                    type="button"
-                    className="dune-button-muted text-xs"
-                    onClick={() => handleToggleAdmin(admin.id, !admin.enabled)}
-                  >
-                    {admin.enabled ? 'Disable' : 'Enable'}
-                  </button>
-                  <button
-                    type="button"
-                    className="dune-button-muted text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
-                    onClick={() => confirmRemoveAdmin(admin.id)}
-                    aria-label={`Remove ${admin.username}`}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          {(admins.data ?? []).length === 0 ? (
-            <div className="p-10 text-center text-th-text-m">
-              No administrators registered. Use the form below to track team members with dashboard access.
-            </div>
-          ) : null}
-        </div>
-
-        <div className="border-t border-th-border-m/80 p-5">
-          <form
-            className="flex items-end gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleAddAdmin();
-            }}
-          >
-            <div className="flex-1">
-              <label htmlFor="newAdminUser" className="block text-sm font-medium text-th-text-s">Add administrator</label>
-              <input
-                id="newAdminUser"
-                className="dune-input mt-1 w-full"
-                placeholder="Username"
-                value={newAdmin}
-                onChange={(e) => setNewAdmin(e.target.value)}
-              />
-            </div>
-            <div className="flex-1">
-              <label htmlFor="newAdminPassword" className="block text-sm font-medium text-th-text-s">Password (optional)</label>
-              <input
-                id="newAdminPassword"
-                type="password"
-                autoComplete="new-password"
-                className="dune-input mt-1 w-full"
-                placeholder="Leave blank to create without sign-in"
-                value={newAdminPassword}
-                onChange={(e) => setNewAdminPassword(e.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="newAdminRole" className="block text-sm font-medium text-th-text-s">Role</label>
-              <select
-                id="newAdminRole"
-                className="dune-input mt-1"
-                value={newAdminRole}
-                onChange={(e) => setNewAdminRole(e.target.value)}
-              >
-                <option value="viewer">Viewer</option>
-                <option value="editor">Editor</option>
-                <option value="operator">Operator</option>
-              </select>
-            </div>
-            <button type="submit" className="dune-button" disabled={!newAdmin.trim()}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Add
-            </button>
-          </form>
+              <button type="submit" className="dune-button" disabled={saving === 'integrations'}>
+                <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'integrations' ? 'Saving\u2026' : 'Save integrations'}
+              </button>
+            </form>
+          </section>
         </div>
       </div>
+
       <ConfirmDialog
         open={pendingRemoveAdminId !== null}
         title="Remove Administrator"
-        message="Remove this administrator? They will lose access to the dashboard."
+        message={'Remove ' + (admins.data?.find(admin => admin.id === pendingRemoveAdminId)?.username ?? 'this administrator') + '? They will lose dashboard access.'}
         confirmLabel="Remove"
         variant="danger"
         onConfirm={() => { if (pendingRemoveAdminId !== null) void handleRemoveAdmin(pendingRemoveAdminId); }}
@@ -795,7 +790,7 @@ function SettingsPageSkeleton() {
           ))}
         </div>
         <div className="border-t border-th-border-m/80 p-5">
-          <div className="flex items-end gap-3">
+          <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
             <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-28" />
               <Skeleton className="h-11 w-full rounded-xl" />

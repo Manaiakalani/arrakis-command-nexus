@@ -1,15 +1,15 @@
 'use client';
 
-import { Archive, Building2, Car, Info, Map, MapPin, RefreshCcw, Square, Users } from 'lucide-react';
+import { Building2, Car, Info, MapPin, RefreshCcw, Square, Users } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useCallback, useMemo, useState } from 'react';
 
+import { ApiError } from '@/components/ApiError';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { MapCardSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/ToastProvider';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { apiClient } from '@/lib/api';
-import type { BaseRecord, VehicleRecord, PlayerPosition } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const HaggaBasinMap = dynamic(() => import('@/components/HaggaBasinMap').then((mod) => mod.HaggaBasinMap), {
@@ -24,10 +24,11 @@ const MapCard = dynamic(() => import('@/components/MapCard').then((mod) => mod.M
 
 export default function MapsPage() {
   const { toast } = useToast();
-  const { data: maps = [], loading, refetch } = useApiSWR('api/maps', () => apiClient.getMaps(), { refreshInterval: 15000, initialData: [] });
-  const { data: players = [] } = useApiSWR('api/players/positions', () => apiClient.getPlayerPositions(), { refreshInterval: 10000, initialData: [] });
+  const { data: maps = [], loading, refetch, error } = useApiSWR('api/maps', () => apiClient.getMaps(), { refreshInterval: 15000, initialData: [] });
+  const { data: players = [], error: positionsError } = useApiSWR('api/players/positions', () => apiClient.getPlayerPositions(), { refreshInterval: 10000, initialData: [] });
   const bases = useApiSWR('api/bases', () => apiClient.getBases(), { refreshInterval: 30000, initialData: [] });
-  const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [single, setSingle] = useState<{ name: string; action: 'stop' | 'restart' } | null>(null);
   const [selectedMapVehicles, setSelectedMapVehicles] = useState<string | null>(null);
   const [pendingBulk, setPendingBulk] = useState<'restart' | 'stop' | null>(null);
   const vehicles = useApiSWR(
@@ -43,6 +44,7 @@ export default function MapsPage() {
   }, [maps]);
 
   const handleAction = useCallback(async (name: string, action: 'start' | 'stop' | 'restart') => {
+    setBusy(true);
     try {
       if (action === 'start') await apiClient.startMap(name);
       if (action === 'stop') await apiClient.stopMap(name);
@@ -51,6 +53,8 @@ export default function MapsPage() {
       toast(`${name}: ${action} successful`, 'success');
     } catch (err) {
       toast(`${name}: ${action} failed${err instanceof Error ? ` - ${err.message}` : ''}`, 'error');
+    } finally {
+      setBusy(false);
     }
   }, [refetch, toast]);
 
@@ -60,62 +64,67 @@ export default function MapsPage() {
       toast('No running maps to act on.', 'info');
       return;
     }
+    setBusy(true);
     try {
-      await Promise.all(targets.map((map) => (action === 'restart' ? apiClient.restartMap(map.name) : apiClient.stopMap(map.name))));
+      const results = await Promise.allSettled(targets.map(map =>
+        action === 'restart' ? apiClient.restartMap(map.name) : apiClient.stopMap(map.name)));
+      const failed = targets.filter((_, i) => results[i].status === 'rejected');
+      if (failed.length) toast(`Couldn’t ${action} ${failed.map(map => map.name).join(', ')}.`, 'error');
+      else toast(action === 'restart' ? 'All running maps restarted.' : 'All running maps stopped.', 'success');
       await refetch();
-      toast(`${action === 'restart' ? 'Restart' : 'Stop'} all completed`, 'success');
-    } catch (err) {
-      toast(`Bulk ${action} failed${err instanceof Error ? ` - ${err.message}` : ''}`, 'error');
+    } finally {
+      setBusy(false);
     }
   }, [maps, refetch, toast]);
 
-  const handleBackup = useCallback(async (name: string) => {
+  async function handleBackup(name: string) {
+    setBusy(true);
     try {
-      setBackupMessage(`Creating backup for ${name}…`);
       await apiClient.backupMap(name);
-      setBackupMessage(`Backup created for ${name}.`);
-      setTimeout(() => setBackupMessage(null), 5000);
+      toast(`Backup created for ${name}.`, 'success');
     } catch {
-      setBackupMessage(`Failed to create backup for ${name}.`);
-      setTimeout(() => setBackupMessage(null), 5000);
+      toast(`Couldn’t back up ${name}.`, 'error');
+    } finally {
+      setBusy(false);
     }
-  }, []);
+  }
+
+  const running = maps.filter(map => map.status === 'running');
+  if (error && !maps.length) return <ApiError title="Couldn’t load maps" error={error} onRetry={refetch} />;
 
   return (
     <div className="space-y-6">
-      <div className="glass-panel p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="section-title">Maps</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Map aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Map fleet</h2>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={() => setPendingBulk('restart')} className="dune-button">
-              <RefreshCcw aria-hidden="true" className="mr-2 h-4 w-4" /> Restart all
-            </button>
-            <button type="button" onClick={() => setPendingBulk('stop')} className="dune-button-muted">
-              <Square aria-hidden="true" className="mr-2 h-4 w-4" /> Stop all
-            </button>
-          </div>
+      <ApiError title="Couldn’t refresh maps" error={error} onRetry={refetch} />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-3xl font-semibold tracking-tight">Map fleet</h2>
+          <p className="mt-2 text-sm text-th-text-s">
+            {loading ? 'Checking maps…' : `${running.length} of ${maps.length} running`}
+          </p>
         </div>
-        <div className="mt-6">
-          <div className="flex items-center justify-between text-sm text-th-text-m">
-            <span>Overall memory usage</span>
-            <span>{Math.round(totals.used)} MB / {Math.round(totals.limit)} MB</span>
-          </div>
-          <div className="mt-2 h-3 overflow-hidden rounded-full bg-th-surface-s/80">
-            <div className="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-400 to-red-400" style={{ width: `${totals.percent}%` }} />
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <a className="dune-button gap-2" href="#basin"><MapPin aria-hidden="true" className="size-4" />Hagga Basin</a>
+          <button type="button" disabled={busy || !running.length} onClick={() => setPendingBulk('restart')} className="dune-button-muted gap-2">
+            <RefreshCcw aria-hidden="true" className="size-4" /> Restart all
+          </button>
+          <button type="button" disabled={busy || !running.length} onClick={() => setPendingBulk('stop')} className="dune-button-muted gap-2">
+            <Square aria-hidden="true" className="size-4" /> Stop all
+          </button>
         </div>
-        {backupMessage ? (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-2 text-sm text-sky-800 dark:text-sky-200">
-            <Archive aria-hidden="true" className="h-4 w-4 shrink-0" />
-            {backupMessage}
-          </div>
-        ) : null}
       </div>
-
-      <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
+      {maps.length > 0 && (
+        <div className="glass-panel p-5 text-sm">
+          <div className="flex flex-wrap justify-between gap-2">
+            <span className="font-medium">Fleet memory</span>
+            <span className="tabular-nums text-th-text-s">{Math.round(totals.used)} / {Math.round(totals.limit)} MB ({totals.percent}%)</span>
+          </div>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-th-border/60">
+            <div className={cn('h-full rounded-full', totals.percent >= 85 ? 'bg-th-accent-danger' : 'bg-th-accent')} style={{ width: Math.min(totals.percent, 100) + '%' }} />
+          </div>
+        </div>
+      )}
+      {!loading && !maps.length && <p role="status">No maps configured. See Adding maps below.</p>}
+      <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
         {loading && maps.length === 0 ? (
           <>
             <MapCardSkeleton />
@@ -123,22 +132,25 @@ export default function MapsPage() {
           </>
         ) : (
           maps.map((map) => (
-            <MapCard key={map.name} map={map} onAction={handleAction} onBackup={handleBackup} />
+            <MapCard key={map.name} map={map} busy={busy} onBackup={handleBackup}
+              onAction={(name, action) => action === 'start' ? handleAction(name, action) : setSingle({ name, action })} />
           ))
         )}
       </div>
 
       {/* Map Intelligence */}
       <section className="glass-panel p-5">
-        <p className="section-title">Map intelligence</p>
-        <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><MapPin aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Per-map analytics</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">Map activity</h2>
+          <span className="inline-flex items-center gap-2 text-sm text-th-text-s">
+            <Building2 aria-hidden="true" className="size-4" />
+            Bases across all maps {bases.error || bases.loading ? '—' : bases.data?.length}
+          </span>
+        </div>
+        <ApiError compact title="Base count unavailable" error={bases.error} onRetry={bases.refetch} />
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {maps.map((map) => {
             const mapPlayers = players.filter((p) => p.map === map.name);
-            const mapBases = (bases.data ?? []).filter((b) => {
-              const partId = b.partition_id;
-              return partId != null;
-            });
             const isSelected = selectedMapVehicles === map.name;
             const mapVehicles = isSelected ? (vehicles.data ?? []) : [];
 
@@ -160,18 +172,16 @@ export default function MapsPage() {
                 <div className="mt-3 space-y-2">
                   <div className="flex items-center justify-between text-sm">
                     <span className="inline-flex items-center gap-1.5 text-th-text-m"><Users aria-hidden="true" className="h-3.5 w-3.5" /> Players</span>
-                    <span className="font-semibold tabular-nums text-th-text">{mapPlayers.length}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="inline-flex items-center gap-1.5 text-th-text-m"><Building2 aria-hidden="true" className="h-3.5 w-3.5" /> Bases</span>
-                    <span className="font-semibold tabular-nums text-th-text">{mapBases.length}</span>
+                    <span className="font-semibold tabular-nums text-th-text">{map.players}</span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
                     <span className="inline-flex items-center gap-1.5 text-th-text-m"><Car aria-hidden="true" className="h-3.5 w-3.5" /> Vehicles</span>
-                    {isSelected ? (
-                      <span className="font-semibold tabular-nums text-th-text">{mapVehicles.length}</span>
+                    {isSelected && vehicles.error ? (
+                      <button type="button" className="min-h-11 text-th-accent underline" onClick={() => void vehicles.refetch()}>Retry</button>
+                    ) : isSelected ? (
+                      <span className="font-semibold tabular-nums text-th-text">{vehicles.loading ? 'Loading…' : mapVehicles.length}</span>
                     ) : (
-                      <button type="button" onClick={() => setSelectedMapVehicles(map.name)} className="text-xs text-amber-600 underline hover:text-amber-700 dark:text-amber-400">
+                      <button type="button" onClick={() => setSelectedMapVehicles(map.name)} className="min-h-11 text-sm text-th-accent underline">
                         Load
                       </button>
                     )}
@@ -183,7 +193,7 @@ export default function MapsPage() {
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {topZones.map(([zone, count]) => (
                         <span key={zone} className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-200">
-                          {count} player{count > 1 ? 's' : ''}
+                          {zone} / {count} player{count > 1 ? 's' : ''}
                         </span>
                       ))}
                     </div>
@@ -201,16 +211,31 @@ export default function MapsPage() {
           <div>
             <h3 className="text-base font-semibold text-th-text">Adding maps</h3>
             <p className="mt-1 text-sm leading-relaxed text-th-text-m">
-              To add a new map server, define a new service in <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-amber-600 dark:text-amber-300">docker-compose.basic.yml</code> using
-              the game server image and set the <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-amber-600 dark:text-amber-300">PARTITION_MAP_NAME</code> environment variable
-              to the desired map name. Restart the stack with <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-amber-600 dark:text-amber-300">docker compose up -d</code> and
+              To add a new map server, define a new service in <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-th-accent">docker-compose.basic.yml</code> using
+              the game server image and set the <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-th-accent">PARTITION_MAP_NAME</code> environment variable
+              to the desired map name. Restart the stack with <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-th-accent">docker compose up -d</code> and
               the new map server will appear here automatically. Use the Backups page to create a snapshot before making changes.
             </p>
           </div>
         </div>
       </div>
 
-      <HaggaBasinMap players={players} refreshIntervalMs={0} />
+      <div id="basin" className="scroll-mt-36">
+        <ApiError error={positionsError} title="Player positions unavailable" />
+        <HaggaBasinMap players={players} refreshIntervalMs={0} />
+      </div>
+      <ConfirmDialog
+        open={!!single}
+        title={`${single?.action === 'stop' ? 'Stop' : 'Restart'} ${single?.name}?`}
+        message={single?.action === 'stop' ? 'Players will disconnect. The map stays offline until you start it again.' : 'Players will disconnect while this map restarts.'}
+        confirmLabel={single?.action === 'stop' ? 'Stop map' : 'Restart map'}
+        variant="danger"
+        onCancel={() => setSingle(null)}
+        onConfirm={() => {
+          if (single) void handleAction(single.name, single.action);
+          setSingle(null);
+        }}
+      />
       <ConfirmDialog
         open={pendingBulk !== null}
         title={pendingBulk === 'stop' ? 'Stop every running map?' : 'Restart every running map?'}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 /**
  * A ticking timestamp for render. Date.now() during render trips the React
@@ -49,7 +49,7 @@ function subscribeToNow(intervalMs: number, onStoreChange: () => void) {
 
 export function useNow(intervalMs = 1000): number {
   return useSyncExternalStore(
-    (onStoreChange) => subscribeToNow(intervalMs, onStoreChange),
+    useCallback((onStoreChange: () => void) => subscribeToNow(intervalMs, onStoreChange), [intervalMs]),
     () => storeFor(intervalMs).value,
     () => 0,
   );

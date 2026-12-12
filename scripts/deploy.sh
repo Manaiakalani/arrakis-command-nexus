@@ -33,7 +33,7 @@ init_dune_env "$0"
 QUICK_MODE=false
 DRY_RUN=false
 WIZARD_STEP=0
-WIZARD_TOTAL=8
+WIZARD_TOTAL=9
 DEPLOY_START_TIME="$(date +%s)"
 
 for arg in "$@"; do
@@ -51,6 +51,8 @@ Options:
 
 Environment:
   DUNE_NONINTERACTIVE=1   Run fully non-interactive (implies --quick)
+  NO_COLOR=1              Disable terminal colors
+  DUNE_REDUCED_MOTION=1   Disable typing and spinner animations
 USAGE
       exit 0
       ;;
@@ -65,7 +67,7 @@ done
 TERM_COLS="$(tput cols 2>/dev/null || printf '80')"
 TERM_LINES="$(tput lines 2>/dev/null || printf '24')"
 
-if [[ -t 1 ]]; then
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != dumb ]]; then
   DIM='\033[2m'
   ITALIC='\033[3m'
   BLINK='\033[5m'
@@ -187,7 +189,7 @@ print_value() {
 type_text() {
   local text="$1"
   local delay="${2:-0.02}"
-  if [[ "$QUICK_MODE" == true ]]; then
+  if [[ "$QUICK_MODE" == true || ! -t 1 || "${DUNE_REDUCED_MOTION:-}" == 1 ]]; then
     printf '%s' "$text"
     return
   fi
@@ -199,6 +201,10 @@ type_text() {
 
 spinner() {
   local pid="$1" label="$2"
+  if [[ ! -t 1 || "${DUNE_REDUCED_MOTION:-}" == 1 ]]; then
+    print_check wait "$label"
+    return
+  fi
   local frames=('    ' ' .  ' ' .. ' ' ...' '  ..' '   .' '    ')
   local i=0
   while kill -0 "$pid" 2>/dev/null; do
@@ -959,9 +965,11 @@ FINALE
 # =============================================================================
 # MAIN
 # =============================================================================
-clear 2>/dev/null || true
-print_sandworm
-print_logo
+if [[ -t 1 && "$TERM_COLS" -ge 80 && "${DUNE_REDUCED_MOTION:-}" != 1 ]]; then
+  clear 2>/dev/null || true
+  print_sandworm
+  print_logo
+fi
 printf '\n'
 type_text "  Welcome to the Arrakis Command Nexus deployment wizard."
 printf '\n'

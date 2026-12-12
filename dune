@@ -34,31 +34,38 @@ usage() {
   cat <<EOF
 Usage: dune <command> [options]
 
-Commands:
-  deploy                  Interactive deployment wizard (ASCII art!)
-  init                    Run first-time setup wizard
+Get started
+  deploy                  Walk through deployment
+  init                    Run first-time setup
+  profile                 Show or switch deployment profiles
+  preflight               Check the host before starting
+  dashboard               Open Command Nexus in a browser
+
+Monitor
+  status                  Show container health and ports
+  ready                   Check whether the stack is ready
+  doctor                  Run detailed health diagnostics
+  logs [service] [--raw]  Follow logs (--raw bypasses redaction)
+  snapshot [--json]       Capture capacity and deployment state
+
+Manage the server
   start                   Run preflight checks and start the stack
   stop                    Stop the stack
   restart                 Restart the stack
-  status                  Show container status, health, and ports
-  snapshot [--json]       Capture point-in-time capacity and deploy state
-  ready                   Show a quick readiness result
-  logs [service] [--raw]  Tail compose logs with optional redaction bypass
-  backup [--scope SCOPE]  Create a backup (full, config, db)
+  config edit             Open configuration files with \$EDITOR
+  install-service         Install or update the systemd boot service
+  shutdown-host           Warn players, back up, stop and power off the host
+
+Back up, restore and maintain
+  backup [--scope SCOPE]  Create a backup (full, config or db)
   restore <file>          Restore a backup file
   update                  Download and load new Funcom images
-  self-update             Update the Dune management tooling
-  install-service         Install/update the systemd boot service
-  profile                 Show or switch deployment profiles
-  doctor                  Run detailed health diagnostics
-  dashboard               Open the dashboard in a browser
-  preflight               Run quick pre-start validation
-  shutdown-host           Graceful 2-phase host shutdown (warn → backup → stop → power off)
-  fix-p83                 Clean RabbitMQ ghost queues (alias: rmq-ghost-cleanup)
-  fix-perms               Fix file permissions on volumes/mounts
-  config edit             Open config files with \$EDITOR
-  help                    Show this help message
-  version                 Show CLI version
+  self-update             Update the Dune management tools
+  fix-p83                 Clean RabbitMQ ghost queues (alias rmq-ghost-cleanup)
+  fix-perms               Repair volume and mount permissions
+
+  help                    Show this guide
+  version                 Show the CLI version
 EOF
 }
 
@@ -489,7 +496,7 @@ main() {
           cmd_config_edit "$@"
           ;;
         *)
-          die "Unknown config subcommand: ${1:-<empty>}"
+          die "Unknown config subcommand: ${1:-<empty>}. Try dune config edit."
           ;;
       esac
       ;;
@@ -500,7 +507,7 @@ main() {
       cmd_version
       ;;
     *)
-      die "Unknown command: $command"
+      die "Unknown command: $command. Run dune help to list available commands."
       ;;
   esac
 }

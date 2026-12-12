@@ -1,8 +1,10 @@
 'use client';
 
-import { Shield, ShieldAlert, Trash2 } from 'lucide-react';
+import { PageTitle, Readings } from '@/components/Workspace';
+import { ShieldAlert, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
+import { ApiError } from '@/components/ApiError';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Skeleton, TableSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/ToastProvider';
@@ -47,27 +49,15 @@ export default function ModerationPage() {
 
   return (
     <div className="space-y-6">
-      <div className="glass-panel overflow-hidden">
-        <div className="border-b border-th-border-m/80 p-5">
-          <p className="section-title">Moderation controls</p>
-          <div className="mt-2 flex items-center gap-3">
-            <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300">
-              <Shield aria-hidden="true" className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-xl font-semibold text-th-text">Chat Guard</h2>
-              <p className="text-sm text-th-text-m">Active spam limits and the latest enforcement activity.</p>
-            </div>
-          </div>
-        </div>
-        <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-5">
-          <StatCard label="Protection" value={settings.data?.enabled ? 'Enabled' : 'Disabled'} accent={settings.data?.enabled ? 'text-emerald-700 dark:text-emerald-300' : 'text-th-text-s'} />
-          <StatCard label="Duplicate limit" value={settings.data ? `${settings.data.maxConsecutive} messages` : '—'} />
-          <StatCard label="Rate limit" value={settings.data ? `${settings.data.rateMaxMessages}/${settings.data.rateWindowSeconds}s` : '—'} />
-          <StatCard label="Auto kick" value={settings.data?.autoKick ? 'On' : 'Off'} accent={settings.data?.autoKick ? 'text-amber-600 dark:text-amber-300' : 'text-th-text-s'} />
-          <StatCard label="Violations" value={String(settings.data?.totalViolations ?? violations.data?.length ?? 0)} />
-        </div>
-      </div>
+      <PageTitle title="Chat Guard" hint="Review spam limits and recent enforcement activity." />
+        <ApiError title="Couldn’t refresh Chat Guard settings" error={settings.error} onRetry={settings.refetch} />
+      {settings.data && <Readings items={[
+        ['Protection', settings.data.enabled ? 'Enabled' : 'Disabled'],
+        ['Duplicate limit', settings.data.maxConsecutive + ' messages'],
+        ['Rate limit', settings.data.rateMaxMessages + ' / ' + settings.data.rateWindowSeconds + 's'],
+        ['Auto kick', settings.data.autoKick ? 'On' : 'Off'],
+        ['Violations', settings.data.totalViolations ?? violations.data?.length],
+      ]} />}
 
       <div className="glass-panel overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-th-border-m/80 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -75,21 +65,21 @@ export default function ModerationPage() {
             <p className="section-title">Spam enforcement</p>
             <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Recent Violations</h2>
           </div>
-          <button type="button" className="dune-button-muted" onClick={() => void handleClear()}>
+          <button type="button" className="dune-button-muted" disabled={!!violations.error || !violations.data?.length} onClick={handleClear}>
             <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" /> Clear violations
           </button>
         </div>
 
         {violations.error ? (
-          <div className="p-5 text-sm text-red-700 dark:text-red-300">Unable to load chat guard violations.</div>
-        ) : null}
-
-        {(violations.data ?? []).length === 0 ? (
+          <ApiError title="Couldn’t load violations" error={violations.error} onRetry={violations.refetch} />
+        ) : violations.loading ? (
+          <p role="status" className="p-5">Loading violations…</p>
+        ) : (violations.data ?? []).length === 0 ? (
           <div className="flex min-h-[280px] flex-col items-center justify-center gap-4 p-8 text-center">
             <ShieldAlert aria-hidden="true" className="h-10 w-10 text-emerald-700 dark:text-emerald-300" />
             <div>
               <h3 className="text-lg font-semibold text-th-text">No spam violations</h3>
-              <p className="mt-2 max-w-xl text-th-text-m">Chat guard is monitoring player messages. New warnings will appear here automatically.</p>
+              <p className="mt-2 max-w-xl text-th-text-m">{settings.data?.enabled ? 'Chat Guard is monitoring player messages.' : 'No violations have been recorded.'}</p>
             </div>
           </div>
         ) : (
@@ -163,17 +153,6 @@ function ModerationPageSkeleton() {
         </div>
       </div>
       <TableSkeleton rows={6} />
-    </div>
-  );
-}
-
-function StatCard({ label, value, accent }: { label: string; value: string; accent?: string }) {
-  return (
-    <div className="rounded-3xl border border-th-border-m/80 bg-th-bg/60 p-4">
-      <p className="text-xs uppercase tracking-[0.18em] text-th-text-m">{label}</p>
-      <p className={`mt-3 text-xl font-semibold text-th-text ${accent ?? ''}`}>{value}</p>
-
-
     </div>
   );
 }

@@ -6,7 +6,7 @@ readonly DUNE_DEFAULT_VERSION="1.0.0"
 readonly DUNE_COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly DUNE_REPO_HINT="$(cd "${DUNE_COMMON_DIR}/../.." && pwd)"
 
-if [[ -t 1 ]]; then
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != dumb ]]; then
   readonly COLOR_RED='\033[0;31m'
   readonly COLOR_GREEN='\033[0;32m'
   readonly COLOR_YELLOW='\033[0;33m'

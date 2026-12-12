@@ -50,6 +50,7 @@ function draftsFromFiles(files: ConfigFile[]) {
 }
 
 export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps) {
+  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(files[0]?.filename ?? '');
   const [drafts, setDrafts] = useState<Record<string, Record<string, string | number | boolean>>>(() => draftsFromFiles(files));
   const [prevFiles, setPrevFiles] = useState(files);
@@ -57,7 +58,17 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
 
   if (files !== prevFiles) {
     setPrevFiles(files);
-    setDrafts(draftsFromFiles(files));
+    // Saving one file refreshes all files. Carry forward only local edits
+    // whose source values have not changed, never deleted or stale keys.
+    const previous = draftsFromFiles(prevFiles);
+    const next = draftsFromFiles(files);
+    for (const [name, fields] of Object.entries(next)) {
+      for (const [key, value] of Object.entries(fields)) {
+        const draft = drafts[name]?.[key];
+        if (draft !== undefined && previous[name]?.[key] === value) fields[key] = draft;
+      }
+    }
+    setDrafts(next);
   }
   if (files.length > 0 && !files.some((file) => file.filename === selected)) {
     setSelected(files[0].filename);
@@ -72,6 +83,7 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
 
     return Object.entries(
       activeFile.fields.reduce<Record<string, ConfigField[]>>((accumulator, field) => {
+        if (![field.label, field.key, field.section].join(" ").toLowerCase().includes(query.trim().toLowerCase())) return accumulator;
         if (!accumulator[field.section]) {
           accumulator[field.section] = [];
         }
@@ -79,20 +91,14 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
         return accumulator;
       }, {}),
     );
-  }, [activeFile]);
+  }, [activeFile, query]);
 
-  // Global dirty count across ALL config files (not just active)
-  const globalDirtyCount = useMemo(() => {
-    return files.reduce((total, file) => {
-      const original = file.fields.reduce<Record<string, string | number | boolean>>((acc, f) => {
-        acc[fieldKey(f)] = f.value;
-        return acc;
-      }, {});
-      const draft = drafts[file.filename] ?? {};
-      const fileDirty = Object.keys(draft).filter((k) => String(draft[k]) !== String(original[k])).length;
-      return total + fileDirty;
-    }, 0);
-  }, [files, drafts]);
+  const changesByFile = useMemo(() => Object.fromEntries(files.map(file => [
+    file.filename,
+    file.fields.filter(field => String(drafts[file.filename]?.[fieldKey(field)]) !== String(field.value)).length,
+  ])), [files, drafts]);
+  const globalDirtyCount = Object.values(changesByFile).reduce((total, count) => total + count, 0);
+  const activeChanges = changesByFile[selected] ?? 0;
 
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -125,6 +131,7 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
     }
 
     const value = drafts[activeFile.filename]?.[fieldKey(field)] ?? field.value;
+    const inputId = `config-${encodeURIComponent(fieldKey(field))}`;
     const modified = isFieldModified(field);
     const defaultHint = field.defaultValue != null ? `Default: ${field.defaultValue}` : undefined;
 
@@ -138,13 +145,13 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
             <div className="min-w-0">
               <p className="font-medium text-th-text">
                 {field.label}
-                {modified ? <span className="ml-2 text-xs text-amber-600 dark:text-amber-300">modified</span> : null}
+                {modified ? <span className="ml-2 text-xs text-th-accent">modified</span> : null}
               </p>
               {field.description ? <p className="mt-1 text-sm text-th-text-m">{field.description}</p> : null}
               {defaultHint ? <p className="mt-1 text-xs text-th-text-m">{defaultHint}</p> : null}
             </div>
             <div className={cn(
-                'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors cursor-pointer',
+                'relative inline-flex has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-th-accent has-[:focus-visible]:ring-offset-2 h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors cursor-pointer',
                 Boolean(value) ? 'bg-amber-500' : 'bg-slate-500',
               )}
             >
@@ -173,11 +180,11 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
           'rounded-2xl border bg-th-surface-s/60 px-4 py-3 transition-colors',
           modified ? 'border-amber-500/40 bg-amber-500/5' : 'border-th-border/70',
         )}>
-          <label className="mb-2 block text-sm font-medium text-th-text">
+          <label htmlFor={inputId} className="mb-2 block text-sm font-medium text-th-text">
             {field.label}
-            {modified ? <span className="ml-2 text-xs text-amber-600 dark:text-amber-300">modified</span> : null}
+            {modified ? <span className="ml-2 text-xs text-th-accent">modified</span> : null}
           </label>
-          <select className="dune-input" value={currentStr} onChange={(event) => updateField(field, event.target.value)}>
+          <select id={inputId} className="dune-input" value={currentStr} onChange={(event) => updateField(field, event.target.value)}>
             {!hasCurrentValue ? (
               <option value={currentStr}>{currentStr} (custom)</option>
             ) : null}
@@ -196,11 +203,12 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
         'rounded-2xl border bg-th-surface-s/60 px-4 py-3 transition-colors',
         modified ? 'border-amber-500/40 bg-amber-500/5' : 'border-th-border/70',
       )}>
-        <label className="mb-2 block text-sm font-medium text-th-text">
+        <label htmlFor={inputId} className="mb-2 block text-sm font-medium text-th-text">
           {field.label}
-          {modified ? <span className="ml-2 text-xs text-amber-600 dark:text-amber-300">modified</span> : null}
+          {modified ? <span className="ml-2 text-xs text-th-accent">modified</span> : null}
         </label>
         <input
+          id={inputId}
           className="dune-input"
           type={field.type === 'number' ? 'number' : 'text'}
           value={String(value)}
@@ -250,12 +258,13 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
             return (
               <button
                 key={file.filename}
+                aria-pressed={selected === file.filename}
                 type="button"
-                onClick={() => setSelected(file.filename)}
+                onClick={() => { setSelected(file.filename); setQuery(''); }}
                 className={cn(
                   'inline-flex flex-col items-start gap-0.5 rounded-2xl border px-4 py-2.5 text-left transition-[color,background-color,border-color]',
                   selected === file.filename
-                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-200'
+                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
                     : 'border-th-border bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',
                   drifted && selected !== file.filename && 'border-amber-500/30 bg-amber-500/5',
                 )}
@@ -263,8 +272,9 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
                 <span className="flex items-center gap-2 text-sm font-medium">
                   <FileText className="h-3.5 w-3.5" />
                   {file.title || file.filename}
+                  {changesByFile[file.filename] > 0 && <span className="text-xs">{changesByFile[file.filename]} unsaved</span>}
                   {drifted ? (
-                    <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-200">
+                    <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-200">
                       Drifted
                     </span>
                   ) : null}
@@ -289,7 +299,7 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
         {activeFile?.drift?.drifted ? (
           <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-800 dark:text-amber-300" />
               <div>
                 <p className="font-medium text-amber-800 dark:text-amber-100">This file has been modified since the last accepted baseline</p>
                 <p className="mt-1 text-xs text-amber-800/70 dark:text-amber-100/70">
@@ -312,6 +322,8 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
 
       {/* Settings */}
       <div className="space-y-6 p-4 sm:p-5">
+        <input type="search" className="dune-input max-w-md" aria-label="Find a setting in this file" placeholder="Find a setting, key or section" value={query} onChange={e => setQuery(e.target.value)} />
+        {!sections.length && <p role="status">{query ? 'No matching settings.' : 'No settings available in this file.'}</p>}
         {sections.map(([section, fields]) => (
           <div key={section} className="rounded-3xl border border-th-border-m/80 bg-th-bg-s/40 p-5">
             <div className="mb-5">
@@ -331,13 +343,13 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
       </div>
 
       {/* Save bar */}
-      <div className="border-t border-th-border-m/80 p-4 sm:p-5 flex items-center gap-4">
-        <button type="button" onClick={() => void handleSave()} disabled={saving} className="dune-button">
+      <div className="border-t border-th-border-m/80 p-4 sm:p-5 flex flex-wrap items-center gap-4">
+        <button type="button" onClick={() => void handleSave()} disabled={saving || !activeChanges} className="dune-button">
           <Save className="mr-2 h-4 w-4" /> {saving ? 'Saving…' : 'Save configuration'}
         </button>
         {globalDirtyCount > 0 ? (
-          <span className="text-sm text-amber-600 dark:text-amber-300">
-            {globalDirtyCount} unsaved change{globalDirtyCount === 1 ? '' : 's'}
+          <span className="text-sm text-amber-800 dark:text-amber-300">
+            {globalDirtyCount} unsaved change{globalDirtyCount === 1 ? '' : 's'} across all files
           </span>
         ) : null}
       </div>

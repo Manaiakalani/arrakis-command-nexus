@@ -1,6 +1,7 @@
 'use client';
 
-import { Clock, Download, FileText, Search } from 'lucide-react';
+import { PageTitle } from '@/components/Workspace';
+import { Clock, Download, Search } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 
@@ -68,12 +69,9 @@ export default function LogsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="section-title">Live telemetry</p>
-          <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><FileText aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Service Logs</h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
+      <PageTitle title="Service Logs" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label className="flex flex-wrap items-center gap-3 text-sm font-medium">Service
           <select value={service} onChange={(event) => setService(event.target.value)} className="dune-input w-full sm:min-w-[200px] sm:w-auto" aria-label="Filter by service">
             <option value="all">All services</option>
             <option value="gateway">Gateway</option>
@@ -81,6 +79,10 @@ export default function LogsPage() {
             <option value="discord">Discord</option>
             <option value="database">Database</option>
           </select>
+        </label>
+        <details className="glass-panel px-4 py-2">
+          <summary className="dune-focus cursor-pointer text-sm font-medium">Download options</summary>
+          <div className="mt-3 flex flex-wrap gap-2">
           <select value={format} onChange={(e) => setFormat(e.target.value as 'txt' | 'json' | 'csv')} className="dune-input w-full sm:w-auto" aria-label="Export format">
             <option value="txt">Plain text (.txt)</option>
             <option value="json">JSON (.json)</option>
@@ -96,7 +98,8 @@ export default function LogsPage() {
           <a href={downloadHref} download className="dune-button-muted">
             <Download aria-hidden="true" className="mr-2 h-4 w-4" /> Export logs
           </a>
-        </div>
+          </div>
+        </details>
       </div>
 
       {/* Search + time-range filters */}
@@ -126,7 +129,7 @@ export default function LogsPage() {
                   className={cn(
                     'inline-flex min-h-11 items-center px-3 text-xs font-semibold uppercase tracking-wider transition-colors dune-focus',
                     timeRange === range.ms
-                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-200'
+                      ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200'
                       : 'bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',
                   )}
                 >

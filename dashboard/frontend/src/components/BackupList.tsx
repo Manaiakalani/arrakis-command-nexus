@@ -8,6 +8,7 @@ import type { BackupEntry } from '@/lib/types';
 
 interface BackupListProps {
   backups: BackupEntry[];
+  historyUnavailable?: boolean;
   onCreate: (scope: string) => Promise<void> | void;
   onRestore: (id: string) => Promise<void> | void;
   onDelete: (id: string) => Promise<void> | void;
@@ -23,9 +24,9 @@ function formatBytes(bytes: number) {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
-type PendingAction = { type: 'restore'; id: string } | { type: 'delete'; id: string } | null;
+type PendingAction = { type: 'restore' | 'delete'; id: string; name: string } | null;
 
-export function BackupList({ backups, onCreate, onRestore, onDelete }: BackupListProps) {
+export function BackupList({ backups, historyUnavailable, onCreate, onRestore, onDelete }: BackupListProps) {
   const [scope, setScope] = useState('full');
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
 
@@ -48,7 +49,10 @@ export function BackupList({ backups, onCreate, onRestore, onDelete }: BackupLis
           </button>
         </div>
       </div>
-      <div className="min-w-0 overflow-x-auto">
+      {!historyUnavailable && backups.length === 0 && (
+        <p className="px-5 py-10 text-center text-sm text-th-text-m">No backups yet. Create a snapshot before making server changes.</p>
+      )}
+      {!historyUnavailable && backups.length > 0 && <div role="region" aria-label="Backup snapshots" tabIndex={0} className="min-w-0 overflow-x-auto">
         <table className="min-w-full divide-y divide-th-border-m text-left text-sm">
           <thead className="bg-th-surface-s/50 text-xs uppercase tracking-[0.2em] text-th-text-m">
             <tr>
@@ -68,29 +72,25 @@ export function BackupList({ backups, onCreate, onRestore, onDelete }: BackupLis
                 <td className="px-5 py-4 text-th-text-s capitalize">{backup.scope}</td>
                 <td className="px-5 py-4">
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className="dune-button-muted px-3 py-2 text-xs" onClick={() => setPendingAction({ type: 'restore', id: backup.id })}>
+                    <button type="button" className="dune-button-muted px-3 py-2 text-xs" onClick={() => setPendingAction({ type: 'restore', id: backup.id, name: backup.name })}>
                       <ArchiveRestore className="mr-1.5 h-3.5 w-3.5" /> Restore
                     </button>
-                    <button type="button" className="dune-button-muted px-3 py-2 text-xs text-red-700 dark:text-red-300" onClick={() => setPendingAction({ type: 'delete', id: backup.id })}>
+                    <button type="button" className="dune-button-muted px-3 py-2 text-xs text-red-700 dark:text-red-300" onClick={() => setPendingAction({ type: 'delete', id: backup.id, name: backup.name })}>
                       <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
                     </button>
                   </div>
                 </td>
               </tr>
             ))}
-            {backups.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-5 py-12 text-center text-th-text-m">No backups yet. Create a fresh snapshot before the next sandstorm.</td>
-              </tr>
-            ) : null}
           </tbody>
         </table>
-      </div>
+      </div>}
 
       <ConfirmDialog
         open={pendingAction?.type === 'restore'}
         title="Restore Backup"
-        message="Restore this backup? Current data will be overwritten."
+        message={'Restore “' + pendingAction?.name + '”? This will overwrite current data.'}
+        variant="danger"
         confirmLabel="Restore"
         onConfirm={() => { if (pendingAction?.type === 'restore') void onRestore(pendingAction.id); setPendingAction(null); }}
         onCancel={() => setPendingAction(null)}
@@ -98,7 +98,7 @@ export function BackupList({ backups, onCreate, onRestore, onDelete }: BackupLis
       <ConfirmDialog
         open={pendingAction?.type === 'delete'}
         title="Delete Backup"
-        message="Delete this backup? This action cannot be undone."
+        message={'Delete “' + pendingAction?.name + '”? This action cannot be undone.'}
         confirmLabel="Delete"
         variant="danger"
         onConfirm={() => { if (pendingAction?.type === 'delete') void onDelete(pendingAction.id); setPendingAction(null); }}

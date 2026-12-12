@@ -50,7 +50,8 @@ export function useMapZoom() {
   }, []);
 
   const onMouseDown = useCallback((e: ReactMouseEvent) => {
-    if (e.button !== 0) return;
+    // Let the browser focus markers and controls before a dialog opens.
+    if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button, a, input'))) return;
     dragging.current = true;
     lastPos.current = { x: e.clientX, y: e.clientY };
     (e.currentTarget as HTMLElement).style.cursor = 'grabbing';

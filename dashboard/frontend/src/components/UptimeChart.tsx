@@ -90,6 +90,7 @@ export const UptimeChart = memo(function UptimeChart() {
           {ranges.map((option) => (
             <button
               key={option}
+              aria-pressed={range === option}
               type="button"
               onClick={() => setRange(option)}
               className={range === option ? 'dune-button px-3 py-2 text-xs' : 'dune-button-muted px-3 py-2 text-xs'}
@@ -134,7 +135,7 @@ export const UptimeChart = memo(function UptimeChart() {
       </div>
 
       <div className="mt-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h4 className="text-sm font-semibold uppercase tracking-[0.22em] text-th-text-m">Recent incidents</h4>
           <div className="flex items-center gap-3 text-xs text-th-text-m">
             <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#fb923c]" />Up</span>

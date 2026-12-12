@@ -1,9 +1,10 @@
 'use client';
 
+import { PageTitle } from '@/components/Workspace';
+import Link from 'next/link';
+import { ApiError } from '@/components/ApiError';
 import {
-  AlertTriangle,
   Bug,
-  CheckCircle2,
   ChevronDown,
   Home,
   Loader2,
@@ -333,14 +334,9 @@ export default function GameSettingsPage() {
 
   if (config.error) {
     return (
-      <div className="glass-panel p-6">
-        <div className="flex items-start gap-3 text-red-700 dark:text-red-300">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
-          <div>
-            <p className="font-semibold">Unable to load game settings</p>
-            <p className="mt-1 text-sm text-th-text-m">{config.error.message}</p>
-          </div>
-        </div>
+      <div className="space-y-6">
+        <PageTitle title="Game Settings" />
+        <ApiError title="Unable to load game settings" error={config.error} onRetry={config.refetch} />
       </div>
     );
   }
@@ -349,32 +345,14 @@ export default function GameSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="glass-panel p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <p className="section-title">Curated gameplay controls</p>
-            <h2 className="mt-1 text-2xl font-semibold text-th-text">Game Settings</h2>
-            <p className="mt-2 max-w-3xl text-sm text-th-text-m">
-              Fast access to the highest-impact Arrakis gameplay knobs. Every setting here has been verified against the shipped server binary and is applied on save. The raw .ini editor remains available under Configuration for power users; see <code className="rounded bg-th-surface-s/60 px-1.5 py-0.5 text-xs">docs/CONFIG_KEYS.md</code> for the full cross-source audit covering claimed-but-unverified keys.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 text-xs font-medium text-th-text-m">
-            <span className="inline-flex items-center gap-2 rounded-full border border-th-border bg-th-surface-s/60 px-3 py-1.5">
-              <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
-              {visibleFieldCount} available settings
-            </span>
-            <span className="inline-flex items-center gap-2 rounded-full border border-th-border bg-th-surface-s/60 px-3 py-1.5">
-              <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-emerald-500" />
-              Saves to {GAME_CONFIG}
-            </span>
-          </div>
-        </div>
-      </header>
+      <PageTitle title="Game Settings" hint="Adjust gameplay rules here. For other server options, open the full configuration editor.">
+        <Link href="/config" className="dune-button-muted">Open config files</Link>
+      </PageTitle>
+      <p className="text-sm text-th-text-m">{visibleFieldCount} available settings · Saves to {GAME_CONFIG}</p>
 
       <nav
         aria-label="Game settings sections"
-        role="tablist"
-        className="sticky top-4 z-20 -mx-1 flex flex-wrap gap-2 rounded-2xl border border-th-border/70 bg-th-bg/90 p-2 shadow-lg shadow-black/5 backdrop-blur-xl dark:shadow-black/30"
+        className="flex flex-wrap gap-2 border-b border-th-border-m pb-3 xl:sticky xl:top-20 xl:z-20 xl:bg-th-bg xl:pt-2"
       >
         {groupedSections.map((section) => {
           const Icon = section.icon;
@@ -384,21 +362,20 @@ export default function GameSettingsPage() {
             <button
               key={section.id}
               type="button"
-              role="tab"
-              aria-selected={selected}
+              aria-current={selected ? 'location' : undefined}
               aria-controls={section.id}
               onClick={() => jumpToSection(section.id)}
               className={cn(
                 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors dune-focus',
                 selected
-                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-200'
+                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
                   : 'border-transparent text-th-text-m hover:border-th-border hover:bg-th-surface-s/70 hover:text-th-text',
               )}
             >
               <Icon className="h-4 w-4" />
               <span>{section.title}</span>
               {dirtyCount > 0 ? (
-                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-200">
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-200">
                   Unsaved changes
                 </span>
               ) : null}
@@ -451,7 +428,7 @@ function SettingsSection({
   const SectionAccent = section.id === 'storms' ? Worm ?? Bug : Icon;
 
   return (
-    <section id={section.id} role="tabpanel" className="scroll-mt-32 glass-panel overflow-hidden">
+    <section id={section.id} className="scroll-mt-44 glass-panel overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
@@ -466,7 +443,7 @@ function SettingsSection({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold text-th-text">{section.title}</h2>
               {dirtyCount > 0 ? (
-                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-200">
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-200">
                   Unsaved changes
                 </span>
               ) : null}

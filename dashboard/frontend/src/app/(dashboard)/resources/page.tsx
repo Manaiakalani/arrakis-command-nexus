@@ -1,8 +1,10 @@
 'use client';
 
-import { AlertTriangle, Cpu, HardDrive, Package, RotateCcw, Save } from 'lucide-react';
+import { PageTitle } from '@/components/Workspace';
+import { AlertTriangle, Cpu, HardDrive, RotateCcw, Save } from 'lucide-react';
 import { useCallback, useState } from 'react';
 
+import { ApiError } from '@/components/ApiError';
 import { Skeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/ToastProvider';
 import { useApiSWR } from '@/hooks/useApiSWR';
@@ -34,16 +36,10 @@ const CATEGORY_META: Record<string, { title: string; subtitle: string; icon: typ
 export default function ResourcesPage() {
   const { toast } = useToast();
   const resources = useApiSWR('api/resources', () => apiClient.getResourceLimits(), { initialData: null });
+  const [query, setQuery] = useState('');
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  const [prevResources, setPrevResources] = useState(resources.data);
-  if (resources.data !== prevResources) {
-    setPrevResources(resources.data);
-    setEdits({});
-    setFeedback(null);
-  }
 
   const getValue = useCallback(
     (key: string, original: string) => (key in edits ? edits[key] : original),
@@ -76,7 +72,11 @@ export default function ResourcesPage() {
     setFeedback(null);
   };
 
-  if (resources.loading || !resources.data) {
+  if (resources.error && !resources.data) {
+    return <ApiError title="Couldn’t load resource limits" error={resources.error} onRetry={resources.refetch} />;
+  }
+
+  if (!resources.data) {
     return (
       <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
         <Skeleton className="h-10 w-72" />
@@ -88,20 +88,15 @@ export default function ResourcesPage() {
 
   const grouped: Record<string, ResourceEntry[]> = {};
   for (const r of resources.data.resources) {
+    if (![r.key, r.label, r.description].join(" ").toLowerCase().includes(query.trim().toLowerCase())) continue;
     (grouped[r.category] ??= []).push(r);
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="section-title">Infrastructure tuning</p>
-          <h2 className="mt-1 inline-flex items-center gap-3 text-2xl font-bold text-th-text sm:text-3xl"><Package aria-hidden="true" className="h-7 w-7 text-amber-600 dark:text-amber-300" /> Resource Limits</h2>
-          <p className="mt-2 text-sm text-th-text-m">
-            Adjust Docker container memory and CPU caps. Changes update the <code className="rounded bg-th-surface-s px-1.5 py-0.5 text-xs">.env</code> file and require a container restart to take effect.
-          </p>
-        </div>
+    <div className="space-y-6">
+      <ApiError title="Couldn’t load resource limits" error={resources.error} onRetry={resources.refetch} />
+      <PageTitle title="Resource Limits" hint="Set memory and CPU limits for each container.">
+
         {changeCount > 0 ? (
           <div className="flex items-center gap-2">
             <button type="button" className="dune-button-muted" onClick={handleReset} disabled={saving}>
@@ -113,7 +108,7 @@ export default function ResourcesPage() {
             </button>
           </div>
         ) : null}
-      </div>
+      </PageTitle>
 
       {/* Restart warning */}
       <div className="flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
@@ -129,12 +124,13 @@ export default function ResourcesPage() {
 
       {/* Feedback */}
       {feedback ? (
-        <div className={`rounded-2xl border px-4 py-3 text-sm ${feedback.type === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200' : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-200'}`}>
+        <div className={`rounded-2xl border px-4 py-3 text-sm ${feedback.type === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200' : 'border-red-500/30 bg-red-500/10 text-red-800 dark:text-red-200'}`}>
           {feedback.text}
         </div>
       ) : null}
 
-      {/* Category sections */}
+      <input type="search" className="dune-input max-w-md" aria-label="Find a resource" placeholder="Find a resource by name or key" value={query} onChange={e => setQuery(e.target.value)} />
+      {Object.keys(grouped).length === 0 && <p role="status">No matching resources.</p>}
       {Object.entries(CATEGORY_META).map(([category, meta]) => {
         const items = grouped[category];
         if (!items?.length) return null;

@@ -1,6 +1,7 @@
 'use client';
 
-import { Bell, MessageCircle } from 'lucide-react';
+import { PageTitle } from '@/components/Workspace';
+import { Bell } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { ApiError } from '@/components/ApiError';
@@ -29,15 +30,7 @@ export default function DiscordPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300">
-          <MessageCircle className="h-5 w-5" aria-hidden="true" />
-        </div>
-        <div>
-          <p className="section-title">Discord integration</p>
-          <h2 className="mt-1 text-2xl font-semibold text-th-text">Discord notifications</h2>
-        </div>
-      </div>
+      <PageTitle title="Discord notifications" hint="Connect a Discord channel and choose which server events to send." />
 
       <DiscordSettings
         webhooks={webhooks.data ?? []}

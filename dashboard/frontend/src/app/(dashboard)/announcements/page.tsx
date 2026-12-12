@@ -1,5 +1,6 @@
 'use client';
 
+import { PageTitle } from '@/components/Workspace';
 import { CalendarClock, Clock3, Megaphone, Pencil, Repeat, RotateCcw, Sparkles, Trash2, Zap } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
@@ -253,18 +254,10 @@ export default function AnnouncementsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="glass-panel p-6">
-        <div className="flex items-center gap-3">
-          <div className="rounded-2xl bg-th-surface-s p-3 text-th-text">
-            <Megaphone aria-hidden="true" className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="section-title">Broadcast console</p>
-            <h2 className="mt-1 text-2xl font-semibold text-th-text">In-Game Announcements</h2>
-          </div>
-        </div>
+      <PageTitle title="In-Game Announcements" hint="Send a message now or schedule a broadcast for later." />
+      <div className="glass-panel p-5">
+        <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
 
-        <div className="mt-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-th-text">Message</span>
             <input
@@ -305,60 +298,6 @@ export default function AnnouncementsPage() {
             {feedback.text}
           </div>
         ) : null}
-      </div>
-
-      {/* Words of Wisdom */}
-      <div className="glass-panel p-6">
-        <div className="flex items-center gap-3">
-          <div className="rounded-2xl bg-amber-500/10 p-3 text-amber-400">
-            <Sparkles aria-hidden="true" className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="section-title">Words of Wisdom</p>
-            <h2 className="mt-1 text-xl font-semibold text-th-text">Muad&apos;Dib&apos;s Wisdom Bot</h2>
-            <p className="mt-1 text-sm text-th-text-m">Dune-themed wisdom mixed with gen-z energy, broadcast throughout the day.</p>
-          </div>
-        </div>
-
-        <div className="mt-5 grid gap-4 md:grid-cols-[1fr_1fr_auto]">
-          <label className="block">
-            <span className="mb-2 block text-sm font-medium text-th-text">Announcer name</span>
-            <input
-              className="dune-input"
-              value={wisdomSender}
-              onChange={(e) => setWisdomSender(e.target.value)}
-              placeholder="Muad'Dib"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-2 block text-sm font-medium text-th-text">Interval (minutes)</span>
-            <input
-              className="dune-input"
-              type="number"
-              min={1}
-              value={wisdomInterval}
-              onChange={(e) => setWisdomInterval(Math.max(1, Number(e.target.value) || 45))}
-            />
-          </label>
-          <div className="flex items-end gap-2">
-            <button
-              type="button"
-              className="dune-button"
-              onClick={() => void handleSetupWisdom()}
-              disabled={wisdomBusy}
-            >
-              <CalendarClock aria-hidden="true" className="mr-2 h-4 w-4" /> Start scheduler
-            </button>
-            <button
-              type="button"
-              className="dune-button-muted"
-              onClick={() => void handleSendWisdom()}
-              disabled={wisdomBusy}
-            >
-              <Zap aria-hidden="true" className="mr-2 h-4 w-4" /> Send one now
-            </button>
-          </div>
-        </div>
       </div>
 
       <div className="glass-panel overflow-hidden">
@@ -428,7 +367,7 @@ export default function AnnouncementsPage() {
           </div>
         </div>
 
-        <div className="min-w-0 overflow-x-auto">
+        <div role="region" aria-label="Scheduled announcements" tabIndex={0} className="min-w-0 overflow-x-auto">
           <table className="min-w-full divide-y divide-th-border-m/80 text-left text-sm">
             <thead className="bg-th-bg/40 text-th-text-m">
               <tr>
@@ -511,11 +450,12 @@ export default function AnnouncementsPage() {
           </table>
         </div>
 
-        {!scheduled.loading && (scheduled.data ?? []).length === 0 ? <div className="p-10 text-center text-th-text-m">No scheduled announcements configured.</div> : null}
+        {scheduled.error && <p role="alert" className="p-5 text-th-accent-danger">Couldn’t load scheduled announcements. Select Refresh to try again.</p>}
+        {!scheduled.error && !scheduled.loading && (scheduled.data ?? []).length === 0 ? <div className="p-10 text-center text-th-text-m">No scheduled announcements configured.</div> : null}
       </div>
 
       <div className="glass-panel overflow-hidden">
-        <div className="flex items-center justify-between border-b border-th-border-m/80 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-th-border-m/80 p-5">
           <div>
             <p className="section-title">Recent activity</p>
             <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Clock3 aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Announcement history</h2>
@@ -525,7 +465,7 @@ export default function AnnouncementsPage() {
           </button>
         </div>
 
-        <div className="min-w-0 overflow-x-auto">
+        <div role="region" aria-label="Announcement history" tabIndex={0} className="min-w-0 overflow-x-auto">
           <table className="min-w-full divide-y divide-th-border-m/80 text-left text-sm">
             <thead className="bg-th-bg/40 text-th-text-m">
               <tr>
@@ -557,8 +497,52 @@ export default function AnnouncementsPage() {
           </table>
         </div>
 
-        {!history.loading && (history.data ?? []).length === 0 ? <div className="p-10 text-center text-th-text-m">No announcements have been sent yet.</div> : null}
+        {history.error && <p role="alert" className="p-5 text-th-accent-danger">Couldn’t load announcement history. Select Refresh to try again.</p>}
+        {!history.error && !history.loading && (history.data ?? []).length === 0 ? <div className="p-10 text-center text-th-text-m">No announcements have been sent yet.</div> : null}
       </div>
+
+      <details className="glass-panel p-5">
+        <summary className="dune-focus cursor-pointer text-lg font-semibold">Words of Wisdom · Automatic broadcasts</summary>
+        <div className="mt-5 grid gap-4 md:grid-cols-[1fr_1fr_auto]">
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-th-text">Announcer name</span>
+            <input
+              className="dune-input"
+              value={wisdomSender}
+              onChange={(e) => setWisdomSender(e.target.value)}
+              placeholder="Muad'Dib"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-th-text">Interval (minutes)</span>
+            <input
+              className="dune-input"
+              type="number"
+              min={1}
+              value={wisdomInterval}
+              onChange={(e) => setWisdomInterval(Math.max(1, Number(e.target.value) || 45))}
+            />
+          </label>
+          <div className="flex items-end gap-2">
+            <button
+              type="button"
+              className="dune-button"
+              onClick={() => void handleSetupWisdom()}
+              disabled={wisdomBusy}
+            >
+              <CalendarClock aria-hidden="true" className="mr-2 h-4 w-4" /> Start scheduler
+            </button>
+            <button
+              type="button"
+              className="dune-button-muted"
+              onClick={() => void handleSendWisdom()}
+              disabled={wisdomBusy}
+            >
+              <Zap aria-hidden="true" className="mr-2 h-4 w-4" /> Send one now
+            </button>
+          </div>
+        </div>
+      </details>
 
       <ConfirmDialog
         open={pendingDeleteId !== null}

@@ -4,6 +4,7 @@ import { KeyRound, ShieldCheck } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import useSWR from 'swr';
 
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/ToastProvider';
 import { apiClient } from '@/lib/api';
 
@@ -32,6 +33,7 @@ export function MfaPanel() {
   const [secret, setSecret] = useState('');
   const [otpauth, setOtpauth] = useState('');
   const [code, setCode] = useState('');
+  const [confirmDisable, setConfirmDisable] = useState(false);
   const [busy, setBusy] = useState(false);
 
   if (!me) return null;
@@ -82,17 +84,17 @@ export function MfaPanel() {
     <div className="mt-6 border-t border-th-border-m/80 pt-5">
       <div className="mb-3 flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-th-text-m" aria-hidden="true" />
-        <h4 className="text-sm font-semibold text-th-text">
+        <h4 className="min-w-0 break-all text-sm font-semibold text-th-text">
           Your account &middot; <span className="text-th-text-m">{me.user.username}</span>
         </h4>
       </div>
 
       {me.user.mfaEnabled ? (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
             MFA active
           </span>
-          <button type="button" className="dune-button-muted text-xs" onClick={() => void disable()} disabled={busy}>
+          <button type="button" className="dune-button-muted text-xs" onClick={() => setConfirmDisable(true)} disabled={busy}>
             Disable MFA
           </button>
         </div>
@@ -104,16 +106,17 @@ export function MfaPanel() {
           <code className="block break-all rounded-lg border border-th-border-m bg-th-surface px-3 py-2 font-mono text-xs text-th-text">
             {secret}
           </code>
-          <a href={otpauth} className="block truncate text-xs text-amber-600 hover:underline dark:text-amber-400">
+          <a href={otpauth} className="block truncate text-xs text-amber-800 hover:underline dark:text-amber-400">
             Open in authenticator app
           </a>
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <div>
               <label htmlFor="mfaCode" className="block text-sm font-medium text-th-text-s">
                 Verification code
               </label>
               <input
                 id="mfaCode"
+                autoComplete="one-time-code"
                 inputMode="numeric"
                 maxLength={6}
                 placeholder="000000"
@@ -130,6 +133,10 @@ export function MfaPanel() {
             >
               Activate
             </button>
+            <button type="button" className="dune-button-muted" disabled={busy}
+              onClick={() => { setSecret(''); setOtpauth(''); setCode(''); }}>
+              Cancel
+            </button>
           </div>
         </div>
       ) : (
@@ -143,6 +150,15 @@ export function MfaPanel() {
           </button>
         </div>
       )}
+      <ConfirmDialog
+        open={confirmDisable}
+        title="Disable MFA for this account?"
+        message="You will no longer need an authenticator code when signing in to this account."
+        variant="danger"
+        confirmLabel="Disable MFA"
+        onCancel={() => setConfirmDisable(false)}
+        onConfirm={() => { setConfirmDisable(false); void disable(); }}
+      />
     </div>
   );
 }

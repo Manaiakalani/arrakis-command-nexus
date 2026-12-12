@@ -4,6 +4,7 @@ import { LogOut, UserRound } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { useToast } from '@/components/ToastProvider';
 import { cn } from '@/lib/utils';
 
 interface SessionUser {
@@ -18,6 +19,7 @@ interface SessionUser {
  * no change until they create an account.
  */
 export function SessionMenu() {
+  const { toast } = useToast();
   const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,18 +43,19 @@ export function SessionMenu() {
   const signOut = async () => {
     setBusy(true);
     try {
-      await fetch('/api/v1/auth/logout', { method: 'POST' });
-    } catch {
-      // Even if the call fails the cookie is likely gone; send them onward.
-    } finally {
+      const response = await fetch('/api/v1/auth/logout', { method: 'POST' });
+      if (!response.ok) throw new Error('Sign-out failed');
       router.replace('/login');
       router.refresh();
+    } catch {
+      setBusy(false);
+      toast('Sign-out could not be confirmed. Your session may still be active. Try signing out again.', 'error');
     }
   };
 
   return (
     <div className="flex items-center gap-2" data-testid="session-menu">
-      <div className="header-chip max-w-[9.5rem] sm:max-w-none" title={`${user.username} (${user.role})`}>
+      <div id="session-identity" className="header-chip max-sm:hidden sm:max-w-[15rem]" title={`${user.username} (${user.role})`}>
         <UserRound className="h-3.5 w-3.5 shrink-0 text-th-text-m" aria-hidden="true" />
         <span className="max-w-[5.5rem] truncate font-medium text-th-text sm:max-w-[8rem]">{user.username}</span>
         <span className="hidden text-th-text-m sm:inline" aria-hidden="true">
@@ -65,7 +68,8 @@ export function SessionMenu() {
         onClick={signOut}
         disabled={busy}
         title="Sign out"
-        aria-label="Sign out"
+        aria-label={busy ? 'Signing out…' : 'Sign out'}
+        aria-describedby="session-identity"
         className={cn('header-chip-icon text-th-text-m transition hover:text-th-text disabled:opacity-50')}
       >
         <LogOut className="h-4 w-4" aria-hidden="true" />

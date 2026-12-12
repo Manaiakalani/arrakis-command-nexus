@@ -1,9 +1,11 @@
 'use client';
 
-import { Ban, Download, History, LocateFixed, MapPinned, Shield, ShieldAlert, UserCheck, Users } from 'lucide-react';
+import { Ban, Download, History, Shield, ShieldAlert, UserCheck } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 
+import { ApiError } from '@/components/ApiError';
+import { Modal } from '@/components/Modal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PlayerTable } from '@/components/PlayerTable';
 import { Skeleton, TableSkeleton } from '@/components/Skeleton';
@@ -190,7 +192,8 @@ export default function PlayersPage() {
     });
   };
 
-  const isLoading = players.loading || playerPositions.loading || bans.loading;
+  const activeList = { online: players, banned: bans, history: connections, allowlist }[activeTab];
+  const isLoading = activeTab === 'online' && players.loading;
 
   if (isLoading) {
     return <PlayersPageSkeleton />;
@@ -198,24 +201,17 @@ export default function PlayersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300">
-          <Users className="h-5 w-5" aria-hidden="true" />
-        </div>
-        <div>
-          <h2 className="text-2xl font-semibold text-th-text">Players</h2>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
+      <h2 className="text-3xl font-semibold tracking-tight">Players</h2>
+      <div className="flex flex-wrap gap-x-4 border-b border-th-border" role="group" aria-label="Player lists">
         {tabs.map((tab) => (
           <button
             key={tab}
             type="button"
+            aria-pressed={activeTab === tab}
             onClick={() => setActiveTab(tab)}
             className={cn(
-              'inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium capitalize transition-[color,background-color,border-color] dune-focus',
-              activeTab === tab ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-200' : 'border-th-border bg-th-surface-s/70 text-th-text-m',
+              'inline-flex min-h-11 items-center border-b-2 px-1 text-sm font-medium capitalize transition-colors dune-focus',
+              activeTab === tab ? 'border-th-accent text-th-accent' : 'border-transparent text-th-text-s hover:text-th-text',
             )}
           >
             {tab}
@@ -236,16 +232,18 @@ export default function PlayersPage() {
         </div>
       ) : null}
 
+      {activeList.loading && <p role="status">Loading {activeTab}…</p>}
+      <ApiError title={`Couldn’t refresh ${activeTab} records`} error={activeList.error} onRetry={activeList.refetch} />
       {activeTab === 'online' ? (
         <>
-          {selectedSteamIds.size > 0 && (
+          {!players.error && selectedSteamIds.size > 0 && (
             <div className="glass-panel flex flex-wrap items-center gap-3 p-4">
               <span className="text-sm text-th-text-m">{selectedSteamIds.size} player{selectedSteamIds.size > 1 ? 's' : ''} selected</span>
               <select value={reasonTemplate} onChange={(e) => { setReasonTemplate(e.target.value); if (e.target.value !== 'Custom') setReason(e.target.value); }} className="dune-input w-auto text-sm" aria-label="Ban reason template">
                 {BAN_REASON_TEMPLATES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
               {reasonTemplate === 'Custom' && (
-                <input value={reason} onChange={(e) => setReason(e.target.value)} className="dune-input w-auto text-sm" placeholder="Custom reason…" />
+                <input value={reason} onChange={(e) => setReason(e.target.value)} className="dune-input w-auto text-sm" aria-label="Custom ban reason" placeholder="Custom reason…" />
               )}
               <button type="button" disabled={bulkBanning} onClick={() => setPendingBulkBan(true)} className="dune-button text-sm">
                 <Ban aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" /> {bulkBanning ? 'Banning…' : 'Ban selected'}
@@ -253,29 +251,14 @@ export default function PlayersPage() {
               <button type="button" onClick={() => setSelectedSteamIds(new Set())} className="dune-button-muted text-sm">Clear</button>
             </div>
           )}
-          <PlayerTable players={players.data ?? []} onBan={setSelectedPlayer} onKick={setPendingKick} selectedSteamIds={selectedSteamIds} onToggleSelect={togglePlayerSelection} />
-          <div className="glass-panel overflow-hidden">
-            <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-5 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="section-title">Spatial telemetry</p>
-                <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><MapPinned aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Live Player Position Analysis</h2>
-                <p className="mt-2 text-sm text-th-text-m">Hagga Basin tactical overlay and density heatmap.</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-sm text-amber-700 dark:text-amber-200">
-                  <LocateFixed aria-hidden="true" className="h-4 w-4" /> {(playerPositions.data ?? []).length} tracked
-                </span>
-              </div>
-            </div>
-            <div className="space-y-5 p-5">
-              <HaggaBasinMap players={playerPositions.data ?? []} refreshIntervalMs={0} />
-              <PlayerHeatmap players={playerPositions.data ?? []} refreshIntervalMs={0} />
-            </div>
-          </div>
+          {!players.error && <PlayerTable players={players.data ?? []} onBan={setSelectedPlayer} onKick={setPendingKick} selectedSteamIds={selectedSteamIds} onToggleSelect={togglePlayerSelection} />}
+          <ApiError title="Couldn’t refresh player positions" error={playerPositions.error} onRetry={playerPositions.refetch} />
+          <HaggaBasinMap players={playerPositions.data ?? []} refreshIntervalMs={0} />
+          <PlayerHeatmap players={playerPositions.data ?? []} refreshIntervalMs={0} />
         </>
       ) : null}
 
-      {activeTab === 'banned' ? (
+      {activeTab === 'banned' && !bans.loading && !bans.error ? (
         <div className="glass-panel overflow-hidden">
           <div className="flex flex-col gap-3 border-b border-th-border-m/80 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -310,12 +293,12 @@ export default function PlayersPage() {
                 </button>
               </div>
             ))}
-            {(bans.data ?? []).length === 0 ? <div className="p-10 text-center text-th-text-m">No banned players. Discipline is holding.</div> : null}
+            {(bans.data ?? []).length === 0 ? <div className="p-10 text-center text-th-text-m">No banned players.</div> : null}
           </div>
         </div>
       ) : null}
 
-      {activeTab === 'history' ? (
+      {activeTab === 'history' && !connections.loading && !connections.error ? (
         <div className="glass-panel overflow-hidden">
           <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
@@ -372,7 +355,7 @@ export default function PlayersPage() {
         </div>
       ) : null}
 
-      {activeTab === 'allowlist' ? (
+      {activeTab === 'allowlist' && !allowlist.loading && !allowlist.error ? (
         <div className="space-y-6">
           <div className="glass-panel p-5">
             <p className="section-title">Access control</p>
@@ -437,8 +420,8 @@ export default function PlayersPage() {
       ) : null}
 
       {selectedPlayer ? (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-th-bg/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="ban-dialog-title">
-          <div className="glass-panel w-full max-w-lg p-6">
+        <Modal labelledBy="ban-dialog-title" onCancel={() => setSelectedPlayer(null)}>
+          <div className="glass-panel w-[min(32rem,calc(100vw-2rem))] wrap-anywhere p-5 sm:p-6">
             <div className="flex items-center gap-3">
               <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300"><Ban aria-hidden="true" className="h-5 w-5" /></div>
               <div>
@@ -462,12 +445,12 @@ export default function PlayersPage() {
                 <input className="dune-input" name="ban-duration" type="number" min="0" autoComplete="off" value={duration} onChange={(event) => setDuration(event.target.value)} />
               </label>
             </div>
-            <div className="mt-6 flex justify-end gap-3">
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
               <button type="button" className="dune-button-muted" onClick={() => setSelectedPlayer(null)}>Cancel</button>
               <button type="button" className="dune-button" onClick={() => void handleBan()}>Confirm ban</button>
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
       <ConfirmDialog
         open={!!pendingKick}
@@ -519,7 +502,7 @@ function PlayersPageSkeleton() {
             <Skeleton className="h-10 w-10 rounded-xl" />
           </div>
         </div>
-        <div className="space-y-5 p-5">
+        <div className="space-y-5 p-2 sm:p-5">
           <Skeleton className="h-72 w-full rounded-3xl" />
           <Skeleton className="h-64 w-full rounded-3xl" />
         </div>

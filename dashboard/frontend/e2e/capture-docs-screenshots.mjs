@@ -97,9 +97,69 @@ function json(res, body, status = 200) {
   res.end(JSON.stringify(body));
 }
 
+// Read-only examples for walking through the blades without a game server.
+// Opt in with --mock-only --preview. Keep the failure fixtures for ordinary tests.
+function previewData(url) {
+  const path = url.split('?')[0].replace(/^\/api\/(v1\/)?/, '/');
+  switch (path) {
+    case '/auth/status':
+      return { authEnabled: true, setupRequired: false, mfaRequired: false };
+    case '/status':
+      return overview.status;
+    case '/watchdog/status':
+      return { enabled: true, autoRestart: true, intervalSeconds: 45, monitoredContainers: maps.length };
+    case '/discord/webhooks':
+    case '/watchdog/crashes':
+    case '/chat-guard/violations':
+    case '/economy/alerts':
+    case '/announce/scheduled':
+    case '/announce/history':
+      return [];
+    case '/chat-guard/settings':
+      return { enabled: true, maxConsecutive: 3, rateMaxMessages: 5, rateWindowSeconds: 10, autoKick: false, totalViolations: 0 };
+    case '/economy/summary':
+      return { enabled: true, checkIntervalSeconds: 60, solariThreshold: 12000, baseClaimThreshold: 5, totalAlerts: 0, unacknowledgedAlerts: 0 };
+    case '/system/resources':
+      return {
+        resources: [{
+          key: 'DEMO_MEMORY', label: 'Memory', description: 'Example container limit', category: 'game-servers',
+          value: '8g', default: '8g', options: [{ value: '8g', label: '8 GB' }, { value: '16g', label: '16 GB' }],
+        }],
+        envFile: '.env', requiresRestart: true,
+      };
+    case '/updates/status':
+      return { current_tag: 'preview', current_build: '100', latest_build: '101', update_available: true,
+        last_check: now, auto_update_enabled: false, check_interval_hours: 6, steam_app_id: 'demo' };
+    case '/audit/summary':
+      return { by_action: { player_login: 1 } };
+    case '/audit':
+      return { total: 1, entries: [{ id: 1, created_at: now, action: 'player_login', performed_by: 'Test', details: { player: 'Test' } }] };
+    case '/public/status':
+      return { status: 'online', serverName: 'Arrakis Test', playersOnline: 7, maxPlayers: 70, mapsActive: maps.length,
+        uptimeSeconds: 600, version: 'Preview', region: 'Local', lastUpdated: new Date().toISOString() };
+    case '/config/drift':
+      return { files: {} };
+    default:
+      if (path.startsWith('/logs/')) {
+        return { service: path.slice(6), entries: [{ severity: 'INFO', timestamp: now, message: 'Preview service ready' }] };
+      }
+      if (path.startsWith('/config/')) {
+        return { filename: path.slice(8), fields: [
+          { section: 'General', key: 'm_bAreSecurityZonesEnabled', label: 'Enable security zones', value: true, type: 'boolean' },
+          { section: 'General', key: '+Dune.GlobalMiningOutputMultiplier', label: 'Mining output multiplier', value: 1, type: 'number' },
+        ] };
+      }
+  }
+}
+
 function mockApi() {
   return createServer((req, res) => {
     const url = req.url || '/';
+    if (process.argv.includes('--preview')) {
+      if (req.method !== 'GET') return json(res, { detail: 'Preview is read only' }, 405);
+      const example = previewData(url);
+      if (example !== undefined) return json(res, example);
+    }
     if (url.includes('session-check')) {
       return json(res, { authEnabled: false, authenticated: false });
     }
@@ -134,6 +194,9 @@ function mockApi() {
       return json(res, []);
     }
     if (url.includes('/bases')) return json(res, []);
+    if (url.includes('/backups/schedule')) {
+      return json(res, { enabled: false, intervalHours: 24, retentionDays: 7, lastRunAt: null, nextRunAt: null });
+    }
     if (url.includes('/backups')) return json(res, []);
     if (url.includes('/events/stream')) {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
@@ -163,6 +226,12 @@ async function waitForHttp(origin, tries = 60) {
 async function main() {
   const api = mockApi();
   await new Promise((resolve) => api.listen(API_PORT, '127.0.0.1', resolve));
+
+  // Keep the local fixture running for production builds and browser tests.
+  if (process.argv.includes('--mock-only')) {
+    console.log(`Fixture API listening on ${API_ORIGIN}`);
+    return;
+  }
 
   let nextProc;
   const startedNext = !process.env.PLAYWRIGHT_BASE_URL;

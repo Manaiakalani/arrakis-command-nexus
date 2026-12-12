@@ -1,15 +1,9 @@
 'use client';
 
+import { PageTitle } from '@/components/Workspace';
 import { useState } from 'react';
 import useSWR from 'swr';
-import {
-  FileSearch,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Filter,
-  RefreshCw,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Filter, RefreshCw } from 'lucide-react';
 
 import { useToast } from '@/components/ToastProvider';
 
@@ -43,13 +37,13 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 const ACTION_COLORS: Record<string, string> = {
-  player_login: 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+  player_login: 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
   player_logout: 'bg-slate-500/20 text-slate-700 dark:text-slate-300 border-slate-500/30',
-  player_kick: 'bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/30',
-  player_ban_add: 'bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/30',
-  player_ban_remove: 'bg-green-500/20 text-green-700 dark:text-green-300 border-green-500/30',
-  allowlist_add: 'bg-blue-500/20 text-blue-700 dark:text-blue-300 border-blue-500/30',
-  item_grant: 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30',
+  player_kick: 'bg-red-500/20 text-red-800 dark:text-red-300 border-red-500/30',
+  player_ban_add: 'bg-red-500/20 text-red-800 dark:text-red-300 border-red-500/30',
+  player_ban_remove: 'bg-green-500/20 text-green-800 dark:text-green-300 border-green-500/30',
+  allowlist_add: 'bg-blue-500/20 text-blue-800 dark:text-blue-300 border-blue-500/30',
+  item_grant: 'bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/30',
   solari_grant: 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-300 border-yellow-500/30',
   teleport: 'bg-purple-500/20 text-purple-700 dark:text-purple-300 border-purple-500/30',
   config_update: 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
@@ -101,7 +95,7 @@ export default function AuditClient({
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const isFirstPage = offset === 0 && category === '';
 
-  const { data: auditData, isLoading: loading, mutate: mutateAudit } = useSWR(
+  const { data: auditData, error: auditError, isLoading: loading, mutate: mutateAudit } = useSWR(
     ['audit', offset, category],
     async () => {
       const params = new URLSearchParams({
@@ -116,10 +110,9 @@ export default function AuditClient({
     {
       fallbackData: isFirstPage ? { entries: initialEntries, total: initialTotal } : undefined,
       keepPreviousData: true,
-      onError: () => toast('Failed to load audit trail', 'error'),
     },
   );
-  const { data: summary = initialSummary, mutate: mutateSummary } = useSWR(
+  const { data: summary = initialSummary, error: summaryError, mutate: mutateSummary } = useSWR(
     'audit/summary',
     async () => {
       const res = await fetch('/api/v1/audit/summary');
@@ -129,7 +122,6 @@ export default function AuditClient({
     },
     {
       fallbackData: initialSummary,
-      onError: () => toast('Failed to load audit summary', 'error'),
     },
   );
   const entries = auditData?.entries ?? initialEntries;
@@ -143,7 +135,10 @@ export default function AuditClient({
     link.href = url;
     link.download = `audit-trail.${format}`;
     fetch(url)
-      .then((r) => r.blob())
+      .then((r) => {
+        if (!r.ok) throw new Error('Export failed');
+        return r.blob();
+      })
       .then((blob) => {
         link.href = URL.createObjectURL(blob);
         link.click();
@@ -157,18 +152,8 @@ export default function AuditClient({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <FileSearch aria-hidden="true" className="h-7 w-7 text-amber-400" />
-          <div>
-            <h2 className="text-2xl font-bold text-th-text">Audit Trail</h2>
-            <p className="text-sm text-th-text-m">
-              Track all admin actions, config changes, and player events
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageTitle title="Audit Trail" hint="Trace administrator actions, configuration changes and player events.">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button"
             onClick={() => handleExport('csv')}
             className="dune-button-muted flex items-center gap-2"
@@ -191,9 +176,9 @@ export default function AuditClient({
             Refresh
           </button>
         </div>
-      </div>
+      </PageTitle>
 
-      {/* Summary cards */}
+      {summaryError && <p role="alert">Summary unavailable. Select Refresh to try again.</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {Object.entries(CATEGORY_LABELS).map(([cat, label]) => {
           const catActions = {
@@ -206,6 +191,7 @@ export default function AuditClient({
           return (
             <button type="button"
               key={cat}
+              aria-pressed={category === cat}
               onClick={() => { setCategory(category === cat ? '' : cat); setOffset(0); }}
               className={`rounded-xl border p-4 text-left transition-colors ${
                 category === cat
@@ -214,24 +200,27 @@ export default function AuditClient({
               }`}
             >
               <p className="text-xs text-th-text-m">{label}</p>
-              <p className="text-2xl font-bold text-th-text">{count}</p>
+              <p className="text-2xl font-bold text-th-text">{summaryError ? '—' : count}</p>
             </button>
           );
         })}
       </div>
 
       {/* Filter bar */}
-      <div className="flex items-center gap-2 text-sm text-th-text-m">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-th-text-m">
         <Filter aria-hidden="true" className="h-4 w-4" />
         <span>
           {category ? `Filtered: ${CATEGORY_LABELS[category] ?? category}` : 'All events'}
         </span>
-        <span className="ml-auto">{total} total entries</span>
+        {category && <button type="button" className="dune-button-muted" onClick={() => { setCategory(''); setOffset(0); setExpandedId(null); }}>Clear filter</button>}
+        <span className="ml-auto">{auditError ? 'Unavailable' : `${total} total entries`}</span>
       </div>
 
       {/* Table */}
-      <div className="glass-panel overflow-hidden">
-        {loading ? (
+      <div className="glass-panel overflow-x-auto">
+        {auditError ? (
+          <p role="alert" className="p-8 text-center">Couldn’t load audit entries. Select Refresh to try again.</p>
+        ) : loading ? (
           <div className="p-8 text-center text-th-text-m">Loading audit trail…</div>
         ) : entries.length === 0 ? (
           <div className="p-8 text-center text-th-text-m">No audit entries found</div>
@@ -256,13 +245,15 @@ export default function AuditClient({
                     {formatDate(e.created_at)}
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`inline-block rounded-md border px-2 py-0.5 text-xs font-medium ${
+                    <button
+                      type="button"
+                      aria-expanded={expandedId === e.id}
+                      className={`min-h-11 rounded-md border px-2 py-0.5 text-xs font-medium ${
                         ACTION_COLORS[e.action] ?? 'bg-th-surface-s/30 text-th-text-s border-th-border/30'
                       }`}
                     >
                       {ACTION_LABELS[e.action] ?? e.action}
-                    </span>
+                    </button>
                   </td>
                   <td className="px-4 py-3 text-th-text-s max-w-md">
                     {expandedId === e.id ? (
@@ -284,8 +275,8 @@ export default function AuditClient({
       </div>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-th-text-m">
+      {!auditError && totalPages > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-th-text-m">
           <button type="button"
             disabled={offset === 0}
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}

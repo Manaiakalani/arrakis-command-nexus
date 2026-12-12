@@ -4,6 +4,9 @@ test.describe('Sidebar navigation', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('sidebar')).toBeVisible();
+    // The rail is server-rendered. Wait for the client theme control to mount
+    // before exercising its sibling's click handler.
+    await expect(page.getByRole('button', { name: /Switch to .* mode/i })).toBeVisible();
   });
 
   test('sidebar is visible on desktop', async ({ page }) => {
@@ -49,14 +52,13 @@ test.describe('Sidebar navigation', () => {
     const sidebar = page.getByTestId('sidebar');
     const minimize = page.getByTestId('sidebar-minimize');
     await expect(minimize).toBeVisible();
-    await minimize.evaluate((el) => (el as HTMLButtonElement).click());
+    await minimize.click();
     await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 999).toBeLessThan(100);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('arrakis-sidebar-collapsed'))).toBe('1');
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('sidebar')).toBeVisible({ timeout: 15000 });
-    const stillCollapsed = await page.getByTestId('sidebar').boundingBox();
-    expect(stillCollapsed!.width).toBeLessThan(100);
+    await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 999).toBeLessThan(100);
   });
 
   test('collapsed sidebar shows icon tooltips via title', async ({ page }) => {
@@ -73,7 +75,7 @@ test.describe('Sidebar navigation', () => {
     const links = sidebar.locator('nav a');
 
     const count = await links.count();
-    expect(count).toBe(16);
+    expect(count).toBe(19);
 
     // Click a few and verify navigation
     await links.filter({ hasText: 'Players' }).click();
@@ -552,35 +554,37 @@ test.describe('Interactive features', () => {
     const watchdogState = page.getByText(/Watchdog state/i);
     const errorState = page.getByText(/Something went wrong/i);
     const heading = page.getByText(/watchdog/i).first();
-    await expect(watchdogState.or(errorState).or(heading)).toBeVisible();
+    await expect(watchdogState.or(errorState).or(heading).first()).toBeVisible();
   });
 
   test('economy page: alert form renders', async ({ page }) => {
     await page.goto('/economy');
     await page.waitForLoadState('networkidle');
 
-    // Should show the manual injection section
-    await expect(page.getByText(/Manual injection/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Create economy alert' })).toBeVisible();
   });
 
   test('config page: config editor renders', async ({ page }) => {
+    await page.route('**/api/v1/config/*', route => route.fulfill({
+      json: route.request().url().endsWith('/drift')
+        ? { files: {} }
+        : { filename: route.request().url().split('/').pop(), fields: [] },
+    }));
     await page.goto('/config');
-    await page.waitForLoadState('networkidle');
-
-    // Should show configuration changes warning and drift summary
-    await expect(page.getByText(/Changes require restart/i)).toBeVisible();
-    await expect(page.getByText(/Drift summary/i)).toBeVisible();
+    await expect(page.getByText(/service restart is required/i)).toBeVisible();
+    await expect(page.getByText('All baselines current')).toBeVisible();
+    await expect(page.getByRole('button', { name: /UserGame.ini/ })).toBeVisible();
   });
 
   test('system page: resource metrics render', async ({ page }) => {
     await page.goto('/system');
     await page.waitForLoadState('networkidle');
 
-    // Should show CPU, Memory, Disk, Network sections
-    await expect(page.getByRole('heading', { name: 'CPU load' }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Memory pressure' }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Disk usage' }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Network pulse' }).first()).toBeVisible();
+    for (const label of ['CPU load', 'Memory pressure', 'Disk usage', 'Network pulse']) {
+      const reading = page.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) });
+      await expect(reading.locator('dt')).toBeVisible();
+      await expect(reading.locator('dd')).toHaveText(/\S/);
+    }
   });
 
   test('discord page: webhook management renders', async ({ page }) => {

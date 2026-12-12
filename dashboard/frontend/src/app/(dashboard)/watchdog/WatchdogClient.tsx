@@ -1,10 +1,12 @@
 'use client';
 
-import { Activity, RefreshCcw, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { PageTitle, Readings } from '@/components/Workspace';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Activity, RefreshCcw, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { useToast } from '@/components/ToastProvider';
 import { ApiError } from '@/components/ApiError';
-import { Skeleton, TableSkeleton } from '@/components/Skeleton';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { useNow } from '@/lib/now';
 import { apiClient } from '@/lib/api';
@@ -21,7 +23,10 @@ export default function WatchdogClient({
   initialCrashes,
   initialMaps,
 }: WatchdogClientProps) {
+  const { toast } = useToast();
+  const [target, setTarget] = useState<string | null>(null);
   const [restarting, setRestarting] = useState<string | null>(null);
+
   const now = useNow(60_000);
   const status = useApiSWR('api/watchdog/status', () => apiClient.getWatchdogStatus(), {
     refreshInterval: 15000,
@@ -49,8 +54,11 @@ export default function WatchdogClient({
   const handleRestart = async (service: string) => {
     setRestarting(service);
     try {
-      await apiClient.restartService(service);
+      const result = await apiClient.restartService(service);
+      toast(result.restarted ? service + ' restarted.' : service + ' did not restart.', result.restarted ? 'success' : 'error');
       await Promise.all([crashes.refetch(), maps.refetch(), status.refetch()]);
+    } catch {
+      toast('Could not confirm restart for ' + service + '. Check its status before retrying.', 'error');
     } finally {
       setRestarting(null);
     }
@@ -64,45 +72,15 @@ export default function WatchdogClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300">
-          <Activity aria-hidden="true" className="h-5 w-5" />
-        </div>
-        <div>
-          <h2 className="text-2xl font-semibold text-th-text">Watchdog</h2>
-          <p className="text-sm text-th-text-m">Crash detection and automatic recovery for map services.</p>
-        </div>
-      </div>
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="glass-panel p-5">
-          <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-amber-500/10 p-3 text-amber-600 dark:text-amber-300">
-              <Activity aria-hidden="true" className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="section-title">Watchdog state</p>
-              <p className="mt-1 text-xl font-semibold text-th-text">{status.data?.enabled ? 'Enabled' : 'Disabled'}</p>
-              <p className="mt-2 text-sm text-th-text-m">{last24h.crashes} crashes · {last24h.restarts} auto-restarts in 24h</p>
-            </div>
-          </div>
-        </div>
-        <div className="glass-panel p-5">
-          <p className="section-title">Monitored containers</p>
-          <p className="mt-1 text-3xl font-semibold text-th-text">{status.data?.monitoredContainers ?? 0}</p>
-          <p className="mt-2 text-sm text-th-text-m">Active map services under supervision.</p>
-        </div>
-        <div className="glass-panel p-5">
-          <p className="section-title">Auto restart</p>
-          <p className="mt-1 text-3xl font-semibold text-th-text">{status.data?.autoRestart ? 'On' : 'Off'}</p>
-          <p className="mt-2 text-sm text-th-text-m">Crashes trigger automatic recovery when enabled.</p>
-        </div>
-        <div className="glass-panel p-5">
-          <p className="section-title">Poll interval</p>
-          <p className="mt-1 text-3xl font-semibold text-th-text">{status.data?.intervalSeconds ?? 0}s</p>
-          <p className="mt-2 text-sm text-th-text-m">Docker crash checks cadence.</p>
-        </div>
-      </section>
-
+      <PageTitle title="Watchdog" hint="Check automatic recovery and restart individual services." />
+      <Readings items={[
+        ['Watchdog state', status.data?.enabled ? 'Enabled' : 'Disabled'],
+        ['Monitored containers', status.data?.monitoredContainers],
+        ['Auto restart', status.data?.autoRestart ? 'On' : 'Off'],
+        ['Poll interval', status.data?.intervalSeconds + 's'],
+        ['Crashes · 24h', last24h.crashes],
+        ['Restarts · 24h', last24h.restarts],
+      ]} />
       <section className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
         <div className="glass-panel p-5">
           <div className="flex items-center gap-3">
@@ -111,7 +89,7 @@ export default function WatchdogClient({
             </div>
             <div>
               <p className="section-title">Manual recovery</p>
-              <h2 className="mt-1 text-xl font-semibold text-th-text">Restart Monitored Services</h2>
+              <h2 className="mt-1 text-xl font-semibold text-th-text">Restart a service</h2>
             </div>
           </div>
           <div className="mt-5 space-y-3">
@@ -119,12 +97,11 @@ export default function WatchdogClient({
               <div key={service} className="flex items-center justify-between rounded-2xl border border-th-border-m/80 bg-th-surface-s/50 px-4 py-3">
                 <div>
                   <p className="font-medium text-th-text">{service}</p>
-                  <p className="text-sm text-th-text-m">Manual restart through watchdog controls.</p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => void handleRestart(service)}
-                  disabled={restarting === service}
+                  onClick={() => setTarget(service)}
+                  disabled={restarting !== null}
                   className="dune-button-muted px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <RefreshCcw aria-hidden="true" className="mr-2 inline h-4 w-4" />
@@ -139,16 +116,16 @@ export default function WatchdogClient({
         <div className="glass-panel overflow-hidden">
           <div className="border-b border-th-border-m/80 p-5">
             <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-red-500/10 p-3 text-red-700 dark:text-red-300">
+              <div className="rounded-2xl bg-red-500/10 p-3 text-red-800 dark:text-red-300">
                 <TriangleAlert aria-hidden="true" className="h-6 w-6" />
               </div>
               <div>
                 <p className="section-title">Crash history</p>
-                <h2 className="mt-1 text-xl font-semibold text-th-text">Last 100 Watchdog Events</h2>
+                <h2 className="mt-1 text-xl font-semibold text-th-text">Recent recovery events</h2>
               </div>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div role="region" aria-label="Watchdog events" tabIndex={0} className="overflow-x-auto">
             <table className="min-w-full divide-y divide-th-border-m text-left text-sm">
               <thead className="bg-th-bg/40 text-th-text-m">
                 <tr>
@@ -167,7 +144,7 @@ export default function WatchdogClient({
                     <td className="px-4 py-4 font-medium text-th-text">{event.service}</td>
                     <td className="px-4 py-4 text-th-text-s">{event.exitCode ?? '—'}</td>
                     <td className="px-4 py-4">
-                      <span className={`rounded-full px-3 py-1 text-xs uppercase tracking-[0.18em] ${event.restarted ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border border-th-border bg-th-surface-s/60 text-th-text-s'}`}>
+                      <span className={`rounded-full px-3 py-1 text-xs uppercase tracking-[0.18em] ${event.restarted ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' : 'border border-th-border bg-th-surface-s/60 text-th-text-s'}`}>
                         {event.restarted ? 'Yes' : 'No'}
                       </span>
                     </td>
@@ -175,8 +152,8 @@ export default function WatchdogClient({
                     <td className="px-4 py-4 text-right">
                       <button
                         type="button"
-                        onClick={() => void handleRestart(event.service)}
-                        disabled={restarting === event.service}
+                        onClick={() => setTarget(event.service)}
+                        disabled={restarting !== null}
                         className="dune-button-muted px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <RefreshCcw aria-hidden="true" className="mr-2 inline h-4 w-4" /> Restart
@@ -190,6 +167,10 @@ export default function WatchdogClient({
           </div>
         </div>
       </section>
+      <ConfirmDialog open={target !== null} title="Restart service?"
+        message={'Restarting ' + target + ' may interrupt active connections.'}
+        confirmLabel="Restart" variant="danger" onCancel={() => setTarget(null)}
+        onConfirm={() => { if (target) void handleRestart(target); setTarget(null); }} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, Clock3, Server, Shield, Users } from 'lucide-react';
+import { Readings } from '@/components/Workspace';
 import { useEffect, useState } from 'react';
 
 interface PublicStatus {
@@ -56,97 +56,35 @@ export default function PublicStatusPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const status = data?.status ?? 'unknown';
+  const status = error ? 'unknown' : data?.status ?? 'unknown';
   const styles = statusStyles[status];
 
-  if (!data && !error) {
-    return (
-      <div className="min-h-screen bg-dune-radial">
-        <div className="absolute inset-0 bg-dune-grid bg-[size:42px_42px] opacity-[0.08]" />
-        <div className="relative mx-auto max-w-2xl px-4 py-16">
-          <div className="flex flex-col items-center gap-4 animate-pulse">
-            <div className="h-4 w-32 rounded bg-th-surface" />
-            <div className="h-9 w-64 rounded-lg bg-th-surface" />
-            <div className="h-8 w-28 rounded-full bg-th-surface" />
-            <div className="mt-6 grid w-full gap-5 sm:grid-cols-2">
-              {[1,2,3,4].map(i => <div key={i} className="h-36 rounded-xl bg-th-surface" />)}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-dune-radial">
-      <div className="absolute inset-0 bg-dune-grid bg-[size:42px_42px] opacity-[0.08]" />
-      <div className="relative mx-auto max-w-2xl px-4 py-16">
-        <div className="text-center">
-          <p className="text-xs uppercase tracking-[0.3em] text-amber-700 dark:text-amber-200">Dune Awakening</p>
-          <h1 className="mt-2 text-3xl font-bold text-th-text">{data?.serverName ?? 'Server Status'}</h1>
-          <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-th-border/80 px-4 py-2">
-            <span className={`h-3 w-3 rounded-full ${styles.bg} shadow-[0_0_12px_currentColor]`} />
-            <span className={`font-semibold ${styles.text}`}>{styles.label}</span>
+    <main className="min-h-screen bg-th-bg px-4 py-10 sm:py-24">
+      <div className="mx-auto max-w-4xl space-y-5">
+        <header className="glass-panel arrakis-horizon p-6 sm:p-10">
+          <p className="text-sm font-medium text-th-text-m">Dune Awakening · Server status</p>
+          <h1 className="mt-2 break-words text-3xl font-semibold tracking-tight text-th-text sm:max-w-[55%] sm:text-4xl">{data?.serverName ?? 'Server Status'}</h1>
+          <div role="status" className="mt-5 flex items-center gap-2 font-medium text-th-text">
+            <span className={'size-3 rounded-full ' + styles.bg} />
+            {!data && !error ? 'Checking status…' : styles.label}
           </div>
-          {error && <p className="mt-3 text-sm text-red-700 dark:text-red-300">Unable to reach the public status endpoint.</p>}
-        </div>
-
-        <div className="mt-10 grid gap-5 sm:grid-cols-2">
-          <div className="glass-panel px-6 py-7 text-center">
-            <Users className="mx-auto h-7 w-7 text-amber-600 dark:text-amber-300" />
-            <p className="mt-4 text-4xl font-bold tabular-nums text-th-text">{data?.playersOnline ?? 0}</p>
-            <p className="mt-2 text-sm font-medium text-th-text-s">Players Online</p>
-            {data?.maxPlayers != null && (
-              <p className="mt-1 text-xs tabular-nums text-th-text-m">of {data.maxPlayers} max</p>
-            )}
-          </div>
-          <div className="glass-panel px-6 py-7 text-center">
-            <Activity className="mx-auto h-7 w-7 text-amber-600 dark:text-amber-300" />
-            <p className="mt-4 text-4xl font-bold tabular-nums text-th-text">{data?.mapsActive ?? 0}</p>
-            <p className="mt-2 text-sm font-medium text-th-text-s">Active Maps</p>
-          </div>
-          <div className="glass-panel px-6 py-7 text-center">
-            <Clock3 className="mx-auto h-7 w-7 text-amber-600 dark:text-amber-300" />
-            <p className="mt-4 text-4xl font-bold tabular-nums text-th-text">{data ? formatUptime(data.uptimeSeconds) : '--'}</p>
-            <p className="mt-2 text-sm font-medium text-th-text-s">Uptime</p>
-          </div>
-          <div className="glass-panel px-6 py-7 text-center">
-            <Shield className="mx-auto h-7 w-7 text-amber-600 dark:text-amber-300" />
-            <p className="mt-4 text-2xl font-bold text-th-text break-all">{data?.version ?? '--'}</p>
-            <p className="mt-2 text-sm font-medium text-th-text-s">Build</p>
-          </div>
-        </div>
-
-        <div className="mt-10 glass-panel p-6">
-          <div className="flex items-center gap-3">
-            <Server className="h-5 w-5 text-amber-600 dark:text-amber-300" />
-            <h2 className="text-sm font-semibold uppercase tracking-[0.22em] text-th-text-m">Server Details</h2>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-th-border-m/60 bg-th-bg-s/40 px-4 py-3">
-              <p className="text-xs text-th-text-m">Server Name</p>
-              <p className="mt-1 text-sm font-medium text-th-text">{data?.serverName ?? '--'}</p>
-            </div>
-            <div className="rounded-xl border border-th-border-m/60 bg-th-bg-s/40 px-4 py-3">
-              <p className="text-xs text-th-text-m">Max Players</p>
-              <p className="mt-1 text-sm font-medium tabular-nums text-th-text">{data?.maxPlayers ?? '--'}</p>
-            </div>
-            <div className="rounded-xl border border-th-border-m/60 bg-th-bg-s/40 px-4 py-3">
-              <p className="text-xs text-th-text-m">Active Maps</p>
-              <p className="mt-1 text-sm font-medium tabular-nums text-th-text">{data?.mapsActive ?? '--'}</p>
-            </div>
-            <div className="rounded-xl border border-th-border-m/60 bg-th-bg-s/40 px-4 py-3">
-              <p className="text-xs text-th-text-m">Region</p>
-              <p className="mt-1 text-sm font-medium text-th-text">{data?.region ?? '--'}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-10 text-center text-xs text-th-text-m">
-          {data?.lastUpdated ? `Last updated: ${new Date(data.lastUpdated).toLocaleString()}` : ''}
-          <p className="mt-2">Powered by Arrakis Command Nexus</p>
-        </div>
+        </header>
+        {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-sm text-th-text">
+          Unable to refresh server status.{data && ' Showing the last available values.'}
+          <button type="button" className="dune-button-muted" onClick={() => window.location.reload()}>Try again</button>
+        </div>}
+        <Readings items={[
+          ['Players Online', data ? data.playersOnline + ' / ' + data.maxPlayers : '—'],
+          ['Active Maps', data?.mapsActive],
+          ['Uptime', data ? formatUptime(data.uptimeSeconds) : '—'],
+          ['Region', data?.region],
+        ]} />
+        <footer className="flex flex-wrap justify-between gap-3 text-sm text-th-text-m">
+          <span>Build {data?.version ?? '—'}</span>
+          <span>{data?.lastUpdated && 'Last updated ' + new Date(data.lastUpdated).toLocaleString()} · Refreshes every 15 seconds</span>
+        </footer>
       </div>
-    </div>
+    </main>
   );
 }
