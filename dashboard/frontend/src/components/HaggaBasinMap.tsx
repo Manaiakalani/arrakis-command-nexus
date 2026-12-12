@@ -1,6 +1,9 @@
 'use client';
 
-import { Building2, LocateFixed, MapPin, Minus, Navigation, Plus, RotateCcw, Send, Users, X } from 'lucide-react';
+import Link from 'next/link';
+import { useAccess } from './RoleAccess';
+import { usePreference } from '@/hooks/usePreference';
+import { Maximize, Building2, LocateFixed, MapPin, Minus, Navigation, Plus, RotateCcw, Send, Users, X } from 'lucide-react';
 import { Modal } from '@/components/Modal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -124,6 +127,7 @@ function TeleportDialog({
   onClose: () => void;
   teleporting: string | null;
 }) {
+  const { edit } = useAccess();
   const offlineCount = candidates.filter((c) => !c.isOnline).length;
   return (
     <div className="glass-panel w-full max-w-md [overflow-wrap:anywhere]">
@@ -152,7 +156,7 @@ function TeleportDialog({
               Select character {offlineCount === 0 ? '(all online — log out first)' : ''}
             </p>
             {candidates.map((candidate) => {
-              const disabled = candidate.isOnline || teleporting !== null;
+              const disabled = !edit || candidate.isOnline || teleporting !== null;
               return (
                 <button
                   key={candidate.id}
@@ -251,15 +255,18 @@ function ManualTeleportInput({
 }
 
 export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasinMapProps) {
-  const [viewMode, setViewMode] = useState<ViewMode>('tactical');
+  const { edit } = useAccess();
+  const [viewMode, setViewMode] = usePreference<ViewMode>('map-mode', 'tactical');
   const [teleportTarget, setTeleportTarget] = useState<TeleportTarget | null>(null);
   const [teleporting, setTeleporting] = useState<string | null>(null);
   const [teleportResult, setTeleportResult] = useState<{ success: boolean; message: string } | null>(null);
   const [showManualInput, setShowManualInput] = useState(false);
   const [showPresets, setShowPresets] = useState(false);
-  const [showBases, setShowBases] = useState(true);
-  const [showVehicles, setShowVehicles] = useState(true);
-  const [showPois, setShowPois] = useState(true);
+  const [landmark, search] = useState('');
+  const [group, selectGroup] = useState<string[]>([]);
+  const [showBases, setShowBases] = usePreference<boolean>('map-bases', true);
+  const [showVehicles, setShowVehicles] = usePreference<boolean>('map-vehicles', true);
+  const [showPois, setShowPois] = usePreference<boolean>('map-pois', true);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleRecord | null>(null);
   const [vehicleTeleportTarget, setVehicleTeleportTarget] = useState<VehicleRecord | null>(null);
   const [vehicleTeleporting, setVehicleTeleporting] = useState<number | null>(null);
@@ -331,6 +338,17 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
   }, [mapBounds, normalizedPlayers]);
 
   /* Convert base positions to map percentages */
+  const clusters = useMemo(() => {
+    const cells = new Map<string, typeof plottedPlayers>();
+    for (const player of plottedPlayers) {
+      const key = Math.round(player.left * zoom.scale / 4) + ',' + Math.round(player.top * zoom.scale / 4);
+      const cell = cells.get(key);
+      if (cell) cell.push(player);
+      else cells.set(key, [player]);
+    }
+    return Array.from(cells.values());
+  }, [plottedPlayers, zoom.scale]);
+
   const plottedBases = useMemo(() => {
     if (!bases) return [];
     const b = mapBounds;
@@ -452,7 +470,23 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
   const emptyMessage = sourcePlayers.length === 0 ? 'No live positions' : 'Players are online, but coordinate telemetry is unavailable.';
 
   return (
-    <section className="glass-panel overflow-hidden">
+    <section className="glass-panel overflow-hidden fullscreen:overflow-y-auto fullscreen:bg-th-bg">
+      {group.length > 0 && <Modal labelledBy="marker-title" onCancel={() => selectGroup([])}>
+        <div className="space-y-3 p-5"><h2 id="marker-title">Players at this location</h2>
+          {group.map((name, i) => <Link className="block text-th-accent underline" key={i} href={'/players?q=' + encodeURIComponent(name)}>{name}</Link>)}
+          <button className="dune-button-muted" onClick={() => selectGroup([])}>Close</button>
+        </div>
+      </Modal>}
+      <div className="flex flex-wrap gap-2 px-5 pt-5">
+        <input className="dune-input min-w-0 flex-1 basis-40" type="search" aria-label="Find landmark" placeholder="Find landmark" value={landmark} onChange={e => { search(e.target.value); setShowPois(true); }} />
+        <button className="dune-button-muted gap-2" onClick={e => {
+          const section = e.currentTarget.closest('section')!;
+          if (document.fullscreenElement) void document.exitFullscreen();
+          else if (section.requestFullscreen) void section.requestFullscreen().catch(() => section.classList.toggle('map-expanded'));
+          else section.classList.toggle('map-expanded');
+        }}><Maximize className="size-4" />Toggle full screen</button>
+      </div>
+      {landmark && <p role="status" className="px-5 pt-2 text-sm">{plottedPois.filter(p => p.name.toLowerCase().includes(landmark.toLowerCase())).length} matching landmarks</p>}
       <div className="border-b border-th-border-m/80 p-5">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div>
@@ -712,15 +746,16 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
 
 
               {/* Player dots */}
-              {plottedPlayers.map((player, index) => (
+              {clusters.map(([player, ...others], index) => (
                 <button
                   key={`${player.steamId}-${index}`}
                   type="button"
                   className="group absolute -translate-x-1/2 -translate-y-1/2"
                   style={{ left: `${player.left}%`, top: `${player.top}%` }}
-                  aria-label={`${player.name} on ${player.mapLabel}`}
-                  onClick={(e) => e.stopPropagation()}
+                  aria-label={others.length ? (others.length + 1) + ' players' : player.name + ' on ' + player.mapLabel}
+                  onClick={e => { e.stopPropagation(); selectGroup([player, ...others].map(p => p.name)); }}
                 >
+                  {others.length > 0 && <span className="absolute left-1/2 top-1/2 z-10 grid size-8 -translate-1/2 place-items-center rounded-full bg-amber-300 font-bold text-black">{others.length + 1}</span>}
                   <span className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/20 blur-md" />
                   <span className="relative block h-3.5 w-3.5 rounded-full border-2 border-amber-100 bg-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.75)] transition-transform duration-150 ease-[var(--ease-out-expo)] group-hover:scale-125" />
                   <span className="pointer-events-none absolute bottom-[calc(100%+0.75rem)] left-1/2 hidden min-w-max -translate-x-1/2 rounded-xl border border-amber-500/20 bg-th-bg/95 px-3 py-2 text-left text-xs text-th-text-s shadow-2xl group-hover:block">
@@ -808,7 +843,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                         <p className="mt-1 truncate text-[10px] text-th-text-m">{vehicle.class_name}</p>
                         <button
                           type="button"
-                          disabled={vehicleTeleporting !== null}
+                          disabled={!edit || vehicleTeleporting !== null}
                           onClick={() => {
                             setVehicleTeleportTarget(vehicle);
                             setTeleportTarget(null);
@@ -834,7 +869,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
               })}
 
               {/* POI markers */}
-              {showPois && plottedPois.map((poi) => {
+              {showPois && plottedPois.filter(p => p.name.toLowerCase().includes(landmark.toLowerCase())).map((poi) => {
                 const styles = POI_CATEGORY_STYLES[poi.category];
                 return (
                   <button

@@ -1,5 +1,8 @@
 'use client';
 
+import { useNavigationGuard } from '@/hooks/useNavigationGuard';
+import { useAccess } from '@/components/RoleAccess';
+
 import { PageTitle, Readings, ViewPicker } from '@/components/Workspace';
 import { AlarmClock, Download, Pause, Play, Power, ShieldOff, Wrench } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -13,7 +16,7 @@ import { TakingABreakPanel } from '@/components/TakingABreakPanel';
 import { useToast } from '@/components/ToastProvider';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { apiClient } from '@/lib/api';
-import { useNow } from '@/lib/now';
+import { RestartCountdown } from './RestartCountdown';
 import type { RestartSchedule } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -70,31 +73,6 @@ function formatDate(value?: string | null, fallback = 'Not scheduled') {
   return value ? new Date(value).toLocaleString() : fallback;
 }
 
-function formatCountdown(target?: string | null, now = Date.now()) {
-  if (!target) {
-    return 'Not scheduled';
-  }
-
-  const remainingMs = new Date(target).getTime() - now;
-  if (remainingMs <= 0) {
-    return 'Due now';
-  }
-
-  const totalSeconds = Math.floor(remainingMs / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const parts = [days > 0 ? `${days}d` : null, hours > 0 || days > 0 ? `${hours}h` : null, `${minutes}m`, `${seconds}s`].filter(Boolean);
-  return parts.join(' ');
-}
-
-/** Isolated 1-second countdown so it doesn't re-render the entire page */
-function RestartCountdown({ targetTime }: { targetTime?: string | null }) {
-  const now = useNow(1000);
-  return <p className="mt-2 text-lg font-semibold text-th-text">{formatCountdown(targetTime, now)}</p>;
-}
-
 function formatRestartTimeLocal(value: string) {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
   if (!match) {
@@ -143,6 +121,7 @@ function parseRestartTimeUtc(value: string) {
 }
 
 export default function SystemPage() {
+  const { operate } = useAccess();
   const { toast } = useToast();
   const [view, setView] = useState('Monitoring');
   const [range, setRange] = useState('1h');
@@ -166,6 +145,7 @@ export default function SystemPage() {
   const history = useApiSWR(`api/system/history/${range}`, () => apiClient.getSystemHistory(range), { refreshInterval: 15_000, initialData: { range, points: [] } });
   const restartScheduleApi = useApiSWR('api/system/restart-schedule', () => apiClient.getRestartSchedule(), { refreshInterval: 15_000, initialData: DEFAULT_RESTART_SCHEDULE });
   const [editingSchedule, setEditingSchedule] = useState(false);
+  useNavigationGuard(editingSchedule);
   const [prevScheduleData, setPrevScheduleData] = useState(restartScheduleApi.data);
   if (restartScheduleApi.data !== prevScheduleData) {
     setPrevScheduleData(restartScheduleApi.data);
@@ -288,7 +268,7 @@ export default function SystemPage() {
             <div className="mt-5 grid gap-4 sm:grid-cols-3">
               <button
                 type="button"
-                disabled={stoppingServer || startingServer || restartingNow}
+                disabled={!operate || stoppingServer || startingServer || restartingNow}
                 className="flex items-center justify-center gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-800 transition-colors hover:bg-red-500/20 dark:text-red-300 disabled:cursor-not-allowed disabled:opacity-60 dune-focus"
                 onClick={async () => {
                   setPendingConfirm({
@@ -317,7 +297,7 @@ export default function SystemPage() {
               </button>
               <button
                 type="button"
-                disabled={stoppingServer || startingServer || restartingNow}
+                disabled={!operate || stoppingServer || startingServer || restartingNow}
                 className="flex items-center justify-center gap-2 rounded-2xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm font-semibold text-green-800 transition-colors hover:bg-green-500/20 dark:text-green-300 disabled:cursor-not-allowed disabled:opacity-60 dune-focus"
                 onClick={async () => {
                   setPendingConfirm({
@@ -345,7 +325,7 @@ export default function SystemPage() {
               </button>
               <button
                 type="button"
-                disabled={stoppingServer || startingServer || restartingNow}
+                disabled={!operate || stoppingServer || startingServer || restartingNow}
                 className="dune-button flex items-center justify-center gap-2"
                 onClick={async () => {
                   setPendingConfirm({
@@ -390,7 +370,7 @@ export default function SystemPage() {
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1 block text-th-text">Warning time before maintenance</span>
-                <select value={maintenanceWarning} onChange={(e) => setMaintenanceWarning(Number(e.target.value))} className="dune-input w-full" disabled={activatingMaintenance} aria-label="Maintenance warning minutes">
+                <select value={maintenanceWarning} onChange={(e) => setMaintenanceWarning(Number(e.target.value))} className="dune-input w-full" disabled={!operate || activatingMaintenance} aria-label="Maintenance warning minutes">
                   <option value={0}>No warning</option>
                   <option value={1}>1 minute</option>
                   <option value={2}>2 minutes</option>
@@ -403,7 +383,7 @@ export default function SystemPage() {
                 {maintenanceMode ? (
                   <button
                     type="button"
-                    disabled={activatingMaintenance || startingServer}
+                    disabled={!operate || activatingMaintenance || startingServer}
                     className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-60 dune-focus"
                     onClick={async () => {
                       setActivatingMaintenance(true);
@@ -424,7 +404,7 @@ export default function SystemPage() {
                 ) : (
                   <button
                     type="button"
-                    disabled={activatingMaintenance || stoppingServer || restartingNow}
+                    disabled={!operate || activatingMaintenance || stoppingServer || restartingNow}
                     className="flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-800 transition-colors hover:bg-amber-500/20 dark:text-amber-200 disabled:cursor-not-allowed disabled:opacity-60 dune-focus"
                     onClick={async () => {
                       const msg = maintenanceWarning > 0
@@ -618,7 +598,7 @@ export default function SystemPage() {
                 </label>
                 <button
                   type="button"
-                  disabled={restartingNow}
+                  disabled={!operate || restartingNow}
                   className="dune-button mt-4 w-full disabled:cursor-not-allowed disabled:opacity-60"
                   onClick={async () => {
                     setPendingConfirm({
@@ -659,7 +639,7 @@ export default function SystemPage() {
               <button
                 type="button"
                 className="dune-button"
-                disabled={savingSchedule || !!restartScheduleApi.error}
+                disabled={!operate || savingSchedule || !!restartScheduleApi.error}
                 onClick={async () => {
                   setSavingSchedule(true);
                   try {

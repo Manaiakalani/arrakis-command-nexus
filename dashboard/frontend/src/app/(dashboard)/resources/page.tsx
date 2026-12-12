@@ -1,5 +1,8 @@
 'use client';
 
+import { useNavigationGuard } from '@/hooks/useNavigationGuard';
+import { useAccess } from '@/components/RoleAccess';
+
 import { PageTitle } from '@/components/Workspace';
 import { AlertTriangle, Cpu, HardDrive, RotateCcw, Save } from 'lucide-react';
 import { useCallback, useState } from 'react';
@@ -34,6 +37,7 @@ const CATEGORY_META: Record<string, { title: string; subtitle: string; icon: typ
 };
 
 export default function ResourcesPage() {
+  const { operate } = useAccess();
   const { toast } = useToast();
   const resources = useApiSWR('api/resources', () => apiClient.getResourceLimits(), { initialData: null });
   const [query, setQuery] = useState('');
@@ -47,6 +51,7 @@ export default function ResourcesPage() {
   );
 
   const changeCount = Object.keys(edits).length;
+  useNavigationGuard(changeCount > 0);
 
   const handleSave = async () => {
     if (changeCount === 0) return;
@@ -99,10 +104,10 @@ export default function ResourcesPage() {
 
         {changeCount > 0 ? (
           <div className="flex items-center gap-2">
-            <button type="button" className="dune-button-muted" onClick={handleReset} disabled={saving}>
+            <button type="button" className="dune-button-muted" onClick={handleReset} disabled={!operate || saving}>
               <RotateCcw aria-hidden="true" className="mr-1.5 h-4 w-4" /> Discard
             </button>
-            <button type="button" className="dune-button" onClick={() => void handleSave()} disabled={saving}>
+            <button type="button" className="dune-button" onClick={() => void handleSave()} disabled={!operate || saving}>
               <Save aria-hidden="true" className="mr-1.5 h-4 w-4" />
               {saving ? 'Saving…' : `Save ${changeCount} change${changeCount === 1 ? '' : 's'}`}
             </button>

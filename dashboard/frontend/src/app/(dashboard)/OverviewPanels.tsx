@@ -23,8 +23,11 @@ export function Shortcut({ href, children }: { href: string; children: ReactNode
   );
 }
 
+import { usePreference } from '@/hooks/usePreference';
+
 export function OverviewSummary({ data }: { data: DashboardOverview }) {
   const { status, maps, uptime } = data;
+  const [hidden, hide] = usePreference<string[]>('overview-hidden', []);
   const summary = [
     { label: 'Players online', value: status.playersOnline, total: status.maxPlayers, href: '/players' },
     { label: 'Maps running', value: maps.filter(map => map.status === 'running').length, total: maps.length, href: '/maps' },
@@ -35,7 +38,7 @@ export function OverviewSummary({ data }: { data: DashboardOverview }) {
     <section className="arrakis-horizon overflow-hidden rounded-2xl border border-th-border/70 px-5 py-5 sm:px-7 sm:py-7">
       <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Server overview</h2>
       <div className="mt-5 grid max-w-[40rem] grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-4 sm:gap-4 xl:max-w-[62%]">
-        {summary.map(({ label, value, total, href }) => (
+        {summary.filter(item => !hidden.includes(item.label)).map(({ label, value, total, href }) => (
           <Link key={label} href={href} className="group w-fit rounded-sm">
             <span className="text-sm text-th-text-s group-hover:underline">{label}</span>
             <div className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">
@@ -44,6 +47,9 @@ export function OverviewSummary({ data }: { data: DashboardOverview }) {
           </Link>
         ))}
       </div>
+      <details className="mt-3 text-sm"><summary className="w-fit cursor-pointer py-1">Choose metrics</summary>
+        <div className="flex flex-wrap gap-3">{summary.map(({label}) => <label key={label}><input type="checkbox" checked={!hidden.includes(label)} onChange={e => hide(e.target.checked ? hidden.filter(v => v !== label) : [...hidden, label])} /> {label}</label>)}</div>
+      </details>
     </section>
   );
 }
@@ -58,7 +64,7 @@ export function ServiceList({ services, busy, controls }: {
   const sorted = [...services].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)));
   const count = services.filter(needsAttention).length;
   return (
-    <section className="glass-panel min-w-0">
+    <section aria-label="Services" className="glass-panel min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
         <h2 className="text-lg font-semibold">Services</h2>
         <Shortcut href="/logs">View logs</Shortcut>
@@ -106,7 +112,7 @@ export function HostPanel({ data }: { data: DashboardOverview }) {
           { label: 'Memory', percent: metrics.memoryPercent, used: metrics.memoryUsedGb, total: metrics.memoryTotalGb },
           { label: 'Disk', percent: metrics.diskPercent, used: metrics.diskUsedGb, total: metrics.diskTotalGb },
         ].map(({ label, percent, used, total }) => (
-          <div key={label}>
+          <Link className="block hover:underline" href="/system" key={label}>
             <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
               <span className="flex-1 font-medium">{label}</span>
               {used != null && <span className="text-xs text-th-text-m">{used.toFixed(1)} / {total} GB</span>}
@@ -115,7 +121,8 @@ export function HostPanel({ data }: { data: DashboardOverview }) {
             <div className="h-1.5 overflow-hidden rounded-full bg-th-border/60">
               <div className={cn('h-full rounded-full', percent >= 85 ? 'bg-th-accent-danger' : 'bg-th-accent')} style={{width: Math.min(100, Math.max(0, percent)) + '%'}} />
             </div>
-          </div>
+            <Trend label={label} percent={percent} history={systemHistory} />
+          </Link>
         ))}
         <div className="border-t border-th-border-m pt-4">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
@@ -129,10 +136,11 @@ export function HostPanel({ data }: { data: DashboardOverview }) {
   );
 }
 
-export function BackupPanel({ backups, now, saving, onBackup }: {
+export function BackupPanel({ backups, now, saving, canOperate, onBackup }: {
   backups: DashboardOverview['backups'];
   now: number;
   saving: boolean;
+  canOperate: boolean;
   onBackup: () => void;
 }) {
   const latest = backups.filter(item => item.status === 'ready')
@@ -153,20 +161,21 @@ export function BackupPanel({ backups, now, saving, onBackup }: {
           <p className="mt-1 text-xs capitalize">{latest.scope} / {(latest.sizeBytes / 1048576).toFixed(1)} MB</p>
         </div>
       ) : <p className="mt-2 text-sm text-th-text-s">No completed backups reported. Create a full backup before changing server settings.</p>}
-      <button type="button" disabled={running} onClick={onBackup} className="dune-button mt-4 gap-2">
+      <button type="button" disabled={!canOperate || running} onClick={onBackup} className="dune-button mt-4 gap-2">
         <Database className="size-4" aria-hidden="true" />{running ? 'Backing up…' : 'Backup now'}
       </button>
     </section>
   );
 }
 
-export function MapPanel({ maps, busy, restart }: {
+export function MapPanel({ maps, busy, canOperate, restart }: {
   maps: DashboardOverview['maps'];
   busy: boolean;
+  canOperate: boolean;
   restart: () => void;
 }) {
   return (
-    <section className="glass-panel min-w-0">
+    <section aria-label="Services" className="glass-panel min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
         <h2 className="text-lg font-semibold">Map servers</h2>
         <Shortcut href="/maps">Manage maps</Shortcut>
@@ -187,10 +196,19 @@ export function MapPanel({ maps, busy, restart }: {
         </div>
       ))}
       <div className="border-t border-th-border-m px-5 py-3">
-        <button type="button" className="dune-button-muted gap-2" disabled={busy || !maps.some(map => map.status === 'running')} onClick={restart}>
+        <button type="button" className="dune-button-muted gap-2" disabled={!canOperate || busy || !maps.some(map => map.status === 'running')} onClick={restart}>
           <RefreshCcw aria-hidden="true" className="size-4" />{busy ? 'Restarting…' : 'Restart all maps'}
         </button>
       </div>
     </section>
   );
+}
+
+function Trend({ label, percent, history }: { label: string; percent: number; history: DashboardOverview['systemHistory'] }) {
+  const first = history?.points?.[0];
+  if (!first || history.points.length < 2) return null;
+  const previous = label === 'CPU' ? first.cpuPercent : label === 'Memory' ? first.memoryPercent : first.diskPercent;
+  if (!Number.isFinite(previous)) return null;
+  const delta = percent - previous;
+  return <span className="text-xs text-th-text-m">{delta > 0 ? '+' : ''}{delta.toFixed(1)} percentage points since {new Date(first.timestamp).toLocaleString()}</span>;
 }

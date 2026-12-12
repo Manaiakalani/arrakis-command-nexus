@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccess } from '@/components/RoleAccess';
+
 import { PageTitle, Readings } from '@/components/Workspace';
 import { BadgeAlert, Coins } from 'lucide-react';
 import { useState } from 'react';
@@ -19,6 +21,7 @@ const severityClasses: Record<EconomyAlert['severity'], string> = {
 };
 
 export default function EconomyPage() {
+  const { edit } = useAccess();
   const { toast } = useToast();
   const summary = useApiSWR('api/economy/summary', () => apiClient.getEconomySummary(), { refreshInterval: 15_000 });
   const alerts = useApiSWR('api/economy/alerts', () => apiClient.getEconomyAlerts(), { refreshInterval: 15_000, initialData: [] });
@@ -128,7 +131,7 @@ export default function EconomyPage() {
                     type="button"
                     className="dune-button-muted"
                     onClick={() => void handleAcknowledge(alert.id)}
-                    disabled={alert.acknowledged || acknowledgingId === alert.id}
+                    disabled={!edit || alert.acknowledged || acknowledgingId === alert.id}
                   >
                     {alert.acknowledged ? 'Acknowledged' : acknowledgingId === alert.id ? 'Saving\u2026' : 'Acknowledge'}
                   </button>
@@ -174,7 +177,7 @@ export default function EconomyPage() {
           {formError ? <p className="mt-4 text-sm text-red-700 dark:text-red-300">{formError}</p> : null}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-th-text-m">
             {summary.data && <span>Thresholds: {summary.data?.solariThreshold?.toLocaleString() ?? 0} Solari • {summary.data?.baseClaimThreshold ?? 0} claims</span>}
-            <button type="button" className="dune-button" onClick={() => void handleCreateAlert()} disabled={submitting}>
+            <button type="button" className="dune-button" onClick={() => void handleCreateAlert()} disabled={!edit || submitting}>
               <Coins aria-hidden="true" className="mr-2 h-4 w-4" /> {submitting ? 'Creating\u2026' : 'Create alert'}
             </button>
           </div>

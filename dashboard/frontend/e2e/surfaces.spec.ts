@@ -197,6 +197,16 @@ test('character grants fit a narrow screen and template selection returns to the
   await expect(combat).toBeInViewport({ ratio: 0.99 });
   await expect(page.getByRole('button', { name: '+1,000 Solari' })).toHaveCount(0);
 
+  await page.getByRole('searchbox', { name: 'Search grant presets' }).fill('ScrapMetalKnife');
+  await page.getByRole('button', { name: 'Favorite Scrap Metal Knife' }).click();
+  await page.getByRole('button', { name: /^favorites$/i }).click();
+  await page.getByRole('spinbutton', { name: 'Quantity for Scrap Metal Knife' }).fill('3');
+  await page.getByRole('button', { name: 'Add Scrap Metal Knife to selection' }).click();
+  await page.getByRole('button', { name: 'Review selection' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Example character');
+  await expect(page.getByRole('dialog')).toContainText('3 × ScrapMetalKnife');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Review selection' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Search item templates' }).fill('scrap');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('button', { name: /^Scrap metal/ }).click();
@@ -204,3 +214,49 @@ test('character grants fit a narrow screen and template selection returns to the
   await expect(template).toHaveValue('ScrapMetal');
   await expect(template).toBeFocused();
 });
+
+test('quick links and viewer permissions work on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: {
+    method: 'session', user: { username: 'readonly', role: 'viewer' },
+  } }));
+  await page.goto('/');
+  await expect(page.getByText(/Viewer · Read-only/)).toBeVisible();
+  await page.keyboard.press('Alt+Shift+n');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('link', { name: /Backups/ }).click();
+  await expect(page).toHaveURL(/backups$/);
+  await expect(page.getByRole('button', { name: /Create backup/i }).first()).toBeDisabled();
+});
+
+for (const theme of ['light', 'dark']) {
+  for (const path of pageRoutes(join(__dirname, '../src/app'))) {
+    test('visual contract · ' + theme + ' · ' + path, async ({ page }, info) => {
+      await page.setViewportSize({ width: 1280, height: 850 });
+      await page.addInitScript(mode => localStorage.setItem('theme', mode), theme);
+      if (path === '/login') await page.route('**/api/v1/auth/status', r => r.fulfill({ json: { authEnabled: true } }));
+      await page.goto(path);
+      const main = page.getByRole('main');
+      await expect(main).toContainText(/\S/);
+      await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+      await page.evaluate(() => document.fonts.ready);
+      const issues = await main.evaluate(root => {
+        const errors: string[] = [];
+        if (document.documentElement.scrollWidth > innerWidth) errors.push('Horizontal overflow');
+        for (const control of root.querySelectorAll('button, a, input, select')) {
+          const rect = control.getBoundingClientRect();
+          if (!rect.width || control.closest('.overflow-auto,.overflow-x-auto')) continue;
+          if (rect.right > innerWidth + 1) errors.push('Clipped ' + control.outerHTML.slice(0, 100));
+          for (const icon of control.querySelectorAll('svg')) {
+            const box = icon.getBoundingClientRect();
+            if (box.width > 0 && (box.width < 8 || box.height < 8)) errors.push('Collapsed icon ' + icon.getAttribute('class'));
+          }
+        }
+        return errors;
+      });
+      await info.attach('render', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+      expect(issues).toEqual([]);
+    });
+  }
+}

@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccess } from '@/components/RoleAccess';
+
 import { PageTitle } from '@/components/Workspace';
 import { CalendarClock, Clock3, Megaphone, Pencil, Repeat, RotateCcw, Sparkles, Trash2, Zap } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -29,6 +31,7 @@ function previewMessage(message: string, maxLength = 72) {
 }
 
 export default function AnnouncementsPage() {
+  const { edit } = useAccess();
   const { toast } = useToast();
   const [message, setMessage] = useState('');
   const [sender, setSender] = useState('Server');
@@ -276,7 +279,7 @@ export default function AnnouncementsPage() {
         </div>
 
         <div className="mt-6 flex flex-wrap gap-3">
-          <button type="button" className="dune-button" onClick={() => void handleSend()} disabled={!canSend}>
+          <button type="button" className="dune-button" onClick={() => void handleSend()} disabled={!edit || !canSend}>
             <Megaphone aria-hidden="true" className="mr-2 h-4 w-4" /> Send announcement
           </button>
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-th-border-m bg-th-bg/50 px-3 py-3">
@@ -287,7 +290,7 @@ export default function AnnouncementsPage() {
                 </option>
               ))}
             </select>
-            <button type="button" className="dune-button-muted" onClick={() => void handlePreRestart()} disabled={busy}>
+            <button type="button" className="dune-button-muted" onClick={() => void handlePreRestart()} disabled={!edit || busy}>
               <RotateCcw aria-hidden="true" className="mr-2 h-4 w-4" /> Pre-restart warning
             </button>
           </div>
@@ -361,7 +364,7 @@ export default function AnnouncementsPage() {
             </div>
           </div>
           <div className="mt-4 flex justify-end">
-            <button type="button" className="dune-button" onClick={() => void handleCreateScheduled()} disabled={!canSchedule}>
+            <button type="button" className="dune-button" onClick={() => void handleCreateScheduled()} disabled={!edit || !canSchedule}>
               <CalendarClock aria-hidden="true" className="mr-2 h-4 w-4" /> Create scheduled announcement
             </button>
           </div>
@@ -425,18 +428,18 @@ export default function AnnouncementsPage() {
                       <div className="flex justify-end gap-2">
                         {isEditing ? (
                           <>
-                            <button type="button" className="dune-button px-3 py-2 text-xs" onClick={() => void handleSaveEdit()} disabled={isBusy}>Save</button>
+                            <button type="button" className="dune-button px-3 py-2 text-xs" onClick={() => void handleSaveEdit()} disabled={!edit || isBusy}>Save</button>
                             <button type="button" className="dune-button-muted px-3 py-2 text-xs" onClick={() => setEditingId(null)}>Cancel</button>
                           </>
                         ) : (
                           <>
-                            <button type="button" className="dune-button-muted min-h-11 px-3 text-xs" onClick={() => startEditing(entry)} disabled={isBusy} aria-label="Edit scheduled announcement">
+                            <button type="button" className="dune-button-muted min-h-11 px-3 text-xs" onClick={() => startEditing(entry)} disabled={!edit || isBusy} aria-label="Edit scheduled announcement">
                               <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
                             </button>
-                            <button type="button" className={entry.enabled ? 'dune-button-muted px-3 py-2 text-xs' : 'dune-button px-3 py-2 text-xs'} onClick={() => void handleToggleScheduled(entry.id)} disabled={isBusy}>
+                            <button type="button" className={entry.enabled ? 'dune-button-muted px-3 py-2 text-xs' : 'dune-button px-3 py-2 text-xs'} onClick={() => void handleToggleScheduled(entry.id)} disabled={!edit || isBusy}>
                               {entry.enabled ? 'Disable' : 'Enable'}
                             </button>
-                            <button type="button" className="dune-button-muted min-h-11 px-3 text-xs" onClick={() => void handleDeleteScheduled(entry.id)} disabled={isBusy} aria-label="Delete scheduled announcement">
+                            <button type="button" className="dune-button-muted min-h-11 px-3 text-xs" onClick={() => void handleDeleteScheduled(entry.id)} disabled={!edit || isBusy} aria-label="Delete scheduled announcement">
                               <Trash2 aria-hidden="true" className="h-4 w-4" />
                             </button>
                           </>
@@ -528,7 +531,7 @@ export default function AnnouncementsPage() {
               type="button"
               className="dune-button"
               onClick={() => void handleSetupWisdom()}
-              disabled={wisdomBusy}
+              disabled={!edit || wisdomBusy}
             >
               <CalendarClock aria-hidden="true" className="mr-2 h-4 w-4" /> Start scheduler
             </button>
@@ -536,7 +539,7 @@ export default function AnnouncementsPage() {
               type="button"
               className="dune-button-muted"
               onClick={() => void handleSendWisdom()}
-              disabled={wisdomBusy}
+              disabled={!edit || wisdomBusy}
             >
               <Zap aria-hidden="true" className="mr-2 h-4 w-4" /> Send one now
             </button>

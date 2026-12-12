@@ -31,6 +31,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { useAccess } from '@/components/RoleAccess';
+import { CharacterContext } from '@/components/CharacterContext';
+import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { GrantCatalog } from '@/components/GrantCatalog';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { useToast } from '@/components/ToastProvider';
@@ -116,7 +119,7 @@ export default function CharactersPage() {
   const { toast } = useToast();
   const characters = useApiSWR('api/characters', () => apiClient.getCharacters(), { refreshInterval: 30000, initialData: [] });
   const schema = useApiSWR('api/characters/stats-schema', () => apiClient.getCharacterStatsSchema(), { initialData: initialSchema });
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(location.search).get('q') ?? '');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterRecord | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -207,7 +210,10 @@ export default function CharactersPage() {
   if (availableCategories.length > 0 && !availableCategories.includes(activeCategory)) {
     setActiveCategory(availableCategories[0]);
   }
-  const nextSelectedId = filteredCharacters.length === 0
+  const baseline = buildDraft(selectedCharacter, schema.data?.stats ?? []);
+  const dirty = !!selectedCharacter && Object.keys(draft).some(key => draft[key] !== baseline[key]);
+  useNavigationGuard(dirty);
+  const nextSelectedId = dirty || granting || grantConfirm || saving ? selectedId : filteredCharacters.length === 0
     ? null
     : (!selectedId || !filteredCharacters.some((character) => character.id === selectedId)
       ? filteredCharacters[0].id
@@ -223,9 +229,7 @@ export default function CharactersPage() {
   }
 
   useEffect(() => {
-    if (!selectedId) {
-      return;
-    }
+    if (!selectedId || (dirty && selectedCharacter?.id === selectedId)) return;
 
     let cancelled = false;
     void apiClient
@@ -253,12 +257,12 @@ export default function CharactersPage() {
     return () => {
       cancelled = true;
     };
-  }, [characters.data, schema.data?.stats, selectedId]);
+  }, [characters.data, schema.data?.stats, selectedId, dirty, selectedCharacter?.id]);
 
   const loadingCharacter = Boolean(selectedId) && loadedId !== selectedId;
   const activeFields = fieldsByCategory[activeCategory] ?? [];
   const selectedSource = selectedCharacter?.source ?? 'unknown';
-  const mutationsEnabled = schema.data?.summary?.mutationsEnabled ?? false;
+  const mutationsEnabled = useAccess().edit && !!schema.data?.summary?.mutationsEnabled;
   const isEmpty = (characters.data ?? []).length === 0;
 
   const handleReset = async () => {
@@ -347,7 +351,7 @@ export default function CharactersPage() {
     }
   };
 
-  const handleGrantBatch = async (items: { templateId: string; quantity: number }[]) => {
+  const handleGrantBatch = async (items: { templateId: string; quantity: number }[], confirmed?: () => void) => {
     if (!selectedId) {
       setGrantResult({ tone: 'error', title: 'No character selected', message: 'Select a character before granting items.' });
       return;
@@ -355,8 +359,8 @@ export default function CharactersPage() {
     if (items.length === 0) return;
     setGrantConfirm({
       title: `Grant ${items.length} items?`,
-      message: 'Each row is written to the database. The character must fully log out and back in for the items to appear.',
-      run: () => executeGrantBatch(items),
+      message: items.map(i => i.quantity + ' × ' + i.templateId).join(', ') + '. Each row is written to the database. The character must fully log out and back in for the items to appear.',
+      run: () => { confirmed?.(); return executeGrantBatch(items); },
     });
   };
 
@@ -366,21 +370,21 @@ export default function CharactersPage() {
     setGrantingLabel(`${items.length} items`);
     setGrantResult(null);
     let granted = 0;
-    let lastError = '';
+    const failures: string[] = [];
     for (const item of items) {
       try {
         await apiClient.grantItem(selectedId, item.templateId, item.quantity);
         granted++;
       } catch (error) {
-        lastError = error instanceof Error ? error.message : 'Grant failed.';
+        failures.push(item.quantity + ' × ' + item.templateId + ' (' + (error instanceof Error ? error.message : 'Grant failed.') + ')');
       }
     }
     if (granted === items.length) {
       setGrantResult({ tone: 'staged', title: `Staged ${granted} items`, message: `${granted} item rows written to the database.`, relogRequired: true });
     } else if (granted > 0) {
-      setGrantResult({ tone: 'error', title: `Partial: ${granted}/${items.length}`, message: `Last error: ${lastError}` });
+      setGrantResult({ tone: 'error', title: `Partial: ${granted}/${items.length}`, message: 'Check these rows before retrying. ' + failures.join(', ') });
     } else {
-      setGrantResult({ tone: 'error', title: 'All grants failed', message: lastError || 'All grants failed.' });
+      setGrantResult({ tone: 'error', title: 'All grants failed', message: failures.join(', ') });
     }
     setGranting(false);
     setGrantingLabel(null);
@@ -414,7 +418,19 @@ export default function CharactersPage() {
     }
   };
 
-  const handleSetHealth = async (hp: number) => {
+  const handleSetHealth = (hp: number) => {
+    if (dirty) {
+      toast('Save or reload the edited stats before changing health.', 'warning');
+      return;
+    }
+    setGrantConfirm({
+      title: 'Set maximum health to ' + hp + '?',
+      message: 'The change takes effect after the next login.',
+      run: () => executeSetHealth(hp),
+    });
+  };
+
+  const executeSetHealth = async (hp: number) => {
     if (!selectedId) {
       setGrantResult({ tone: 'error', title: 'No character selected', message: 'Select a character before adjusting health.' });
       return;
@@ -572,6 +588,7 @@ export default function CharactersPage() {
                   key={character.id}
                   type="button"
                   onClick={() => {
+                    if (granting || saving || (dirty && !window.confirm('Discard unsaved character changes?'))) return;
                     setSelectedId(character.id);
                     setSaveState(null);
                   }}
@@ -618,10 +635,10 @@ export default function CharactersPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-3">
-                <button type="button" className="dune-button-muted" onClick={() => void handleReset()} disabled={!selectedId || loadingCharacter}>
+                <button type="button" className="dune-button-muted" onClick={() => { if (!dirty || window.confirm("Discard unsaved character changes?")) void handleReset(); }} disabled={!selectedId || loadingCharacter}>
                   <RefreshCcw className="mr-2 h-4 w-4" /> Reload
                 </button>
-                <button type="button" className="dune-button" onClick={() => void handleSave()} disabled={!selectedId || saving || !mutationsEnabled}>
+                <button type="button" className="dune-button" onClick={() => void handleSave()} disabled={!selectedId || saving || granting || loadingCharacter || !mutationsEnabled}>
                   <Save className="mr-2 h-4 w-4" /> {saving ? 'Saving\u2026' : 'Save changes'}
                 </button>
               </div>
@@ -634,6 +651,7 @@ export default function CharactersPage() {
               </div>
             ) : null}
 
+            {selectedCharacter && <CharacterContext key={selectedCharacter.id} current={selectedCharacter} roster={characters.data ?? []} />}
             {!selectedCharacter ? (
               <div className="mt-6 flex min-h-40 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-th-border/80 bg-th-bg/25 p-8 text-center text-th-text-m">
                 <UserCog className="h-10 w-10 text-amber-600 dark:text-amber-300" />
@@ -692,9 +710,9 @@ export default function CharactersPage() {
                         <input
                           className="dune-input mt-3"
                           type={field.type === 'number' ? 'number' : 'text'}
+                          disabled={!mutationsEnabled || loadingCharacter || saving || granting}
                           value={draft[field.key] ?? ''}
                           onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))}
-                          disabled={loadingCharacter}
                         />
                       </label>
                     ))}
@@ -734,7 +752,7 @@ export default function CharactersPage() {
             </div>
           </details>
 
-          {selectedCharacter && mutationsEnabled ? (
+          {selectedCharacter && selectedCharacter.id === selectedId && mutationsEnabled ? (
             <div className="glass-panel p-5">
               <div className="flex items-center gap-3">
                 <div className="shrink-0 rounded-xl bg-th-accent/10 p-3 text-th-accent">
@@ -791,11 +809,11 @@ export default function CharactersPage() {
                 ))}
               </div>
 
-              <GrantCatalog
+              <GrantCatalog key={selectedId}
                 category={activeGrantCat}
                 granting={granting}
                 onGrantItem={(id, qty) => void handleGrantItem(id, qty)}
-                onGrantBatch={(items) => void handleGrantBatch(items)}
+                onGrantBatch={handleGrantBatch}
                 onGrantSolari={(amount) => void handleGrantSolari(amount)}
                 onSetHealth={(hp) => void handleSetHealth(hp)}
               />
@@ -1049,7 +1067,7 @@ export default function CharactersPage() {
       <ConfirmDialog
         open={!!grantConfirm}
         title={grantConfirm?.title ?? ''}
-        message={grantConfirm?.message ?? ''}
+        message={'Recipient · ' + selectedCharacter?.name + ' — ' + (grantConfirm?.message ?? '')}
         confirmLabel="Grant"
         onCancel={() => setGrantConfirm(null)}
         onConfirm={() => {

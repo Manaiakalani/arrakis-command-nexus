@@ -18,8 +18,8 @@ interface SessionUser {
  * deployment is still in legacy shared-token mode, so upgrading installs see
  * no change until they create an account.
  */
-export function SessionMenu() {
-  const { toast } = useToast();
+export function SessionMenu({ onRole }: { onRole: (role: string) => void }) {
+  const { toast, clear } = useToast();
   const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,12 +31,13 @@ export function SessionMenu() {
       .then((body) => {
         if (!active || !body || body.method !== 'session') return;
         setUser(body.user as SessionUser);
+        onRole(body.user.role);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
+  }, [onRole]);
 
   if (!user) return null;
 
@@ -45,6 +46,7 @@ export function SessionMenu() {
     try {
       const response = await fetch('/api/v1/auth/logout', { method: 'POST' });
       if (!response.ok) throw new Error('Sign-out failed');
+      clear();
       router.replace('/login');
       router.refresh();
     } catch {

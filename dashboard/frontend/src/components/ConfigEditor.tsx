@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccess } from '@/components/RoleAccess';
+
 import { AlertTriangle, FileText, Info, RotateCcw, Save } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 
@@ -50,6 +52,7 @@ function draftsFromFiles(files: ConfigFile[]) {
 }
 
 export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps) {
+  const { edit } = useAccess();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(files[0]?.filename ?? '');
   const [drafts, setDrafts] = useState<Record<string, Record<string, string | number | boolean>>>(() => draftsFromFiles(files));
@@ -310,7 +313,7 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
             {onAcceptDrift ? (
               <button
                 type="button"
-                onClick={() => void handleAcceptDrift()}
+                disabled={!edit} onClick={() => void handleAcceptDrift()}
                 className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/15 px-4 py-2 text-sm font-semibold text-amber-800 dark:text-amber-100 transition hover:bg-amber-500/20"
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Accept as new baseline
@@ -322,7 +325,10 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
 
       {/* Settings */}
       <div className="space-y-6 p-4 sm:p-5">
-        <input type="search" className="dune-input max-w-md" aria-label="Find a setting in this file" placeholder="Find a setting, key or section" value={query} onChange={e => setQuery(e.target.value)} />
+        <input type="search" className="dune-input max-w-md" aria-label="Find a setting in this file" placeholder="Search settings across files" value={query} onChange={e => setQuery(e.target.value)} />
+        {query.trim() && <div className="flex flex-wrap gap-2">{files.filter(file => file !== activeFile && file.fields.some(field => [field.label, field.key, field.section].join(' ').toLowerCase().includes(query.trim().toLowerCase()))).map(file =>
+          <button key={file.filename} className="dune-button-muted" onClick={() => setSelected(file.filename)}>Matches in {file.filename}</button>)}</div>}
+        <p className="text-sm text-th-text-m">Changes require a service restart. Use the server default when unsure.</p>
         {!sections.length && <p role="status">{query ? 'No matching settings.' : 'No settings available in this file.'}</p>}
         {sections.map(([section, fields]) => (
           <div key={section} className="rounded-3xl border border-th-border-m/80 bg-th-bg-s/40 p-5">
@@ -331,20 +337,21 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
               <h3 className="mt-1 text-lg font-semibold text-th-text">{friendlySection(section)}</h3>
               <p className="mt-1 text-xs font-mono text-th-text-m">[{section}]</p>
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <fieldset disabled={!edit} className="grid min-w-0 gap-4 lg:grid-cols-2">
               {fields.map((field) => (
                 <div key={fieldKey(field)} className={cn(field.type === 'textarea' && 'lg:col-span-2')}>
                   {renderField(field)}
+                  {field.defaultValue != null && <button className="mt-1 min-h-9 text-sm text-th-accent underline" type="button" onClick={() => updateField(field, field.type === 'boolean' ? ['true', 'yes', '1', 'on'].includes(String(field.defaultValue).toLowerCase()) : field.type === 'number' ? Number(field.defaultValue) : field.defaultValue!)}>Restore default for {field.label}</button>}
                 </div>
               ))}
-            </div>
+            </fieldset>
           </div>
         ))}
       </div>
 
       {/* Save bar */}
       <div className="border-t border-th-border-m/80 p-4 sm:p-5 flex flex-wrap items-center gap-4">
-        <button type="button" onClick={() => void handleSave()} disabled={saving || !activeChanges} className="dune-button">
+        <button type="button" onClick={() => void handleSave()} disabled={!edit || saving || !activeChanges} className="dune-button">
           <Save className="mr-2 h-4 w-4" /> {saving ? 'Saving…' : 'Save configuration'}
         </button>
         {globalDirtyCount > 0 ? (
@@ -360,7 +367,11 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
         confirmLabel="Save"
         onConfirm={() => void handleConfirmedSave()}
         onCancel={() => setConfirmOpen(false)}
-      />
+      >
+        {activeFile?.fields.filter(isFieldModified).map(field => <p className="wrap-anywhere text-sm" key={fieldKey(field)}>
+          {field.label} · {/password|secret|token|key/i.test(field.key) ? 'Value changed' : String(field.value) + ' → ' + String(drafts[activeFile.filename][fieldKey(field)])}
+        </p>)}
+      </ConfirmDialog>
     </div>
   );
 }

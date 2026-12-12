@@ -1,5 +1,8 @@
 'use client';
 
+import { UpdateInstructions } from './UpdateInstructions';
+import { useAccess } from '@/components/RoleAccess';
+
 import { PageTitle } from '@/components/Workspace';
 import {
   AlertCircle,
@@ -46,6 +49,7 @@ interface UpdatesClientProps {
   } | null;
 }
 export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
+  const { operate } = useAccess();
   const { toast } = useToast();
   const [status, setStatus] = useState<{
     current_tag: string;
@@ -345,7 +349,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
                 <button
                   type="button"
                   onClick={() => void markAsCurrent()}
-                  disabled={marking || loading}
+                  disabled={!operate || marking || loading}
                   className="dune-button-secondary"
                 >
                   <ThumbsUp aria-hidden="true" className={cn('mr-1.5 h-4 w-4', marking && 'animate-pulse')} />
@@ -354,7 +358,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
                 <button
                   type="button"
                   onClick={() => setPending('update')}
-                  disabled={triggering || updateRunning || loading}
+                  disabled={!operate || triggering || updateRunning || loading}
                   className="dune-button"
                 >
                   <Download aria-hidden="true" className={cn('mr-1.5 h-4 w-4', (triggering || updateRunning) && 'animate-pulse')} />
@@ -365,7 +369,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
             <button
               type="button"
               onClick={() => void checkForUpdates()}
-              disabled={checking || loading || updateRunning}
+              disabled={!operate || checking || loading || updateRunning}
               className="dune-button"
             >
               <RefreshCw aria-hidden="true" className={cn('mr-1.5 h-4 w-4', checking && 'animate-spin')} />
@@ -412,7 +416,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
                 <button
                   type="button"
                   onClick={() => setPending('rollback')}
-                  disabled={rollingBack}
+                  disabled={!operate || rollingBack}
                   className="dune-button-muted inline-flex items-center gap-1.5"
                 >
                   <RotateCcw aria-hidden="true" className={cn('h-4 w-4', rollingBack && 'animate-spin')} />
@@ -570,14 +574,14 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
             </label>
 
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void saveSteamAccount()} disabled={steamSaving || steamTesting} className="dune-button">
+              <button type="button" onClick={() => void saveSteamAccount()} disabled={!operate || steamSaving || steamTesting} className="dune-button">
                 {steamSaving ? 'Saving…' : 'Save account'}
               </button>
-              <button type="button" onClick={() => void testSteamLogin()} disabled={steamSaving || steamTesting} className="dune-button-secondary">
+              <button type="button" onClick={() => void testSteamLogin()} disabled={!operate || steamSaving || steamTesting} className="dune-button-secondary">
                 {steamTesting ? 'Testing…' : 'Test connection'}
               </button>
               {steamAccount?.auth_type === 'account' && (
-                <button type="button" onClick={() => void clearSteamAccount()} disabled={steamSaving || steamTesting} className="dune-button-muted">
+                <button type="button" onClick={() => void clearSteamAccount()} disabled={!operate || steamSaving || steamTesting} className="dune-button-muted">
                   Use anonymous
                 </button>
               )}
@@ -626,7 +630,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
               if (!status?.auto_update_enabled) setPending('autoupdate');
               else void toggleAutoUpdate();
             }}
-            disabled={loading || !status}
+            disabled={!operate || loading || !status}
             className={cn(
               'flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors',
               status?.auto_update_enabled
@@ -643,46 +647,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
         </div>
       </div>
 
-      {/* Manual Update Instructions */}
-      <details className="glass-panel p-5">
-        <summary className="dune-focus cursor-pointer text-lg font-semibold">Manual update instructions</summary>
-        <p className="mt-2 text-sm text-th-text-m">
-          Use <strong>Apply Update</strong> above for one-click updates, or run these steps manually on the host:
-        </p>
-
-        <div className="mt-4 space-y-4">
-          {[
-            { label: 'SSH into the host server', cmd: `ssh ${hostInfo?.ssh_user ?? '<your-user>'}@${hostInfo?.ssh_host ?? '<your-host>'}` },
-            { label: 'Navigate to the server directory', cmd: `cd ${hostInfo?.server_dir ?? '~/dune-server-docker'}` },
-            { label: 'Run the update script', cmd: './dune update', note: 'Downloads the latest server files via SteamCMD, loads new Docker images, and optionally restarts the server.' },
-          ].map((step, index) => (
-            <div key={index} className="flex gap-4">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-sm font-bold text-amber-800 dark:text-amber-300">
-                {index + 1}
-              </div>
-              <div>
-                <p className="font-semibold text-th-text">{step.label}</p>
-                <pre className="mt-2 overflow-x-auto rounded-lg border border-th-border bg-th-surface-s/80 dark:bg-black/30 p-3 text-xs font-mono text-th-text-m">
-                  {step.cmd}
-                </pre>
-                {step.note && <p className="mt-2 text-xs text-th-text-s">{step.note}</p>}
-              </div>
-            </div>
-          ))}
-
-          <div className="mt-6 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4">
-            <div className="flex items-start gap-3">
-              <AlertCircle aria-hidden="true" className="h-5 w-5 shrink-0 text-blue-500" />
-              <ul className="space-y-1 text-xs text-th-text-m">
-                <li>• The update process downloads new server files from Steam</li>
-                <li>• Updating requires restarting the server (brief downtime)</li>
-                <li>• Players should be notified before updating — use the announcements feature</li>
-                <li>• A backup is automatically created before applying updates</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </details>
+      <UpdateInstructions hostInfo={hostInfo} />
 
       {/* Update Notifications */}
       <div className="glass-panel p-5">

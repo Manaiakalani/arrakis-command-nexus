@@ -14,10 +14,12 @@ interface Toast {
 }
 
 interface ToastContextValue {
+  history: (Toast & { time: string })[];
+  clear: () => void;
   toast: (message: string, variant?: ToastVariant) => void;
 }
 
-const ToastContext = createContext<ToastContextValue>({ toast: () => {} });
+const ToastContext = createContext<ToastContextValue>({ toast: () => {}, history: [], clear: () => {} });
 
 export function useToast() {
   return useContext(ToastContext);
@@ -40,6 +42,7 @@ const styles: Record<ToastVariant, string> = {
 const TOAST_DURATION = 5000;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const [history, setHistory] = useState<ToastContextValue["history"]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const counterRef = useRef(0);
 
@@ -49,12 +52,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((message: string, variant: ToastVariant = 'info') => {
     const id = `toast-${++counterRef.current}`;
+    const time = new Date().toLocaleTimeString();
+    setHistory(list => [{ id, message, variant, time }, ...list].slice(0, 40));
     setToasts((prev) => [...prev, { id, message, variant }]);
     setTimeout(() => removeToast(id), variant === 'error' ? 12000 : TOAST_DURATION);
   }, [removeToast]);
 
   return (
-    <ToastContext.Provider value={{ toast }}>
+    <ToastContext.Provider value={{ toast, history, clear: () => { setHistory([]); setToasts([]); } }}>
       {children}
       <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-50 flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2 pointer-events-none">
         {toasts.map((t) => {

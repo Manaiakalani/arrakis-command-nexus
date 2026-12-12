@@ -69,6 +69,22 @@ export class ApiClient {
   }
 
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
+    if (typeof window === 'undefined' || !init?.method || init.method === 'GET') return this.send<T>(path, init);
+    const area = path.split('/')[1].split('?')[0];
+    const signal = (start: boolean) => window.dispatchEvent(new CustomEvent('nexus-request', { detail: { start, area } }));
+    signal(true);
+    try {
+      return await this.send<T>(path, init);
+    } finally {
+      signal(false);
+    }
+  }
+
+  recentActivity() {
+    return this.request<{ entries: { id: number; action: string; performed_by: string; created_at: string; details: Record<string, unknown> }[] }>('/audit?limit=25&offset=0');
+  }
+
+  private async send<T>(path: string, init?: RequestInit): Promise<T> {
     const headers = new Headers(init?.headers);
     headers.set('Accept', 'application/json');
     if (!(init?.body instanceof FormData)) {
