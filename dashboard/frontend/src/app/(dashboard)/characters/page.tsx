@@ -12,7 +12,6 @@ import {
   Utensils,
   Wrench,
   Zap,
-  BookOpen,
   Check,
   Coins,
   Droplets,
@@ -27,7 +26,7 @@ import {
   Server,
   UserCog,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -129,15 +128,10 @@ export default function CharactersPage() {
   const [characterError, setCharacterError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>(null);
   const [saving, setSaving] = useState(false);
-  const [grantTemplate, setGrantTemplate] = useState('');
-  const [grantAmount, setGrantAmount] = useState('1');
-  const [grantSearch, setGrantSearch] = useState('');
   const [grantResult, setGrantResult] = useState<GrantResult | null>(null);
   const [granting, setGranting] = useState(false);
   const [grantingLabel, setGrantingLabel] = useState<string | null>(null);
   const [grantConfirm, setGrantConfirm] = useState<{ title: string; message: string; run: () => Promise<void> } | null>(null);
-  const [templateResults, setTemplateResults] = useState<{ id: string; name?: string; count: number; source?: string; category?: string }[]>([]);
-  const [searchingTemplates, setSearchingTemplates] = useState(false);
   const { data: inventoryData = null, isLoading: loadingInventory, mutate: loadInventory } = useSWR(
     selectedId ? (['character-inventory', selectedId] as const) : null,
     async ([, id]) => {
@@ -150,12 +144,8 @@ export default function CharactersPage() {
   const [teleportZ, setTeleportZ] = useState('');
   const [teleporting, setTeleporting] = useState(false);
   const [teleportResult, setTeleportResult] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
-  const [catalogOpen, setCatalogOpen] = useState(false);
-  const [catalogData, setCatalogData] = useState<{ id: string; name?: string; count: number; source?: string; category?: string }[] | null>(null);
-  const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [activeGrantCat, setActiveGrantCat] = useState<string>('quick');
 
-  const templateInput = useRef<HTMLInputElement>(null);
   const grantCategories = [
     { id: 'quick', label: 'Quick grants', icon: Zap },
     { id: 'combat', label: 'Combat & armor', icon: Swords },
@@ -167,12 +157,6 @@ export default function CharactersPage() {
     { id: 'cosmetics', label: 'Cosmetics & custom', icon: Sparkles },
     { id: 'live', label: 'Live finds', icon: Radio },
   ];
-
-  const selectTemplate = (id: string) => {
-    setGrantTemplate(id);
-    templateInput.current?.focus();
-  };
-
 
   const filteredCharacters = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -307,13 +291,13 @@ export default function CharactersPage() {
     }
   };
 
-  const handleGrantItem = async (templateId?: string, amount?: number) => {
+  const handleGrantItem = async (templateId: string, amount: number) => {
     if (!selectedId) {
       setGrantResult({ tone: 'error', title: 'No character selected', message: 'Select a character before granting items.' });
       return;
     }
-    const tid = templateId ?? grantTemplate.trim();
-    const qty = amount ?? (grantAmount.trim() === '' ? 1 : Number(grantAmount));
+    const tid = templateId.trim();
+    const qty = amount;
     if (!tid) {
       setGrantResult({ tone: 'error', title: 'Missing item', message: 'Enter an item template ID.' });
       return;
@@ -325,11 +309,11 @@ export default function CharactersPage() {
     setGrantConfirm({
       title: `Grant ${qty}× ${tid}?`,
       message: 'The row is written to the database. The character must fully log out and back in for the item to appear.',
-      run: () => executeGrantItem(tid, qty, !templateId),
+      run: () => executeGrantItem(tid, qty),
     });
   };
 
-  const executeGrantItem = async (tid: string, qty: number, clearCustom: boolean) => {
+  const executeGrantItem = async (tid: string, qty: number) => {
     if (!selectedId) return;
     setGranting(true);
     setGrantingLabel(tid);
@@ -343,7 +327,6 @@ export default function CharactersPage() {
         relogRequired: true,
         online: result.player_online,
       });
-      if (clearCustom) { setGrantTemplate(''); setGrantAmount('1'); }
     } catch (error) {
       setGrantResult({ tone: 'error', title: 'Grant failed', message: error instanceof Error ? error.message : 'Grant failed.' });
     } finally {
@@ -462,45 +445,6 @@ export default function CharactersPage() {
     }
   };
 
-  const handleSearchTemplates = async () => {
-    const term = grantSearch.trim();
-    if (!term) {
-      void handleBrowseCatalog();
-      return;
-    }
-    setSearchingTemplates(true);
-    try {
-      const result = await apiClient.searchItemTemplates(term);
-      setTemplateResults(result.templates);
-      if (result.templates.length === 0) {
-        toast(`No item templates match "${term}".`, 'info');
-      }
-    } catch (error) {
-      setTemplateResults([]);
-      toast(`Template search failed: ${error instanceof Error ? error.message : 'Unknown error'}`, 'error');
-    } finally {
-      setSearchingTemplates(false);
-    }
-  };
-
-  const handleBrowseCatalog = async () => {
-    if (catalogData) {
-      setCatalogOpen(!catalogOpen);
-      return;
-    }
-    setLoadingCatalog(true);
-    try {
-      const result = await apiClient.searchItemTemplates('*');
-      setCatalogData(result.templates);
-      setCatalogOpen(true);
-    } catch (error) {
-      setCatalogData([]);
-      toast(`Could not load the item catalog: ${error instanceof Error ? error.message : 'Unknown error'}`, 'error');
-    } finally {
-      setLoadingCatalog(false);
-    }
-  };
-
   const handleTeleport = async (x?: number, y?: number, z?: number) => {
     if (!selectedId) return;
     const px = x ?? parseFloat(teleportX);
@@ -529,7 +473,6 @@ export default function CharactersPage() {
     setPrevInvId(selectedId);
     setGrantResult(null);
     setTeleportResult(null);
-    setTemplateResults([]);
   }
 
   return (
@@ -646,6 +589,12 @@ export default function CharactersPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-3">
+                {mutationsEnabled && selectedCharacter?.id === selectedId && (
+                  <a className="dune-button-muted gap-2" href="#grant-items"
+                    onClick={() => document.getElementById('item-lookup')?.focus({ preventScroll: true })}>
+                    <Package className="size-4" aria-hidden />Grant items
+                  </a>
+                )}
                 <button type="button" className="dune-button-muted" onClick={() => { if (!dirty || window.confirm("Discard unsaved character changes?")) void handleReset(); }} disabled={!selectedId || loadingCharacter}>
                   <RefreshCcw className="mr-2 h-4 w-4" /> Reload
                 </button>
@@ -764,7 +713,7 @@ export default function CharactersPage() {
           </details>
 
           {selectedCharacter && selectedCharacter.id === selectedId && mutationsEnabled ? (
-            <div className="glass-panel p-5">
+            <div id="grant-items" className="glass-panel scroll-mt-36 p-3 sm:p-5">
               <div className="flex items-center gap-3">
                 <div className="shrink-0 rounded-xl bg-th-accent/10 p-3 text-th-accent">
                   <Package className="size-5" aria-hidden="true" />
@@ -809,18 +758,19 @@ export default function CharactersPage() {
                 </div>
               ) : null}
 
-              <div role="group" aria-label="Grant categories" className="mt-5 flex flex-wrap gap-2">
-                {grantCategories.map(({ id, label, icon: Icon }) => (
-                  <button key={id} type="button" aria-pressed={activeGrantCat === id}
-                    aria-controls="grant-presets" onClick={() => setActiveGrantCat(id)}
-                    className="dune-button-muted min-w-0 gap-2 px-3 text-xs aria-pressed:border-th-accent aria-pressed:text-th-accent">
-                    <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    {label}
-                  </button>
-                ))}
-              </div>
-
               <GrantCatalog key={selectedId}
+                categories={(
+                  <div role="group" aria-label="Grant categories" className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
+                    {grantCategories.map(({ id, label, icon: Icon }) => (
+                      <button key={id} type="button" aria-pressed={activeGrantCat === id}
+                        aria-controls="grant-presets" onClick={() => setActiveGrantCat(id)}
+                        className="dune-button-muted shrink-0 gap-1.5 px-3 text-xs aria-pressed:border-th-accent aria-pressed:text-th-accent">
+                        <Icon aria-hidden="true" className="size-4 shrink-0" />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 category={activeGrantCat}
                 granting={granting}
                 onGrantItem={(id, qty) => void handleGrantItem(id, qty)}
@@ -828,125 +778,6 @@ export default function CharactersPage() {
                 onGrantSolari={(amount) => void handleGrantSolari(amount)}
                 onSetHealth={(hp) => void handleSetHealth(hp)}
               />
-
-              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-th-text"><Package aria-hidden="true" className="size-4 text-th-accent" /> Custom item grant</h3>
-                <p className="mt-1 text-xs text-th-text-m">Enter any item template ID. Search below to find valid IDs.</p>
-                <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem_auto]">
-                  <input
-                    className="dune-input"
-                    ref={templateInput}
-                    placeholder="Template ID (e.g. ScrapMetal)"
-                    aria-label="Item template ID"
-                    value={grantTemplate}
-                    onChange={(e) => setGrantTemplate(e.target.value)}
-                    disabled={granting}
-                  />
-                  <input
-                    className="dune-input w-full"
-                    type="number"
-                    min={1}
-                    placeholder="Qty"
-                    aria-label="Grant quantity"
-                    value={grantAmount}
-                    onChange={(e) => setGrantAmount(e.target.value)}
-                    disabled={granting}
-                  />
-                  <button type="button" className="dune-button" disabled={granting || !grantTemplate.trim()} onClick={() => void handleGrantItem()}>
-                    {granting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Package className="mr-2 h-4 w-4" />}
-                    Grant
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-th-text"><Search aria-hidden="true" className="size-4 text-th-accent" /> Find an item template</h3>
-                    <p className="mt-1 text-xs text-th-text-m">Search items from inventory, recipes, and the known catalog. Press Enter or click Search with empty field to browse all.</p>
-                  </div>
-                  <button type="button" className="dune-button-muted text-xs" disabled={loadingCatalog} onClick={() => void handleBrowseCatalog()}>
-                    {loadingCatalog ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <BookOpen className="mr-1.5 h-3.5 w-3.5" />}
-                    {catalogOpen ? 'Hide catalog' : 'Browse all'}
-                  </button>
-                </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <input
-                    className="dune-input min-w-0"
-                    aria-label="Search item templates"
-                    placeholder="Search by name or template ID"
-                    value={grantSearch}
-                    onChange={(e) => setGrantSearch(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && !searchingTemplates && !loadingCatalog) void handleSearchTemplates(); }}
-                  />
-                  <button type="button" className="dune-button-muted" disabled={searchingTemplates || loadingCatalog} onClick={() => void handleSearchTemplates()}>
-                    {searchingTemplates ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                    Search
-                  </button>
-                </div>
-                {templateResults.length > 0 ? (
-                  <div className="mt-3 max-h-72 overflow-y-auto rounded-2xl border border-th-border-m/80">
-                    {templateResults.map((t) => (
-                      <div
-                        key={t.id}
-                        className="flex w-full flex-wrap items-center justify-between gap-2 border-b border-th-border-m/40 px-4 py-2.5 text-left text-sm last:border-b-0 transition-colors hover:bg-th-surface-s/60"
-                      >
-                        <button type="button" className="min-h-11 min-w-0 flex-1 text-left [overflow-wrap:anywhere]" onClick={() => { selectTemplate(t.id); }}>
-                          <span className="font-medium text-th-text">{t.name || t.id}</span>
-                          {t.name && t.name !== t.id && <span className="ml-2 text-xs text-th-text-m font-mono">{t.id}</span>}
-                        </button>
-                        <span className="flex items-center gap-2 text-xs text-th-text-m">
-                          {t.category && <span className="rounded-full bg-th-surface-s px-2 py-0.5">{t.category}</span>}
-                          {t.source === 'inventory' ? `${t.count} in DB` : t.source === 'recipe' ? 'from recipe' : 'catalog'}
-                          <button type="button" className="dune-button-muted min-h-11 px-2.5" aria-label={'Grant one ' + (t.name || t.id)} disabled={granting} onClick={() => void handleGrantItem(t.id, 1)}>
-                            +1
-                          </button>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-
-                {catalogOpen && catalogData ? (
-                  <div className="mt-4">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-th-text-m mb-3">
-                      Item Catalog ({catalogData.length} items)
-                    </p>
-                    {(() => {
-                      const grouped: Record<string, typeof catalogData> = {};
-                      for (const item of catalogData) {
-                        const cat = item.category || 'Unknown';
-                        (grouped[cat] ??= []).push(item);
-                      }
-                      const categoryOrder = ['Weapons', 'Tools', 'Resources', 'Components', 'Consumables', 'Currency', 'Armor', 'Cosmetics', 'Vehicle Parts', 'Ornithopter Parts', 'Schematics', 'Structures', 'Contracts', 'Emotes', 'Unknown'];
-                      const sorted = Object.entries(grouped).sort(([a], [b]) => {
-                        const ai = categoryOrder.indexOf(a);
-                        const bi = categoryOrder.indexOf(b);
-                        return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
-                      });
-                      return sorted.map(([category, items]) => (
-                        <div key={category} className="mb-4">
-                          <p className="text-xs font-semibold text-th-text mb-2">{category} ({items.length})</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {items.map((item) => (
-                              <button
-                                key={item.id}
-                                type="button"
-                                className="group relative flex min-h-11 min-w-0 max-w-full flex-col items-start text-left [overflow-wrap:anywhere] rounded-lg border border-th-border px-3 py-1.5 text-xs text-th-text-s hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
-                                disabled={granting}
-                                onClick={() => { selectTemplate(item.id); }}
-                              >
-                                <span className="font-medium text-th-text">{item.name || item.id}{item.count > 0 && <span className="ml-1 font-normal text-th-text-m">({item.count})</span>}</span>
-                                {item.name && item.name !== item.id && <span className="font-mono text-[10px] text-th-text-m leading-tight">{item.id}</span>}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      ));
-                    })()}
-                  </div>
-                ) : null}
-              </div>
 
               <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -977,7 +808,8 @@ export default function CharactersPage() {
                               key={`${item.template_id}-${i}`}
                               className="dune-focus min-h-11 max-w-full rounded-lg border border-th-border px-3 py-1 text-left text-xs [overflow-wrap:anywhere] text-th-text-s hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
                               title={`Slot ${item.position_index}, Quality ${item.quality_level}`}
-                              onClick={() => selectTemplate(item.template_id)}
+                              disabled={granting}
+                              onClick={() => void handleGrantItem(item.template_id, 1)}
                             >
                               {item.template_id} ×{item.stack_size}
                             </button>

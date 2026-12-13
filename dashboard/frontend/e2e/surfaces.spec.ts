@@ -190,7 +190,7 @@ test('server operations can be cancelled without sending a command', async ({ pa
   expect(commands).toEqual([]);
 });
 
-test('character grants fit a narrow screen and template selection returns to the form', async ({ page }) => {
+test('character grants fit a narrow screen and template results open review directly', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   const character = { id: 'fixture', name: 'Example character', stats: {}, source: 'game' };
   await page.route('**/api/v1/characters', route => route.fulfill({ json: [character] }));
@@ -200,7 +200,7 @@ test('character grants fit a narrow screen and template selection returns to the
     stats: [], summary: { mutationsEnabled: true, editableStats: 0, categories: ['stats'] },
   } }));
   await page.route('**/api/v1/items/templates?*', route => route.fulfill({ json: {
-    templates: [{ id: 'ScrapMetal', name: 'Scrap metal', count: 4 }], total: 1,
+    templates: [{ id: 'FixtureScrapMetal', name: 'Scrap metal', count: 4 }], total: 1,
   } }));
   await page.goto('/characters');
   await page.getByRole('button', { name: /Example character/ }).first().click();
@@ -211,7 +211,7 @@ test('character grants fit a narrow screen and template selection returns to the
   await expect(combat).toBeInViewport({ ratio: 0.99 });
   await expect(page.getByRole('button', { name: '+1,000 Solari' })).toHaveCount(0);
 
-  await page.getByRole('searchbox', { name: 'Search grant presets' }).fill('ScrapMetalKnife');
+  await page.getByRole('searchbox', { name: 'Search items and templates' }).fill('ScrapMetalKnife');
   await page.getByRole('button', { name: 'Favorite Scrap Metal Knife' }).click();
   await page.getByRole('button', { name: /^favorites$/i }).click();
   await page.getByRole('spinbutton', { name: 'Quantity for Scrap Metal Knife' }).fill('3');
@@ -228,12 +228,12 @@ test('character grants fit a narrow screen and template selection returns to the
   await page.getByRole('dialog').getByRole('button', { name: 'Grant', exact: true }).click();
   await expect(page.getByText('All grants failed', { exact: true })).toBeVisible();
   await expect(page.getByRole('spinbutton', { name: 'Selected quantity for ScrapMetalKnife' })).toHaveValue('3');
-  await page.getByRole('textbox', { name: 'Search item templates' }).fill('scrap');
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.getByRole('button', { name: /^Scrap metal/ }).click();
-  const template = page.getByRole('textbox', { name: 'Item template ID' });
-  await expect(template).toHaveValue('ScrapMetal');
-  await expect(template).toBeFocused();
+  await page.getByRole('searchbox', { name: 'Search items and templates' }).fill('scrap');
+  await page.getByRole('spinbutton', { name: 'Quantity for Scrap metal', exact: true }).fill('7');
+  await page.getByRole('button', { name: 'Scrap metal', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('7× FixtureScrapMetal');
+  await expect(page.getByRole('dialog')).toContainText('Example character');
+  await page.keyboard.press('Escape');
 });
 
 test('quick links and viewer permissions work on a narrow screen', async ({ page }) => {

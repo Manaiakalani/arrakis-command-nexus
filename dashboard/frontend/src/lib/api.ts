@@ -227,7 +227,7 @@ export class ApiClient {
 
   searchItemTemplates(search?: string) {
     const query = search ? `?search=${encodeURIComponent(search)}` : '';
-    return this.request<{ templates: { id: string; count: number }[]; total: number }>(`/items/templates${query}`);
+    return this.request<{ templates: { id: string; count: number; name?: string; category?: string }[]; total: number }>(`/items/templates${query}`);
   }
 
   getPlayerPositions() {
