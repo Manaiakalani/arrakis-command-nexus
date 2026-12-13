@@ -51,7 +51,7 @@ export default function ModerationPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Chat Guard" hint="Review spam limits and recent enforcement activity." />
         <ApiError title="Couldn’t refresh Chat Guard settings" error={settings.error} onRetry={settings.refetch} />
       {settings.data && <Readings items={[
@@ -63,10 +63,9 @@ export default function ModerationPage() {
       ]} />}
 
       <div className="glass-panel overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-th-border-m/80 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-th-border-m/80 p-panel sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="section-title">Spam enforcement</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Recent Violations</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Recent Violations</h2>
           </div>
           <button type="button" className="dune-button-muted" disabled={!edit || !!violations.error || !violations.data?.length} onClick={handleClear}>
             <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" /> Clear violations
@@ -76,9 +75,9 @@ export default function ModerationPage() {
         {violations.error ? (
           <ApiError title="Couldn’t load violations" error={violations.error} onRetry={violations.refetch} />
         ) : violations.loading ? (
-          <p role="status" className="p-5">Loading violations…</p>
+          <p role="status" className="p-panel">Loading violations…</p>
         ) : (violations.data ?? []).length === 0 ? (
-          <div className="flex min-h-[280px] flex-col items-center justify-center gap-4 p-8 text-center">
+          <div className="flex flex-col items-center justify-center gap-4 px-panel py-7 sm:py-9 text-center">
             <ShieldAlert aria-hidden="true" className="h-10 w-10 text-emerald-700 dark:text-emerald-300" />
             <div>
               <h3 className="text-lg font-semibold text-th-text">No spam violations</h3>
@@ -88,30 +87,30 @@ export default function ModerationPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-th-border-m/80 text-sm">
-              <thead className="bg-th-bg/50 text-left text-xs uppercase tracking-[0.18em] text-th-text-m">
+              <thead className="bg-th-bg/50 text-left text-xs tracking-wide text-th-text-m">
                 <tr>
-                  <th className="px-5 py-3 font-medium">Player</th>
-                  <th className="px-5 py-3 font-medium">Type</th>
-                  <th className="px-5 py-3 font-medium">Message</th>
-                  <th className="px-5 py-3 font-medium">Action</th>
-                  <th className="px-5 py-3 font-medium">Time</th>
+                  <th className="px-panel py-3 font-medium">Player</th>
+                  <th className="px-panel py-3 font-medium">Type</th>
+                  <th className="px-panel py-3 font-medium">Message</th>
+                  <th className="px-panel py-3 font-medium">Action</th>
+                  <th className="px-panel py-3 font-medium">Time</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-th-border-m/70 text-th-text-s">
                 {(violations.data ?? []).map((violation) => (
                   <tr key={`${violation.steamId}-${violation.timestamp}-${violation.type}`}>
-                    <td className="px-5 py-4">
+                    <td className="px-panel py-3">
                       <div className="font-medium text-th-text">{violation.playerName || violation.steamId}</div>
                       <div className="mt-1 text-xs text-th-text-m">{violation.steamId}</div>
                     </td>
-                    <td className="px-5 py-4 text-th-text-s">{violationLabels[violation.type] ?? violation.type}</td>
-                    <td className="px-5 py-4 text-th-text-s">{violation.message}</td>
-                    <td className="px-5 py-4">
+                    <td className="px-panel py-3 text-th-text-s">{violationLabels[violation.type] ?? violation.type}</td>
+                    <td className="px-panel py-3 text-th-text-s">{violation.message}</td>
+                    <td className="px-panel py-3">
                       <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-200">
                         {violation.action}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-th-text-m">{new Date(violation.timestamp).toLocaleString()}</td>
+                    <td className="px-panel py-3 text-th-text-m">{new Date(violation.timestamp).toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>
@@ -134,9 +133,9 @@ export default function ModerationPage() {
 
 function ModerationPageSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <div className="glass-panel overflow-hidden">
-        <div className="border-b border-th-border-m/80 p-5">
+        <div className="border-b border-th-border-m/80 p-panel">
           <Skeleton className="h-3 w-28" />
           <div className="mt-2 flex items-center gap-3">
             <Skeleton className="h-11 w-11 rounded-2xl" />
@@ -146,7 +145,7 @@ function ModerationPageSkeleton() {
             </div>
           </div>
         </div>
-        <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 p-panel md:grid-cols-2 xl:grid-cols-5">
           {Array.from({ length: 5 }).map((_, index) => (
             <div key={index} className="rounded-3xl border border-th-border-m/80 bg-th-bg/60 p-4 space-y-3">
               <Skeleton className="h-3 w-24" />

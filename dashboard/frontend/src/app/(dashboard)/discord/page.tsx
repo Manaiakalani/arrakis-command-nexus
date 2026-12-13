@@ -29,7 +29,7 @@ export default function DiscordPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Discord notifications" hint="Connect a Discord channel and choose which server events to send." />
 
       <DiscordSettings
@@ -54,13 +54,12 @@ export default function DiscordPage() {
         }}
       />
       <div className="glass-panel overflow-hidden">
-        <div className="border-b border-th-border-m/80 p-5">
-          <p className="section-title">Event history</p>
-          <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Bell aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Last 10 Notifications</h2>
+        <div className="border-b border-th-border-m/80 p-panel">
+          <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Bell aria-hidden="true" className="h-5 w-5 text-th-accent" /> Last 10 Notifications</h2>
         </div>
         <div className="divide-y divide-th-border-m/80">
           {eventHistory.map((event) => (
-            <div key={event.id} className="flex flex-col gap-2 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div key={event.id} className="flex flex-col gap-2 p-panel sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-medium text-th-text">{event.event}</p>
                 <p className="mt-1 text-sm text-th-text-m">{event.message}</p>
@@ -71,7 +70,7 @@ export default function DiscordPage() {
               </div>
             </div>
           ))}
-          {eventHistory.length === 0 ? <div className="p-10 text-center text-th-text-m">No Discord notifications sent yet.</div> : null}
+          {eventHistory.length === 0 ? <div className="px-panel py-7 sm:py-9 text-center text-th-text-m">No Discord notifications sent yet.</div> : null}
         </div>
       </div>
     </div>
@@ -80,9 +79,9 @@ export default function DiscordPage() {
 
 function DiscordPageSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="space-y-6">
-        <div className="glass-panel p-5">
+    <div className="space-y-section">
+      <div className="space-y-section">
+        <div className="glass-panel p-panel">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
             <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-28" />
@@ -95,10 +94,10 @@ function DiscordPageSkeleton() {
             <Skeleton className="h-11 w-36 rounded-xl" />
           </div>
         </div>
-        <div className="grid gap-5 xl:grid-cols-[1.4fr_0.8fr]">
+        <div className="grid gap-section xl:grid-cols-[1.4fr_0.8fr]">
           <div className="space-y-4">
             {Array.from({ length: 2 }).map((_, index) => (
-              <div key={index} className="glass-panel p-5 space-y-4">
+              <div key={index} className="glass-panel p-panel space-y-4">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-start gap-3">
                     <Skeleton className="h-11 w-11 rounded-2xl" />
@@ -122,7 +121,7 @@ function DiscordPageSkeleton() {
               </div>
             ))}
           </div>
-          <div className="glass-panel p-5 space-y-4">
+          <div className="glass-panel p-panel space-y-4">
             <div className="space-y-2">
               <Skeleton className="h-3 w-28" />
               <Skeleton className="h-7 w-40" />
@@ -136,13 +135,13 @@ function DiscordPageSkeleton() {
         </div>
       </div>
       <div className="glass-panel overflow-hidden">
-        <div className="border-b border-th-border-m/80 p-5 space-y-2">
+        <div className="border-b border-th-border-m/80 p-panel space-y-2">
           <Skeleton className="h-3 w-24" />
           <Skeleton className="h-8 w-48" />
         </div>
         <div className="divide-y divide-th-border-m/80">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="flex flex-col gap-2 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div key={index} className="flex flex-col gap-2 p-panel sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-2">
                 <Skeleton className="h-5 w-32" />
                 <Skeleton className="h-4 w-64" />

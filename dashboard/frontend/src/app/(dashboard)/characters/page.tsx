@@ -12,7 +12,6 @@ import {
   Utensils,
   Wrench,
   Zap,
-  BookOpen,
   Check,
   Coins,
   Droplets,
@@ -27,13 +26,14 @@ import {
   Server,
   UserCog,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import useSWR from 'swr';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useAccess } from '@/components/RoleAccess';
 import { CharacterContext } from '@/components/CharacterContext';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
+import type { GrantItemRef } from '@/lib/grant-catalog';
 import { GrantCatalog } from '@/components/GrantCatalog';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { useToast } from '@/components/ToastProvider';
@@ -88,6 +88,11 @@ const initialSchema: CharacterStatsSchema = {
   },
 };
 
+function subscribeToHash(listener: () => void) {
+  window.addEventListener('hashchange', listener);
+  return () => window.removeEventListener('hashchange', listener);
+}
+
 function buildDraft(character: CharacterRecord | null, fields: CharacterStatField[]) {
   const keys = fields.length > 0 ? fields.map((field) => field.key) : Object.keys(character?.stats ?? {});
   return keys.reduce<Record<string, string>>((acc, key) => {
@@ -118,7 +123,7 @@ function normalizeUpdates(fields: CharacterStatField[], draft: Record<string, st
 export default function CharactersPage() {
   const { toast } = useToast();
   const characters = useApiSWR('api/characters', () => apiClient.getCharacters(), { refreshInterval: 30000, initialData: [] });
-  const schema = useApiSWR('api/characters/stats-schema', () => apiClient.getCharacterStatsSchema(), { initialData: initialSchema });
+  const schema = useApiSWR('api/characters/stats-schema', () => apiClient.getCharacterStatsSchema());
   const [search, setSearch] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(location.search).get('q') ?? '');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterRecord | null>(null);
@@ -128,15 +133,13 @@ export default function CharactersPage() {
   const [characterError, setCharacterError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>(null);
   const [saving, setSaving] = useState(false);
-  const [grantTemplate, setGrantTemplate] = useState('');
-  const [grantAmount, setGrantAmount] = useState('1');
-  const [grantSearch, setGrantSearch] = useState('');
   const [grantResult, setGrantResult] = useState<GrantResult | null>(null);
+  useEffect(() => {
+    if (grantResult) document.getElementById('grant-result')?.focus();
+  }, [grantResult]);
   const [granting, setGranting] = useState(false);
   const [grantingLabel, setGrantingLabel] = useState<string | null>(null);
-  const [grantConfirm, setGrantConfirm] = useState<{ title: string; message: string; run: () => Promise<void> } | null>(null);
-  const [templateResults, setTemplateResults] = useState<{ id: string; name?: string; count: number; source?: string; category?: string }[]>([]);
-  const [searchingTemplates, setSearchingTemplates] = useState(false);
+  const [grantConfirm, setGrantConfirm] = useState<{ title: string; message: string; items?: GrantItemRef[]; run: () => Promise<void> } | null>(null);
   const { data: inventoryData = null, isLoading: loadingInventory, mutate: loadInventory } = useSWR(
     selectedId ? (['character-inventory', selectedId] as const) : null,
     async ([, id]) => {
@@ -149,12 +152,8 @@ export default function CharactersPage() {
   const [teleportZ, setTeleportZ] = useState('');
   const [teleporting, setTeleporting] = useState(false);
   const [teleportResult, setTeleportResult] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
-  const [catalogOpen, setCatalogOpen] = useState(false);
-  const [catalogData, setCatalogData] = useState<{ id: string; name?: string; count: number; source?: string; category?: string }[] | null>(null);
-  const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [activeGrantCat, setActiveGrantCat] = useState<string>('quick');
 
-  const templateInput = useRef<HTMLInputElement>(null);
   const grantCategories = [
     { id: 'quick', label: 'Quick grants', icon: Zap },
     { id: 'combat', label: 'Combat & armor', icon: Swords },
@@ -166,12 +165,6 @@ export default function CharactersPage() {
     { id: 'cosmetics', label: 'Cosmetics & custom', icon: Sparkles },
     { id: 'live', label: 'Live finds', icon: Radio },
   ];
-
-  const selectTemplate = (id: string) => {
-    setGrantTemplate(id);
-    templateInput.current?.focus();
-  };
-
 
   const filteredCharacters = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -212,8 +205,16 @@ export default function CharactersPage() {
   }
   const baseline = buildDraft(selectedCharacter, schema.data?.stats ?? []);
   const dirty = !!selectedCharacter && Object.keys(draft).some(key => draft[key] !== baseline[key]);
-  useNavigationGuard(dirty);
-  const nextSelectedId = dirty || granting || grantConfirm || saving ? selectedId : filteredCharacters.length === 0
+  const [selection, setSelection] = useState<GrantItemRef[]>([]);
+  const hasSelection = selection.length > 0;
+  useNavigationGuard(dirty || hasSelection);
+  const [grantRecipient, setGrantRecipient] = useState<string | null>(null);
+  const choosingRecipient = useSyncExternalStore(
+    subscribeToHash,
+    () => location.hash === '#choose-recipient',
+    () => false,
+  );
+  const nextSelectedId = hasSelection || dirty || granting || grantConfirm || saving || grantRecipient ? selectedId : choosingRecipient ? null : filteredCharacters.length === 0
     ? null
     : (!selectedId || !filteredCharacters.some((character) => character.id === selectedId)
       ? filteredCharacters[0].id
@@ -262,7 +263,26 @@ export default function CharactersPage() {
   const loadingCharacter = Boolean(selectedId) && loadedId !== selectedId;
   const activeFields = fieldsByCategory[activeCategory] ?? [];
   const selectedSource = selectedCharacter?.source ?? 'unknown';
-  const mutationsEnabled = useAccess().edit && !!schema.data?.summary?.mutationsEnabled;
+  const { role, edit } = useAccess();
+  const previewOnly = schema.data?.summary?.previewOnly === true;
+  const mutationsEnabled = edit && !previewOnly && !schema.error && !!schema.data?.summary?.mutationsEnabled;
+  const canReviewGrants = mutationsEnabled || (edit && previewOnly && !schema.error);
+  useEffect(() => {
+    if (!grantRecipient || grantRecipient !== selectedCharacter?.id || !canReviewGrants) return;
+    document.getElementById('grant-items')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    document.getElementById('item-lookup')?.focus({ preventScroll: true });
+  }, [grantRecipient, selectedCharacter?.id, canReviewGrants]);
+  const inGrants = !!grantRecipient && canReviewGrants;
+  function choose(id: string) {
+    if (granting || saving || grantConfirm || (id === selectedId && !choosingRecipient)) return;
+    if ((dirty || hasSelection) && !window.confirm('Discard unsaved changes and the current item selection?')) return;
+    setSelection([]);
+    setGrantResult(null);
+    setSaveState(null);
+    if (choosingRecipient) history.replaceState(history.state, '', location.pathname + location.search);
+    setGrantRecipient(choosingRecipient || inGrants ? id : null);
+    setSelectedId(id);
+  }
   const isEmpty = (characters.data ?? []).length === 0;
 
   const handleReset = async () => {
@@ -306,13 +326,13 @@ export default function CharactersPage() {
     }
   };
 
-  const handleGrantItem = async (templateId?: string, amount?: number) => {
+  const handleGrantItem = async (templateId: string, amount: number) => {
     if (!selectedId) {
       setGrantResult({ tone: 'error', title: 'No character selected', message: 'Select a character before granting items.' });
       return;
     }
-    const tid = templateId ?? grantTemplate.trim();
-    const qty = amount ?? (grantAmount.trim() === '' ? 1 : Number(grantAmount));
+    const tid = templateId.trim();
+    const qty = amount;
     if (!tid) {
       setGrantResult({ tone: 'error', title: 'Missing item', message: 'Enter an item template ID.' });
       return;
@@ -324,17 +344,21 @@ export default function CharactersPage() {
     setGrantConfirm({
       title: `Grant ${qty}× ${tid}?`,
       message: 'The row is written to the database. The character must fully log out and back in for the item to appear.',
-      run: () => executeGrantItem(tid, qty, !templateId),
+      run: () => executeGrantItem(tid, qty),
     });
   };
 
-  const executeGrantItem = async (tid: string, qty: number, clearCustom: boolean) => {
+  const executeGrantItem = async (tid: string, qty: number) => {
     if (!selectedId) return;
     setGranting(true);
     setGrantingLabel(tid);
     setGrantResult(null);
     try {
       const result = await apiClient.grantItem(selectedId, tid, qty);
+      if (result.inventory_status === 'unconfirmed') {
+        setGrantResult({ tone: 'error', title: 'Delivery unconfirmed', message: tid + ' was previously staged. Check inventory before granting again.' });
+        return;
+      }
       setGrantResult({
         tone: 'staged',
         title: `Staged ${qty}x ${tid}`,
@@ -342,7 +366,6 @@ export default function CharactersPage() {
         relogRequired: true,
         online: result.player_online,
       });
-      if (clearCustom) { setGrantTemplate(''); setGrantAmount('1'); }
     } catch (error) {
       setGrantResult({ tone: 'error', title: 'Grant failed', message: error instanceof Error ? error.message : 'Grant failed.' });
     } finally {
@@ -351,43 +374,56 @@ export default function CharactersPage() {
     }
   };
 
-  const handleGrantBatch = async (items: { templateId: string; quantity: number }[], confirmed?: () => void) => {
+  const handleGrantBatch = async (items: GrantItemRef[], onComplete?: (remaining: GrantItemRef[]) => void) => {
     if (!selectedId) {
       setGrantResult({ tone: 'error', title: 'No character selected', message: 'Select a character before granting items.' });
       return;
     }
     if (items.length === 0) return;
     setGrantConfirm({
-      title: `Grant ${items.length} items?`,
-      message: items.map(i => i.quantity + ' × ' + i.templateId).join(', ') + '. Each row is written to the database. The character must fully log out and back in for the items to appear.',
-      run: () => { confirmed?.(); return executeGrantBatch(items); },
+      title: items.length === 1 ? 'Grant this item?' : `Grant ${items.length} items?`,
+      items,
+      message: 'Each row is written to the database. The character must fully log out and back in for the items to appear.',
+      run: async () => {
+        const remaining = await executeGrantBatch(items.map(item => ({ ...item, requestId: item.requestId ?? crypto.randomUUID?.() })));
+        onComplete?.(remaining);
+      },
     });
   };
 
-  const executeGrantBatch = async (items: { templateId: string; quantity: number }[]) => {
-    if (!selectedId) return;
+  const executeGrantBatch = async (items: GrantItemRef[]) => {
+    if (!selectedId) return items;
     setGranting(true);
     setGrantingLabel(`${items.length} items`);
     setGrantResult(null);
     let granted = 0;
+    const remaining: typeof items = [];
     const failures: string[] = [];
     for (const item of items) {
       try {
-        await apiClient.grantItem(selectedId, item.templateId, item.quantity);
+        const result = await apiClient.grantItem(selectedId, item.templateId, item.quantity, 0, item.requestId);
+        if (result.inventory_status === 'unconfirmed') {
+          failures.push(item.templateId + ' was previously staged. Its inventory row can no longer be confirmed.');
+          continue;
+        }
         granted++;
       } catch (error) {
+        remaining.push(item);
         failures.push(item.quantity + ' × ' + item.templateId + ' (' + (error instanceof Error ? error.message : 'Grant failed.') + ')');
       }
     }
     if (granted === items.length) {
       setGrantResult({ tone: 'staged', title: `Staged ${granted} items`, message: `${granted} item rows written to the database.`, relogRequired: true });
+    } else if (granted === 0 && remaining.length < items.length) {
+      setGrantResult({ tone: 'error', title: 'Delivery unconfirmed', message: 'Check inventory before granting again. ' + failures.join(', ') });
     } else if (granted > 0) {
-      setGrantResult({ tone: 'error', title: `Partial: ${granted}/${items.length}`, message: 'Check these rows before retrying. ' + failures.join(', ') });
+      setGrantResult({ tone: 'error', title: `Partial: ${granted}/${items.length}`, message: 'Check inventory before retrying. A connection failure can occur after a row was staged. ' + failures.join(', ') });
     } else {
-      setGrantResult({ tone: 'error', title: 'All grants failed', message: failures.join(', ') });
+      setGrantResult({ tone: 'error', title: 'All grants failed', message: 'Check inventory before retrying. ' + failures.join(', ') });
     }
     setGranting(false);
     setGrantingLabel(null);
+    return remaining;
   };
 
   const handleGrantSolari = async (amount: number) => {
@@ -451,45 +487,6 @@ export default function CharactersPage() {
     }
   };
 
-  const handleSearchTemplates = async () => {
-    const term = grantSearch.trim();
-    if (!term) {
-      void handleBrowseCatalog();
-      return;
-    }
-    setSearchingTemplates(true);
-    try {
-      const result = await apiClient.searchItemTemplates(term);
-      setTemplateResults(result.templates);
-      if (result.templates.length === 0) {
-        toast(`No item templates match "${term}".`, 'info');
-      }
-    } catch (error) {
-      setTemplateResults([]);
-      toast(`Template search failed: ${error instanceof Error ? error.message : 'Unknown error'}`, 'error');
-    } finally {
-      setSearchingTemplates(false);
-    }
-  };
-
-  const handleBrowseCatalog = async () => {
-    if (catalogData) {
-      setCatalogOpen(!catalogOpen);
-      return;
-    }
-    setLoadingCatalog(true);
-    try {
-      const result = await apiClient.searchItemTemplates('*');
-      setCatalogData(result.templates);
-      setCatalogOpen(true);
-    } catch (error) {
-      setCatalogData([]);
-      toast(`Could not load the item catalog: ${error instanceof Error ? error.message : 'Unknown error'}`, 'error');
-    } finally {
-      setLoadingCatalog(false);
-    }
-  };
-
   const handleTeleport = async (x?: number, y?: number, z?: number) => {
     if (!selectedId) return;
     const px = x ?? parseFloat(teleportX);
@@ -518,57 +515,72 @@ export default function CharactersPage() {
     setPrevInvId(selectedId);
     setGrantResult(null);
     setTeleportResult(null);
-    setTemplateResults([]);
   }
 
   return (
-    <div className="space-y-6">
-      <PageTitle title="Characters" hint="Choose a character to inspect stats, manage inventory or grant items." />
-      <Readings items={[
+    <div className="space-y-section">
+      <PageTitle title={inGrants ? 'Grant items' : 'Characters'} hint={inGrants ? undefined : 'Choose a character to inspect stats, manage inventory or grant items.'}>
+        {inGrants && <button type="button" className="dune-button-muted" disabled={granting} onClick={() => {
+          if (hasSelection && !window.confirm('Discard the current item selection?')) return;
+          setSelection([]);
+          setSearch('');
+          setGrantRecipient(null);
+        }}>Back to character</button>}
+      </PageTitle>
+      {!inGrants && <Readings items={[
         ['Roster', characters.data?.length],
-        ['Editing', mutationsEnabled ? 'Live' : 'Read only'],
+        ['Editing', role === 'pending' || (!schema.data && !schema.error) ? 'Checking…' : mutationsEnabled ? 'Live' : 'Read only'],
         ['Editable stats', schema.data?.summary?.editableStats],
         ['Selected source', selectedCharacter ? selectedSource : '—'],
-      ]} />
-      {!mutationsEnabled ? (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm text-amber-800 dark:text-amber-100">
+      ]} />}
+      {edit && (schema.data || schema.error) && !canReviewGrants ? (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-panel py-4 text-sm text-amber-800 dark:text-amber-100">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
             <div>
-              <p className="font-semibold text-amber-800 dark:text-amber-200">Character editing is in safe preview mode.</p>
-              <p className="mt-1 text-amber-800 dark:text-amber-100/80">You can inspect characters. Saving requires <code className="break-all">DUNE_ADMIN_MUTATIONS_ENABLED</code> on the server.</p>
+              <p className="font-semibold">{schema.error ? 'Couldn’t verify editing access' : 'Character editing is off'}</p>
+              {schema.error ? (
+                <button type="button" className="min-h-11 underline" onClick={() => void schema.refetch()}>Retry access check</button>
+              ) : (
+                <p className="mt-1">You can inspect characters. The server administrator must enable editing before you can save changes or grant items.</p>
+              )}
             </div>
           </div>
         </div>
       ) : null}
 
-      <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div className="glass-panel overflow-hidden">
-          <div className="border-b border-th-border-m/80 p-5">
-            <h2 className="text-xl font-semibold">Character roster</h2>
+      <section className="grid grid-cols-1 items-start gap-section xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className={cn("glass-panel overflow-hidden xl:sticky xl:top-24", inGrants && "hidden xl:block")}>
+          <div className="border-b border-th-border-m/80 p-panel">
+            <h2 id="choose-recipient" className="scroll-mt-40 text-xl font-semibold">
+              {choosingRecipient ? 'Choose a grant recipient' : 'Character roster'}
+            </h2>
             <label className="relative mt-4 block">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-th-text-m" />
               <input
                 className="dune-input pl-11"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Filter by name, clan, house, or ID"
+                aria-label="Filter characters"
+                placeholder="Search roster"
+                aria-describedby="roster-search-hint"
               />
             </label>
+            <p id="roster-search-hint" className="mt-2 text-xs text-th-text-m">Search by name, clan, house or ID.</p>
           </div>
 
-          {characters.error ? <p className="px-5 pt-5 text-sm text-red-800 dark:text-red-300">{characters.error.message}</p> : null}
+          {characters.error ? <p className="px-panel pt-panel text-sm text-red-800 dark:text-red-300">{characters.error.message}</p> : null}
 
-          <div className="max-h-[45vh] xl:max-h-[720px] space-y-4 overflow-y-auto p-5">
+          <div className="max-h-[45vh] xl:max-h-[min(60vh,720px)] space-y-2 overflow-y-auto p-panel">
             {characters.loading && (characters.data ?? []).length === 0 ? (
-              <div className="flex items-center justify-center gap-3 rounded-xl border border-th-border-m/80 bg-th-bg/30 px-4 py-12 text-th-text-m">
+              <div className="flex items-center justify-center gap-3 rounded-xl border border-th-border-m/80 bg-th-bg/30 px-panel py-7 sm:py-9 text-th-text-m">
                 <Loader2 className="h-5 w-5 animate-spin" /> Loading characters…
               </div>
             ) : null}
 
-            {isEmpty && !characters.error ? (
+            {isEmpty && !characters.loading && !characters.error ? (
               <div className="flex min-h-40 flex-col items-center justify-center gap-4 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-8 text-center">
-                <UserCog className="h-10 w-10 text-amber-600 dark:text-amber-300" />
+                <UserCog className="h-10 w-10 text-th-accent" />
                 <div>
                   <h3 className="text-xl font-semibold text-th-text">No characters discovered</h3>
                   <p className="mt-2 max-w-sm text-sm text-th-text-m">The dashboard could not read the game schema yet. Once character tables are exposed, this panel will automatically populate.</p>
@@ -577,7 +589,7 @@ export default function CharactersPage() {
             ) : null}
 
             {!isEmpty && filteredCharacters.length === 0 ? (
-              <div className="rounded-xl border border-th-border-m/80 bg-th-bg/30 px-4 py-12 text-center text-th-text-m">No characters matched your filter.</div>
+              <div className="rounded-xl border border-th-border-m/80 bg-th-bg/30 px-panel py-7 sm:py-9 text-center text-th-text-m">No characters matched your filter.</div>
             ) : null}
 
             {filteredCharacters.map((character) => {
@@ -587,15 +599,12 @@ export default function CharactersPage() {
                 <button
                   key={character.id}
                   type="button"
-                  onClick={() => {
-                    if (granting || saving || (dirty && !window.confirm('Discard unsaved character changes?'))) return;
-                    setSelectedId(character.id);
-                    setSaveState(null);
-                  }}
+                  onClick={() => choose(character.id)}
+                  aria-pressed={active}
                   className={cn(
-                    'w-full rounded-xl border p-4 text-left transition-[color,background-color,border-color,box-shadow] dune-focus',
+                    'w-full rounded-xl border p-3 text-left transition-[color,background-color,border-color,box-shadow] dune-focus',
                     active
-                      ? 'border-amber-500/40 bg-amber-500/10 shadow-dune'
+                      ? 'border-th-accent/60 bg-th-accent/10'
                       : 'border-th-border-m/80 bg-th-bg/30 hover:border-th-border hover:bg-th-surface-s/60',
                   )}
                 >
@@ -607,11 +616,11 @@ export default function CharactersPage() {
                         {character.id}
                       </p>
                     </div>
-                    <span className={cn('shrink-0 rounded-full border px-3 py-1 text-[11px] uppercase tracking-[0.2em]', character.source === 'mock' ? 'border-sky-500/20 bg-sky-500/10 text-sky-200' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200')}>
+                    <span className={cn('shrink-0 rounded-full border px-3 py-1 text-xs font-medium', character.source === 'mock' ? 'border-sky-500/20 bg-sky-500/10 text-sky-800 dark:text-sky-200' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200')}>
                       {character.source}
                     </span>
                   </div>
-                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-th-text-m">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-th-text-m">
                     <span className="rounded-full border border-th-border px-3 py-1">{statCount} mapped stats</span>
                     {character.metadata?.house ? <span className="rounded-full border border-th-border px-3 py-1">{String(character.metadata.house)}</span> : null}
                     {character.metadata?.clan ? <span className="rounded-full border border-th-border px-3 py-1">{String(character.metadata.clan)}</span> : null}
@@ -622,19 +631,24 @@ export default function CharactersPage() {
           </div>
         </div>
 
-        <div className="min-w-0 space-y-6">
-          <div hidden={isEmpty && !selectedId} className="glass-panel p-5">
+        <div className="min-w-0 space-y-section">
+          <div hidden={inGrants || choosingRecipient || (isEmpty && !selectedId)} className="glass-panel p-panel">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
-                <p className="section-title">Character editor</p>
-                <h2 className="mt-1 inline-flex items-center gap-2 text-2xl font-semibold text-th-text"><UserCog className="h-6 w-6 text-amber-600 dark:text-amber-300" /> {selectedCharacter?.name ?? 'No character selected'}</h2>
+                <h2 className="inline-flex items-center gap-2 text-2xl font-semibold text-th-text"><UserCog className="h-6 w-6 text-th-accent" /> {selectedCharacter?.name ?? 'No character selected'}</h2>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-th-text-m">
-                  {selectedCharacter?.id ? <span className="max-w-full break-all rounded-full border border-th-border px-3 py-1 uppercase tracking-[0.18em]">{selectedCharacter.id}</span> : null}
+                  {selectedCharacter?.id ? <span className="max-w-full break-all rounded-full border border-th-border px-3 py-1 tracking-wide">{selectedCharacter.id}</span> : null}
                   {selectedCharacter?.table ? <span className="rounded-full border border-th-border px-3 py-1">{selectedCharacter.table}</span> : null}
                   {selectedCharacter?.lastUpdated ? <span className="rounded-full border border-th-border px-3 py-1">Updated {new Date(selectedCharacter.lastUpdated).toLocaleString()}</span> : null}
                 </div>
               </div>
               <div className="flex flex-wrap gap-3">
+                {canReviewGrants && selectedCharacter?.id === selectedId && (
+                  <button type="button" className="dune-button-muted gap-2" disabled={saving || granting}
+                    onClick={() => setGrantRecipient(selectedId)}>
+                    <Package className="size-4" aria-hidden />Grant items
+                  </button>
+                )}
                 <button type="button" className="dune-button-muted" onClick={() => { if (!dirty || window.confirm("Discard unsaved character changes?")) void handleReset(); }} disabled={!selectedId || loadingCharacter}>
                   <RefreshCcw className="mr-2 h-4 w-4" /> Reload
                 </button>
@@ -654,7 +668,7 @@ export default function CharactersPage() {
             {selectedCharacter && <CharacterContext key={selectedCharacter.id} current={selectedCharacter} roster={characters.data ?? []} />}
             {!selectedCharacter ? (
               <div className="mt-6 flex min-h-40 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-th-border/80 bg-th-bg/25 p-8 text-center text-th-text-m">
-                <UserCog className="h-10 w-10 text-amber-600 dark:text-amber-300" />
+                <UserCog className="h-10 w-10 text-th-accent" />
                 <div>
                   <h3 className="text-xl font-semibold text-th-text">Select a Character</h3>
                   <p className="mt-2 max-w-md text-sm text-th-text-m">Choose a roster entry to inspect the discovered stat mapping and prepare edits.</p>
@@ -662,7 +676,7 @@ export default function CharactersPage() {
               </div>
             ) : (
               <>
-                <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
                   {availableCategories.map((category) => {
                     const meta = categoryMeta[category];
                     const Icon = meta.icon;
@@ -672,25 +686,18 @@ export default function CharactersPage() {
                         key={category}
                         type="button"
                         onClick={() => setActiveCategory(category)}
-                        className={cn(
-                          'rounded-xl border px-4 py-4 text-left transition-[color,background-color,border-color] dune-focus',
-                          isActive ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-100' : 'border-th-border-m/80 bg-th-bg/30 text-th-text-s hover:border-th-border hover:bg-th-surface-s/60',
-                        )}
+                        aria-pressed={isActive}
+                        className="dune-button-muted min-w-0 gap-2 px-2 aria-pressed:bg-th-accent/10 aria-pressed:text-th-accent aria-pressed:border-th-accent"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-sm font-semibold">{meta.label}</p>
-                            <p className="mt-1 text-xs text-th-text-m">{fieldsByCategory[category]?.length ?? 0} fields</p>
-                          </div>
-                          <Icon className="h-5 w-5" />
-                        </div>
-                        <p className="mt-3 text-xs text-th-text-m">{meta.description}</p>
+                        <Icon aria-hidden className="size-4" />
+                        {meta.label}
+                        <span className="tabular-nums text-xs">({fieldsByCategory[category].length})</span>
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
+                <div className="mt-section border-t border-th-border-m pt-panel">
                   <div className="flex items-center gap-3">
                     {(() => {
                       const Icon = categoryMeta[activeCategory].icon;
@@ -706,7 +713,7 @@ export default function CharactersPage() {
                     {activeFields.map((field) => (
                       <label key={field.key} className="block rounded-2xl border border-th-border-m/80 bg-th-surface-s/60 p-4">
                         <span className="block text-sm font-medium text-th-text">{field.label}</span>
-                        <span className="mt-1 block break-all text-xs uppercase tracking-[0.18em] text-th-text-m">{field.key}</span>
+                        <span className="mt-1 block break-all text-xs tracking-wide text-th-text-m">{field.key}</span>
                         <input
                           className="dune-input mt-3"
                           type={field.type === 'number' ? 'number' : 'text'}
@@ -722,7 +729,7 @@ export default function CharactersPage() {
             )}
           </div>
 
-          <details className="glass-panel p-5">
+          <details hidden={inGrants || choosingRecipient} className="glass-panel p-panel">
             <summary className="dune-focus cursor-pointer font-semibold">Editable stats by category</summary>
             <div className="mt-5 grid gap-3 md:grid-cols-2">
               {availableCategories.map((category) => {
@@ -752,8 +759,14 @@ export default function CharactersPage() {
             </div>
           </details>
 
-          {selectedCharacter && selectedCharacter.id === selectedId && mutationsEnabled ? (
-            <div className="glass-panel p-5">
+          {inGrants && loadingCharacter && <p role="status" className="glass-panel p-panel">Loading recipient…</p>}
+          {selectedCharacter && selectedCharacter.id === selectedId && canReviewGrants ? (
+            <div id="grant-items" className="glass-panel scroll-mt-32 p-panel xl:scroll-mt-24">
+              {inGrants && <label className="mb-4 block text-sm font-medium xl:hidden">Recipient
+                <select className="dune-input mt-1" value={selectedId ?? ''} disabled={granting || saving} onChange={event => choose(event.target.value)}>
+                  {(characters.data ?? []).map(c => <option key={c.id} value={c.id}>{c.name} · {c.id}</option>)}
+                </select>
+              </label>}
               <div className="flex items-center gap-3">
                 <div className="shrink-0 rounded-xl bg-th-accent/10 p-3 text-th-accent">
                   <Package className="size-5" aria-hidden="true" />
@@ -761,6 +774,7 @@ export default function CharactersPage() {
                 <div>
                   <h2 className="text-xl font-semibold text-th-text">Grant items and resources</h2>
                   <p className="mt-1 text-sm text-th-text-m [overflow-wrap:anywhere]">Recipient · {selectedCharacter.name}</p>
+                  {previewOnly && <p className="mt-1 text-sm text-th-accent">Preview only. Inventory won’t change.</p>}
                 </div>
               </div>
 
@@ -772,7 +786,7 @@ export default function CharactersPage() {
               ) : null}
 
               {grantResult ? (
-                <div className={cn('mt-4 rounded-2xl border px-4 py-3 text-sm',
+                <div id="grant-result" tabIndex={-1} className={cn('mt-4 scroll-mt-36 rounded-2xl border px-4 py-3 text-sm wrap-anywhere',
                   grantResult.tone === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
                   : grantResult.tone === 'staged' ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'
                   : 'border-red-500/30 bg-red-500/10 text-red-800 dark:text-red-200')}
@@ -790,26 +804,27 @@ export default function CharactersPage() {
                       <p className="text-xs font-semibold">Relog to load the item</p>
                       <p className="mt-1 text-xs opacity-90">
                         {grantResult.online
-                          ? 'The player is online, so the item is not visible yet. Have them return to the main menu and rejoin the server — the inventory is read from the database on login. No server restart is needed. (If it does not appear after relogging, re-grant while the player sits at the main menu, then rejoin.)'
-                          : 'The item is staged in the database. It loads when the player next joins the server — the inventory is read from the database on login. No server restart is needed.'}
+                          ? 'Ask the player to return to the main menu and rejoin. Check inventory before sending another grant.'
+                          : 'Inventory loads on the next login. No server restart is needed.'}
                       </p>
                     </div>
                   ) : null}
                 </div>
               ) : null}
 
-              <div role="group" aria-label="Grant categories" className="mt-5 flex flex-wrap gap-2">
-                {grantCategories.map(({ id, label, icon: Icon }) => (
-                  <button key={id} type="button" aria-pressed={activeGrantCat === id}
-                    aria-controls="grant-presets" onClick={() => setActiveGrantCat(id)}
-                    className="dune-button-muted min-w-0 gap-2 px-3 text-xs aria-pressed:border-th-accent aria-pressed:text-th-accent">
-                    <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <GrantCatalog key={selectedId}
+              <GrantCatalog key={selectedId} recipient={selectedCharacter.name} queue={selection} update={setSelection}
+                categories={(
+                  <div role="group" aria-label="Grant categories" className="grid grid-cols-2 gap-2 min-[365px]:grid-cols-3 sm:flex sm:flex-wrap">
+                    {grantCategories.map(({ id, label, icon: Icon }) => (
+                      <button key={id} type="button" aria-pressed={activeGrantCat === id}
+                        aria-controls="grant-presets" onClick={() => setActiveGrantCat(id)}
+                        className="dune-button-muted min-w-0 gap-1.5 px-2 text-xs max-[365px]:last:odd:col-span-2 aria-pressed:border-th-accent aria-pressed:bg-th-accent/10 aria-pressed:text-th-accent">
+                        <Icon aria-hidden="true" className="size-4 shrink-0" />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 category={activeGrantCat}
                 granting={granting}
                 onGrantItem={(id, qty) => void handleGrantItem(id, qty)}
@@ -818,129 +833,10 @@ export default function CharactersPage() {
                 onSetHealth={(hp) => void handleSetHealth(hp)}
               />
 
-              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-th-text"><Package aria-hidden="true" className="size-4 text-th-accent" /> Custom item grant</h3>
-                <p className="mt-1 text-xs text-th-text-m">Enter any item template ID. Search below to find valid IDs.</p>
-                <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem_auto]">
-                  <input
-                    className="dune-input"
-                    ref={templateInput}
-                    placeholder="Template ID (e.g. ScrapMetal)"
-                    aria-label="Item template ID"
-                    value={grantTemplate}
-                    onChange={(e) => setGrantTemplate(e.target.value)}
-                    disabled={granting}
-                  />
-                  <input
-                    className="dune-input w-full"
-                    type="number"
-                    min={1}
-                    placeholder="Qty"
-                    aria-label="Grant quantity"
-                    value={grantAmount}
-                    onChange={(e) => setGrantAmount(e.target.value)}
-                    disabled={granting}
-                  />
-                  <button type="button" className="dune-button" disabled={granting || !grantTemplate.trim()} onClick={() => void handleGrantItem()}>
-                    {granting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Package className="mr-2 h-4 w-4" />}
-                    Grant
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-th-text"><Search aria-hidden="true" className="size-4 text-th-accent" /> Find an item template</h3>
-                    <p className="mt-1 text-xs text-th-text-m">Search items from inventory, recipes, and the known catalog. Press Enter or click Search with empty field to browse all.</p>
-                  </div>
-                  <button type="button" className="dune-button-muted text-xs" disabled={loadingCatalog} onClick={() => void handleBrowseCatalog()}>
-                    {loadingCatalog ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <BookOpen className="mr-1.5 h-3.5 w-3.5" />}
-                    {catalogOpen ? 'Hide catalog' : 'Browse all'}
-                  </button>
-                </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <input
-                    className="dune-input min-w-0"
-                    aria-label="Search item templates"
-                    placeholder="Search by name or template ID"
-                    value={grantSearch}
-                    onChange={(e) => setGrantSearch(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && !searchingTemplates && !loadingCatalog) void handleSearchTemplates(); }}
-                  />
-                  <button type="button" className="dune-button-muted" disabled={searchingTemplates || loadingCatalog} onClick={() => void handleSearchTemplates()}>
-                    {searchingTemplates ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                    Search
-                  </button>
-                </div>
-                {templateResults.length > 0 ? (
-                  <div className="mt-3 max-h-72 overflow-y-auto rounded-2xl border border-th-border-m/80">
-                    {templateResults.map((t) => (
-                      <div
-                        key={t.id}
-                        className="flex w-full flex-wrap items-center justify-between gap-2 border-b border-th-border-m/40 px-4 py-2.5 text-left text-sm last:border-b-0 transition-colors hover:bg-th-surface-s/60"
-                      >
-                        <button type="button" className="min-h-11 min-w-0 flex-1 text-left [overflow-wrap:anywhere]" onClick={() => { selectTemplate(t.id); }}>
-                          <span className="font-medium text-th-text">{t.name || t.id}</span>
-                          {t.name && t.name !== t.id && <span className="ml-2 text-xs text-th-text-m font-mono">{t.id}</span>}
-                        </button>
-                        <span className="flex items-center gap-2 text-xs text-th-text-m">
-                          {t.category && <span className="rounded-full bg-th-surface-s px-2 py-0.5">{t.category}</span>}
-                          {t.source === 'inventory' ? `${t.count} in DB` : t.source === 'recipe' ? 'from recipe' : 'catalog'}
-                          <button type="button" className="dune-button-muted min-h-11 px-2.5" aria-label={'Grant one ' + (t.name || t.id)} disabled={granting} onClick={() => void handleGrantItem(t.id, 1)}>
-                            +1
-                          </button>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-
-                {catalogOpen && catalogData ? (
-                  <div className="mt-4">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-th-text-m mb-3">
-                      Item Catalog ({catalogData.length} items)
-                    </p>
-                    {(() => {
-                      const grouped: Record<string, typeof catalogData> = {};
-                      for (const item of catalogData) {
-                        const cat = item.category || 'Unknown';
-                        (grouped[cat] ??= []).push(item);
-                      }
-                      const categoryOrder = ['Weapons', 'Tools', 'Resources', 'Components', 'Consumables', 'Currency', 'Armor', 'Cosmetics', 'Vehicle Parts', 'Ornithopter Parts', 'Schematics', 'Structures', 'Contracts', 'Emotes', 'Unknown'];
-                      const sorted = Object.entries(grouped).sort(([a], [b]) => {
-                        const ai = categoryOrder.indexOf(a);
-                        const bi = categoryOrder.indexOf(b);
-                        return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
-                      });
-                      return sorted.map(([category, items]) => (
-                        <div key={category} className="mb-4">
-                          <p className="text-xs font-semibold text-th-text mb-2">{category} ({items.length})</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {items.map((item) => (
-                              <button
-                                key={item.id}
-                                type="button"
-                                className="group relative flex min-h-11 min-w-0 max-w-full flex-col items-start text-left [overflow-wrap:anywhere] rounded-lg border border-th-border px-3 py-1.5 text-xs text-th-text-s hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
-                                disabled={granting}
-                                onClick={() => { selectTemplate(item.id); }}
-                              >
-                                <span className="font-medium text-th-text">{item.name || item.id}{item.count > 0 && <span className="ml-1 font-normal text-th-text-m">({item.count})</span>}</span>
-                                {item.name && item.name !== item.id && <span className="font-mono text-[10px] text-th-text-m leading-tight">{item.id}</span>}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      ));
-                    })()}
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
+              <div className="mt-section border-t border-th-border-m pt-panel">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <Backpack className="h-5 w-5 text-amber-600 dark:text-amber-300" />
+                    <Backpack className="h-5 w-5 text-th-accent" />
                     <div>
                       <p className="text-sm font-semibold text-th-text">Current Inventory</p>
                       <p className="text-xs text-th-text-m">{selectedCharacter.name}&apos;s items</p>
@@ -959,14 +855,15 @@ export default function CharactersPage() {
                       .filter(([invName]) => ['backpack', 'equipment', 'hotbar'].includes(invName))
                       .map(([invName, items]) => (
                       <div key={invName}>
-                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-th-text-m">{invName} ({items.length} items)</p>
+                        <p className="text-xs font-semibold tracking-wide text-th-text-m">{invName} ({items.length} {items.length === 1 ? 'item' : 'items'})</p>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {items.map((item, i) => (
                             <button type="button"
                               key={`${item.template_id}-${i}`}
                               className="dune-focus min-h-11 max-w-full rounded-lg border border-th-border px-3 py-1 text-left text-xs [overflow-wrap:anywhere] text-th-text-s hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
                               title={`Slot ${item.position_index}, Quality ${item.quality_level}`}
-                              onClick={() => selectTemplate(item.template_id)}
+                              disabled={granting}
+                              onClick={() => void handleGrantItem(item.template_id, 1)}
                             >
                               {item.template_id} ×{item.stack_size}
                             </button>
@@ -982,7 +879,7 @@ export default function CharactersPage() {
                             .filter(([invName]) => !['backpack', 'equipment', 'hotbar'].includes(invName))
                             .map(([invName, items]) => (
                             <div key={invName}>
-                              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-th-text-m">{invName} ({items.length} items)</p>
+                              <p className="text-xs font-semibold tracking-wide text-th-text-m">{invName} ({items.length} {items.length === 1 ? 'item' : 'items'})</p>
                               <div className="mt-1 flex flex-wrap gap-2">
                                 {items.map((item, i) => (
                                   <span key={`${item.template_id}-${i}`} className="rounded-full border border-th-border/50 px-2 py-0.5 text-xs text-th-text-m">
@@ -1003,9 +900,9 @@ export default function CharactersPage() {
                 ) : null}
               </div>
 
-              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
+              {mutationsEnabled && <div className="mt-section border-t border-th-border-m pt-panel">
                 <div className="flex items-center gap-3">
-                  <MapPin className="h-5 w-5 text-amber-600 dark:text-amber-300" />
+                  <MapPin className="h-5 w-5 text-th-accent" />
                   <div>
                     <p className="text-sm font-semibold text-th-text">Teleport</p>
                     <p className="text-xs text-th-text-m">
@@ -1059,7 +956,7 @@ export default function CharactersPage() {
                     </div>
                   ) : null}
                 </div>
-              </div>
+              </div>}
             </div>
           ) : null}
         </div>
@@ -1067,15 +964,24 @@ export default function CharactersPage() {
       <ConfirmDialog
         open={!!grantConfirm}
         title={grantConfirm?.title ?? ''}
-        message={'Recipient · ' + selectedCharacter?.name + ' — ' + (grantConfirm?.message ?? '')}
-        confirmLabel="Grant"
+        message={'Recipient · ' + selectedCharacter?.name + ' (' + selectedId + ') — ' + (previewOnly ? 'Preview only. No changes will be sent.' : grantConfirm?.message ?? '')}
+        confirmLabel={previewOnly ? 'Close preview' : 'Grant'}
         onCancel={() => setGrantConfirm(null)}
         onConfirm={() => {
           const run = grantConfirm?.run;
           setGrantConfirm(null);
-          if (run) void run();
+          if (mutationsEnabled && run) void run();
         }}
-      />
+      >
+        {grantConfirm?.items && <ul aria-label="Items to grant" className="max-h-[35dvh] divide-y divide-th-border overflow-y-auto text-sm">
+          {grantConfirm.items.map(({ templateId, quantity }, index) => (
+            <li key={index} className="flex gap-2 py-2">
+              <span className="shrink-0 font-semibold tabular-nums text-th-accent">{quantity} × </span>
+              <span className="min-w-0 wrap-anywhere">{templateId}</span>
+            </li>
+          ))}
+        </ul>}
+      </ConfirmDialog>
     </div>
   );
 }

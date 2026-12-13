@@ -99,7 +99,7 @@ export function TakingABreakPanel() {
   const unavailable = helperInstalled === false;
 
   return (
-    <section className="glass-panel p-5">
+    <section className="glass-panel p-panel">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text">

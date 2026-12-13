@@ -16,16 +16,16 @@ const ConfigEditor = dynamic(
   {
     loading: () => (
       <div className="glass-panel overflow-hidden">
-        <div className="border-b border-th-border-m/80 p-4 sm:p-5 space-y-4">
+        <div className="border-b border-th-border-m/80 p-panel space-y-4">
           <div className="flex flex-wrap gap-2">
             {Array.from({ length: 4 }).map((_, index) => (
               <Skeleton key={index} className="h-10 w-32 rounded-full" />
             ))}
           </div>
         </div>
-        <div className="space-y-6 p-4 sm:p-5">
+        <div className="space-y-section p-panel">
           {Array.from({ length: 2 }).map((_, index) => (
-            <div key={index} className="rounded-xl border border-th-border-m/80 bg-th-bg-s/40 p-5 space-y-5">
+            <div key={index} className="rounded-xl border border-th-border-m/80 bg-th-bg-s/40 p-panel space-y-5">
               <div className="space-y-2">
                 <Skeleton className="h-3 w-20" />
                 <Skeleton className="h-7 w-32" />
@@ -41,7 +41,7 @@ const ConfigEditor = dynamic(
             </div>
           ))}
         </div>
-        <div className="border-t border-th-border-m/80 p-4 sm:p-5">
+        <div className="border-t border-th-border-m/80 p-panel">
           <Skeleton className="h-11 w-44 rounded-xl" />
         </div>
       </div>
@@ -101,7 +101,7 @@ export default function ConfigPage() {
   const totalSettings = (configs.data ?? []).reduce((sum, f) => sum + f.fields.length, 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <ApiError title="Couldn’t load configuration files" error={configs.error} onRetry={configs.refetch} />
       <ApiError title="Couldn’t check configuration changes" error={driftStatus.error} onRetry={driftStatus.refetch} />
       <PageTitle title="Config files" hint="Save edits to the selected file. A service restart is required for changes to take effect." />
@@ -131,23 +131,23 @@ export default function ConfigPage() {
 
 function ConfigPageSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="glass-panel p-5 space-y-2">
+    <div className="space-y-section">
+      <div className="glass-panel p-panel space-y-2">
         <Skeleton className="h-3 w-32" />
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-4 w-full max-w-3xl" />
       </div>
       <div className="glass-panel overflow-hidden">
-        <div className="border-b border-th-border-m/80 p-4 sm:p-5 space-y-4">
+        <div className="border-b border-th-border-m/80 p-panel space-y-4">
           <div className="flex flex-wrap gap-2">
             {Array.from({ length: 4 }).map((_, index) => (
               <Skeleton key={index} className="h-10 w-32 rounded-full" />
             ))}
           </div>
         </div>
-        <div className="space-y-6 p-4 sm:p-5">
+        <div className="space-y-section p-panel">
           {Array.from({ length: 2 }).map((_, index) => (
-            <div key={index} className="rounded-xl border border-th-border-m/80 bg-th-bg-s/40 p-5 space-y-5">
+            <div key={index} className="rounded-xl border border-th-border-m/80 bg-th-bg-s/40 p-panel space-y-5">
               <div className="space-y-2">
                 <Skeleton className="h-3 w-20" />
                 <Skeleton className="h-7 w-32" />
@@ -163,7 +163,7 @@ function ConfigPageSkeleton() {
             </div>
           ))}
         </div>
-        <div className="border-t border-th-border-m/80 p-4 sm:p-5">
+        <div className="border-t border-th-border-m/80 p-panel">
           <Skeleton className="h-11 w-44 rounded-xl" />
         </div>
       </div>

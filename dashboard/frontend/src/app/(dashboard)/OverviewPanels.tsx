@@ -35,7 +35,7 @@ export function OverviewSummary({ data }: { data: DashboardOverview }) {
     { label: 'Availability (24h)', value: uptime?.events?.length ? `${uptime.availabilityPercent.toFixed(1)}%` : '—', href: '/system' },
   ];
   return (
-    <section className="arrakis-horizon overflow-hidden rounded-2xl border border-th-border/70 px-5 py-5 sm:px-7 sm:py-7">
+    <section className="arrakis-horizon overflow-hidden rounded-2xl border border-th-border/70 px-panel py-5 sm:px-7 sm:py-7">
       <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Server overview</h2>
       <div className="mt-5 grid max-w-[40rem] grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-4 sm:gap-4 xl:max-w-[62%]">
         {summary.filter(item => !hidden.includes(item.label)).map(({ label, value, total, href }) => (
@@ -54,29 +54,32 @@ export function OverviewSummary({ data }: { data: DashboardOverview }) {
   );
 }
 
+export function needsAttention(service: ServiceStatus) {
+  return service.status !== 'healthy' && !(service.status === 'completed' && service.isInit);
+}
+
 export function ServiceList({ services, busy, controls }: {
   services: ServiceStatus[];
   busy: string | null;
   controls: (service: ServiceStatus) => ReactNode;
 }) {
-  const needsAttention = (service: ServiceStatus) =>
-    service.status !== 'healthy' && !(service.status === 'completed' && service.isInit);
+
   const sorted = [...services].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)));
   const count = services.filter(needsAttention).length;
   return (
-    <section aria-label="Services" className="glass-panel min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+    <section id="services" aria-label="Services" className="scroll-mt-36 glass-panel min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-panel py-3">
         <h2 className="text-lg font-semibold">Services</h2>
         <Shortcut href="/logs">View logs</Shortcut>
       </div>
-      {count > 0 && <p className="px-5 pb-3 text-sm text-th-accent">{count} {count === 1 ? 'service needs' : 'services need'} attention</p>}
-      {!services.length && <p className="px-5 pb-5 text-sm text-th-text-m">No services reported.</p>}
+      {count > 0 && <p className="px-panel pb-3 text-sm text-th-accent">{count} {count === 1 ? 'service needs' : 'services need'} attention</p>}
+      {!services.length && <p className="px-panel pb-panel text-sm text-th-text-m">No services reported.</p>}
       {sorted.map(service => {
         const name = service.label || friendlyServiceName(service.name);
         const complete = service.status === 'completed' && service.isInit;
         return (
           <details key={service.name} className="group border-t border-th-border-m">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-2 text-sm hover:bg-th-bg/50 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-panel py-2 text-sm hover:bg-th-bg/50 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1 wrap-anywhere font-medium">{name}</span>
               {!!service.latencyMs && <span className="hidden text-xs tabular-nums text-th-text-m sm:block">{service.latencyMs} ms</span>}
               <span className={cn('inline-flex items-center gap-2 sm:w-28', !needsAttention(service) ? 'text-th-accent-success' : service.status === 'offline' ? 'text-th-accent-danger' : 'text-th-accent')}>
@@ -85,7 +88,7 @@ export function ServiceList({ services, busy, controls }: {
               </span>
               <ChevronDown aria-hidden="true" className="size-4 text-th-text-m group-open:rotate-180" />
             </summary>
-            <div className="space-y-3 px-5 pb-4 text-sm text-th-text-s">
+            <div className="space-y-3 px-panel pb-4 text-sm text-th-text-s">
               <p className="wrap-anywhere">{service.message || service.name}</p>
               {!!service.latencyMs && <p className="sm:hidden">Health check took {service.latencyMs} ms</p>}
               {complete ? <p>This setup task has finished.</p> : controls(service)}
@@ -99,9 +102,9 @@ export function ServiceList({ services, busy, controls }: {
 
 export function HostPanel({ data }: { data: DashboardOverview }) {
   const { metrics, systemHistory } = data;
-  if (!Number.isFinite(metrics?.cpuPercent) || !Number.isFinite(metrics?.memoryPercent) || !Number.isFinite(metrics?.diskPercent)) return <p className="glass-panel p-5">Host metrics unavailable.</p>;
+  if (!Number.isFinite(metrics?.cpuPercent) || !Number.isFinite(metrics?.memoryPercent) || !Number.isFinite(metrics?.diskPercent)) return <p className="glass-panel p-panel">Host metrics unavailable.</p>;
   return (
-    <section className="glass-panel min-w-0 px-5 pb-5 pt-3">
+    <section className="glass-panel min-w-0 px-panel pb-panel pt-3">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Host resources</h2>
         <Shortcut href="/system">Details</Shortcut>
@@ -148,7 +151,7 @@ export function BackupPanel({ backups, now, saving, canOperate, onBackup }: {
   const age = latest && now ? Math.max(0, now - Date.parse(latest.createdAt)) : null;
   const running = saving || backups.some(item => item.status === 'running');
   return (
-    <section className="glass-panel px-5 pb-5 pt-3">
+    <section className="glass-panel px-panel pb-panel pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Backups</h2>
         <Shortcut href="/backups">Manage</Shortcut>
@@ -175,14 +178,14 @@ export function MapPanel({ maps, busy, canOperate, restart }: {
   restart: () => void;
 }) {
   return (
-    <section aria-label="Services" className="glass-panel min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+    <section id="services" aria-label="Services" className="scroll-mt-36 glass-panel min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-panel py-3">
         <h2 className="text-lg font-semibold">Map servers</h2>
         <Shortcut href="/maps">Manage maps</Shortcut>
       </div>
-      {!maps.length && <p className="px-5 pb-4 text-sm text-th-text-m">No maps reported.</p>}
+      {!maps.length && <p className="px-panel pb-4 text-sm text-th-text-m">No maps reported.</p>}
       {maps.map(map => (
-        <div key={map.name} className="border-t border-th-border-m px-5 py-4 text-sm">
+        <div key={map.name} className="border-t border-th-border-m px-panel py-4 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold wrap-anywhere">{map.name}</h3>
             <span className={cn('capitalize', map.status === 'running' ? 'text-th-accent-success' : 'text-th-accent')}>{map.status}</span>
@@ -195,7 +198,7 @@ export function MapPanel({ maps, busy, canOperate, restart }: {
           </div>
         </div>
       ))}
-      <div className="border-t border-th-border-m px-5 py-3">
+      <div className="border-t border-th-border-m px-panel py-3">
         <button type="button" className="dune-button-muted gap-2" disabled={!canOperate || busy || !maps.some(map => map.status === 'running')} onClick={restart}>
           <RefreshCcw aria-hidden="true" className="size-4" />{busy ? 'Restarting…' : 'Restart all maps'}
         </button>

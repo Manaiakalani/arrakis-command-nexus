@@ -40,7 +40,7 @@ export function MapCard({ map, busy, onAction, onBackup }: MapCardProps) {
   }, [map.memoryLimitMb, map.memoryUsedMb]);
 
   return (
-    <div className="glass-panel min-w-0 p-5 wrap-anywhere">
+    <div className="glass-panel min-w-0 p-panel wrap-anywhere">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-3">
@@ -77,7 +77,7 @@ export function MapCard({ map, busy, onAction, onBackup }: MapCardProps) {
         </div>
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-2 border-t border-th-border-m pt-4 [&>button]:px-3 [&>button]:disabled:opacity-50">
+      <div className="mt-5 flex flex-wrap gap-2 border-t border-th-border-m pt-4 [&>button]:grow [&>button]:px-3 [&>button]:disabled:opacity-50">
         {map.status === 'stopped' || map.status === 'error' ? (
           <button type="button" disabled={busy} onClick={() => void onAction(map.name, 'start')} className="dune-button">
             <Play className="mr-2 h-4 w-4" /> Start
@@ -104,7 +104,7 @@ export function MapCard({ map, busy, onAction, onBackup }: MapCardProps) {
         <div className="mt-5 grid gap-3 rounded-2xl border border-th-border/70 bg-th-surface-s/50 p-4 text-sm text-th-text-s sm:grid-cols-2">
           {Object.entries(map.settings ?? {}).map(([key, value]) => (
             <div key={key}>
-              <p className="text-xs uppercase tracking-[0.2em] text-th-text-m">{key}</p>
+              <p className="text-xs tracking-wide text-th-text-m">{key}</p>
               <p className="mt-1 text-base text-th-text">{String(value)}</p>
             </div>
           ))}

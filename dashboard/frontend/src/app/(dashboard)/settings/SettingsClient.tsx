@@ -1,5 +1,8 @@
 'use client';
 
+import { SettingsFinder } from './SettingsFinder';
+import { useNavigationGuard } from '@/hooks/useNavigationGuard';
+import { mutate } from 'swr';
 import { PageTitle, ViewPicker } from '@/components/Workspace';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -39,6 +42,29 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
   const { toast } = useToast();
   const [view, setView] = useState('Preferences');
   const { operate, edit } = useAccess();
+  const [changes, setChanges] = useState<string[]>([]);
+  const [identityDraft, confirmIdentity] = useState<{worldName: string; externalAddress: string} | null>(null);
+  useNavigationGuard(changes.length > 0);
+  const clearChange = useCallback((key: string) => {
+    setChanges(current => current.filter(name => name !== key));
+  }, []);
+  const sectionViews: Record<string, string> = {
+    general: 'Preferences', appearance: 'Preferences', identity: 'Server access', security: 'Security', integrations: 'Integrations',
+  };
+  function trackChanges(form: HTMLFormElement) {
+    const key = form.id.slice('settings-'.length);
+    const changed = Array.from(form.elements).some(field => {
+      if (field instanceof HTMLSelectElement) {
+        const initial = Array.from(field.options).find(option => option.defaultSelected) ?? field.options[0];
+        return initial?.value !== field.value;
+      }
+      if (field instanceof HTMLInputElement && field.type === 'checkbox') return field.checked !== field.defaultChecked;
+      return (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.value !== field.defaultValue;
+    });
+    if (changed) setChanges(current => current.includes(key) ? current : [...current, key]);
+    else clearChange(key);
+  }
+  const pending = changes.find(key => sectionViews[key] === view) ?? changes[0];
   const [pendingRemoveAdminId, setPendingRemoveAdminId] = useState<number | null>(null);
 
   const [passwordTarget, setPasswordTarget] = useState<{ id: number; username: string } | null>(null);
@@ -69,7 +95,9 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
   const saveSection = useCallback(async (section: string, data: Record<string, unknown>) => {
     setSaving(section);
     try {
-      await apiClient.updateSettingsSection(section, data);
+      const saved = await apiClient.updateSettingsSection(section, data);
+      clearChange(section);
+      if (section === 'appearance') await mutate('api/settings/appearance', saved, { revalidate: false });
       await settings.refetch();
       toast(`${section.charAt(0).toUpperCase()}${section.slice(1)} settings saved.`, 'success');
     } catch (error) {
@@ -78,7 +106,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
     } finally {
       setSaving(null);
     }
-  }, [settings, toast]);
+  }, [clearChange, settings, toast]);
 
   const handleExport = useCallback(async () => {
     try {
@@ -104,6 +132,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
     try {
       const payload = JSON.parse(text);
       await apiClient.importSettings(payload);
+      await mutate('api/settings/appearance');
       await settings.refetch();
       toast('Settings imported.', 'success');
     } catch (error) {
@@ -215,6 +244,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
     setSavingIdentity(true);
     try {
       const result = await apiClient.updateServerIdentity(payload);
+      clearChange('identity');
       await serverIdentity.refetch();
       const restartedCount = result.restarted?.length ?? 0;
       toast(`Server identity saved. ${restartedCount} game server(s) restarted.`, 'success');
@@ -224,7 +254,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
     } finally {
       setSavingIdentity(false);
     }
-  }, [serverIdentity, toast]);
+  }, [clearChange, serverIdentity, toast]);
 
   const isLoading = settings.loading || admins.loading;
 
@@ -233,32 +263,33 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Dashboard settings">
-        <div className="flex flex-wrap gap-3">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
           <button type="button" className="dune-button-muted" onClick={handleExport}>
             <Download className="mr-2 h-4 w-4" aria-hidden="true" />
-            Export Settings
+            <span>Export<span className="max-sm:sr-only"> Settings</span></span>
           </button>
-          <button type="button" className="dune-button-muted" disabled={!operate} onClick={() => fileInputRef.current?.click()}>
+          <button type="button" className="dune-button-muted" disabled={!operate || !!changes.length} title={changes.length ? "Save or discard changes before importing" : undefined} onClick={() => fileInputRef.current?.click()}>
             <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
-            Import Settings
+            <span>Import<span className="max-sm:sr-only"> Settings</span></span>
           </button>
           <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={handleImport} aria-label="Import settings file" />
         </div>
       </PageTitle>
+      <SettingsFinder open={setView} />
       <ViewPicker options={['Preferences', 'Server access', 'Security', 'Integrations']} value={view} onChange={setView} />
-      <div hidden={view !== 'Preferences'}>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="glass-panel p-5">
+      <div data-settings-view="Preferences" hidden={view !== 'Preferences'}>
+        <div className="grid gap-section lg:grid-cols-2">
+          <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-amber-800 dark:text-amber-400">
               <Server className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">General</h3>
             </div>
             <p className="mb-4 text-xs text-th-text-m">
-              The in-game server name is managed under Server identity above. These fields are dashboard-only labels.
+              These labels appear only on the dashboard. To rename the game server, open Server access and edit Server identity.
             </p>
-            <form
+            <form id="settings-general" onChange={event => trackChanges(event.currentTarget)}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -288,12 +319,12 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
             </form>
           </section>
 
-          <section className="glass-panel p-5">
+          <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-purple-400">
               <Palette className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">Appearance</h3>
             </div>
-            <form
+            <form id="settings-appearance" onChange={event => trackChanges(event.currentTarget)}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -316,11 +347,11 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                 </select>
               </div>
               <div className="flex items-center gap-3">
-                <input id="compactMode" name="compactMode" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={appearance.compactMode as boolean ?? false} key={`cm-${appearance.compactMode}`} />
+                <input id="compactMode" name="compactMode" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-th-accent" defaultChecked={appearance.compactMode as boolean ?? false} key={`cm-${appearance.compactMode}`} />
                 <label htmlFor="compactMode" className="text-sm font-medium text-th-text-s">Compact mode</label>
               </div>
               <div className="flex items-center gap-3">
-                <input id="showPublicStatus" name="showPublicStatus" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={appearance.showPublicStatus as boolean ?? true} key={`ps-${appearance.showPublicStatus}`} />
+                <input id="showPublicStatus" name="showPublicStatus" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-th-accent" defaultChecked={appearance.showPublicStatus as boolean ?? true} key={`ps-${appearance.showPublicStatus}`} />
                 <label htmlFor="showPublicStatus" className="text-sm font-medium text-th-text-s">Show public status page</label>
               </div>
               <button type="submit" className="dune-button" disabled={!edit || saving === 'appearance'}>
@@ -330,10 +361,10 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
           </section>
         </div>
       </div>
-      <div hidden={view !== 'Server access'}>
-        <div className="grid gap-6 lg:grid-cols-2">
+      <div data-settings-view="Server access" hidden={view !== 'Server access'}>
+        <div className="grid gap-section lg:grid-cols-2">
           {/* Server access — password toggle */}
-          <div className="glass-panel p-5">
+          <div className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2">
               {effectivePasswordEnabled
                 ? <Lock className="h-5 w-5 text-amber-800 dark:text-amber-400" aria-hidden="true" />
@@ -398,7 +429,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
           </div>
 
           {/* Server identity — in-game name + broadcast address */}
-          <div className="glass-panel p-5">
+          <div className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2">
               <Globe className="h-5 w-5 text-amber-800 dark:text-amber-400" aria-hidden="true" />
               <h2 className="text-xl font-semibold text-th-text">Server identity</h2>
@@ -408,12 +439,12 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
               Saving recreates the game-server containers so the new values take effect, which briefly
               interrupts active sessions.
             </p>
-            <form
+            <form id="settings-identity" onChange={event => trackChanges(event.currentTarget)}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
-                handleSaveIdentity({
+                confirmIdentity({
                   worldName: ((fd.get('worldName') as string) ?? '').trim(),
                   externalAddress: ((fd.get('externalAddress') as string) ?? '').trim() || 'auto',
                 });
@@ -457,14 +488,14 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
           </div>
         </div>
       </div>
-      <div hidden={view !== 'Security'}>
-        <div className="space-y-6">
-          <section className="glass-panel p-5">
+      <div data-settings-view="Security" hidden={view !== 'Security'}>
+        <div className="space-y-section">
+          <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-red-600 dark:text-red-400">
               <Shield className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">Security</h3>
             </div>
-            <form
+            <form id="settings-security" onChange={event => trackChanges(event.currentTarget)}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -481,12 +512,12 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                 <input id="sessionTimeout" name="sessionTimeout" type="number" min={5} max={1440} className="dune-input mt-1 w-full" defaultValue={security.sessionTimeoutMinutes as number ?? 60} key={`st-${security.sessionTimeoutMinutes}`} />
               </div>
               <div className="flex items-center gap-3">
-                <input id="mfaEnabled" name="mfaEnabled" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={security.mfaEnabled as boolean ?? false} key={`mfa-${security.mfaEnabled}`} />
+                <input id="mfaEnabled" name="mfaEnabled" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-th-accent" defaultChecked={security.mfaEnabled as boolean ?? false} key={`mfa-${security.mfaEnabled}`} />
                 <label htmlFor="mfaEnabled" className="text-sm font-medium text-th-text-s">Enable multi-factor authentication</label>
               </div>
               <div>
                 <label htmlFor="ipAllowlist" className="block text-sm font-medium text-th-text-s">IP allowlist (comma-separated)</label>
-                <input id="ipAllowlist" name="ipAllowlist" className="dune-input mt-1 w-full" placeholder="Leave empty for unrestricted access" defaultValue={Array.isArray(security.ipAllowlist) ? (security.ipAllowlist as string[]).join(', ') : ''} key={`ip-${JSON.stringify(security.ipAllowlist)}`} />
+                <input id="ipAllowlist" name="ipAllowlist" className="dune-input mt-1 w-full" placeholder="Blank allows all IPs" defaultValue={Array.isArray(security.ipAllowlist) ? (security.ipAllowlist as string[]).join(', ') : ''} key={`ip-${JSON.stringify(security.ipAllowlist)}`} />
               </div>
               <button type="submit" className="dune-button" disabled={!operate || saving === 'security'}>
                 <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'security' ? 'Saving\u2026' : 'Save security'}
@@ -497,12 +528,11 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
 
         {/* Admin management */}
         <div className="glass-panel overflow-hidden">
-          <div className="border-b border-th-border-m/80 p-5">
+          <div className="border-b border-th-border-m/80 p-panel">
             <div className="flex items-center gap-2 text-amber-800 dark:text-amber-400">
               <Key className="h-5 w-5" aria-hidden="true" />
               <div>
-                <p className="section-title">Access control</p>
-                <h2 className="mt-1 text-xl font-semibold text-th-text">Administrators</h2>
+                <h2 className="text-xl font-semibold text-th-text">Administrators</h2>
               </div>
             </div>
             <p className="mt-2 text-sm text-th-text-m">
@@ -519,7 +549,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                   ? 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
                   : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300';
               return (
-                <div key={admin.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
+                <div key={admin.id} className="flex flex-wrap items-center justify-between gap-4 p-panel">
                   <div className="flex items-center gap-3">
                     <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-400">
                       <UserPlus className="h-4 w-4" aria-hidden="true" />
@@ -580,13 +610,13 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
               );
             })}
             {(admins.data ?? []).length === 0 ? (
-              <div className="p-10 text-center text-th-text-m">
+              <div className="px-panel py-7 sm:py-9 text-center text-th-text-m">
                 No administrators registered. Use the form below to track team members with dashboard access.
               </div>
             ) : null}
           </fieldset>
 
-          <div className="border-t border-th-border-m/80 p-5">
+          <div className="border-t border-th-border-m/80 p-panel">
             <form
               className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
               onSubmit={(e) => {
@@ -611,7 +641,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                   type="password"
                   autoComplete="new-password"
                   className="dune-input mt-1 w-full"
-                  placeholder="Leave blank to create without sign-in"
+                  placeholder="Blank disables sign-in"
                   value={newAdminPassword}
                   onChange={(e) => setNewAdminPassword(e.target.value)}
                 />
@@ -620,6 +650,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                 <label htmlFor="newAdminRole" className="block text-sm font-medium text-th-text-s">Role</label>
                 <select
                   id="newAdminRole"
+                  aria-describedby="newAdminRoleDescription"
                   className="dune-input mt-1"
                   value={newAdminRole}
                   onChange={(e) => setNewAdminRole(e.target.value)}
@@ -628,6 +659,11 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                   <option value="editor">Editor</option>
                   <option value="operator">Operator</option>
                 </select>
+                <p id="newAdminRoleDescription" className="mt-2 text-sm text-th-text-m">
+                  {newAdminRole === 'viewer' && 'View server status, players and activity.'}
+                  {newAdminRole === 'editor' && 'Also edit gameplay configuration, moderate players and manage characters.'}
+                  {newAdminRole === 'operator' && 'Also manage accounts, backups, updates and server lifecycle actions.'}
+                </p>
               </div>
               <button type="submit" className="dune-button" disabled={!operate || !newAdmin.trim()}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
@@ -638,14 +674,14 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
       </div>
         </div>
       </div>
-      <div hidden={view !== 'Integrations'}>
-        <div className="space-y-6">
-          <section className="glass-panel p-5">
+      <div data-settings-view="Integrations" hidden={view !== 'Integrations'}>
+        <div className="space-y-section">
+          <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-blue-400">
               <Link2 className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">Integrations</h3>
             </div>
-            <form
+            <form id="settings-integrations" onChange={event => trackChanges(event.currentTarget)}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -660,18 +696,18 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
             >
              <div>
                <label htmlFor="grafanaUrl" className="block text-sm font-medium text-th-text-s">Grafana URL</label>
-               <input id="grafanaUrl" name="grafanaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://grafana.example.com" defaultValue={integrations.grafanaUrl as string ?? ''} key={`gf-${integrations.grafanaUrl}`} />
+               <input id="grafanaUrl" name="grafanaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://grafana.test" defaultValue={integrations.grafanaUrl as string ?? ''} key={`gf-${integrations.grafanaUrl}`} />
              </div>
              <div>
                <label htmlFor="prometheusUrl" className="block text-sm font-medium text-th-text-s">Prometheus URL</label>
-               <input id="prometheusUrl" name="prometheusUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://prometheus.example.com" defaultValue={integrations.prometheusUrl as string ?? ''} key={`pm-${integrations.prometheusUrl}`} />
+               <input id="prometheusUrl" name="prometheusUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://metrics.test" defaultValue={integrations.prometheusUrl as string ?? ''} key={`pm-${integrations.prometheusUrl}`} />
              </div>
              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
                <p className="mb-3 text-sm font-medium text-emerald-800 dark:text-emerald-300">Uptime Kuma</p>
                <div className="space-y-3">
                  <div>
                    <label htmlFor="uptimeKumaUrl" className="block text-sm font-medium text-th-text-s">Instance URL</label>
-                   <input id="uptimeKumaUrl" name="uptimeKumaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://uptime.example.com" defaultValue={integrations.uptimeKumaUrl as string ?? ''} key={`uk-${integrations.uptimeKumaUrl}`} />
+                   <input id="uptimeKumaUrl" name="uptimeKumaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://status.test" defaultValue={integrations.uptimeKumaUrl as string ?? ''} key={`uk-${integrations.uptimeKumaUrl}`} />
                  </div>
                  <div>
                    <label htmlFor="uptimeKumaPushToken" className="block text-sm font-medium text-th-text-s">Push monitor token</label>
@@ -688,6 +724,28 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
         </div>
       </div>
 
+      {pending && <div className="sticky bottom-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-th-border bg-th-surface p-3 shadow-lg" role="region" aria-label="Pending settings">
+        <span className="mr-auto text-sm font-medium" role="status">Unsaved {pending} {changes.length > 1 && '(+' + (changes.length - 1) + ')'}</span>
+        {sectionViews[pending] !== view ? (
+          <button className="dune-button-muted" onClick={() => setView(sectionViews[pending])}>Review changes</button>
+        ) : <>
+          <button className="dune-button-muted" disabled={!!saving || savingIdentity} onClick={() => {
+            (document.getElementById('settings-' + pending) as HTMLFormElement).reset();
+            clearChange(pending);
+          }}>Discard</button>
+          <button type="submit" form={'settings-' + pending} className="dune-button"
+            disabled={!!saving || savingIdentity || (['general', 'appearance'].includes(pending) ? !edit : !operate)}>
+            {pending === 'identity' ? 'Review restart' : 'Save changes'}
+          </button>
+        </>}
+      </div>}
+      <ConfirmDialog open={!!identityDraft} title="Save and restart servers?"
+        message="Changes to the server identity restart game servers and disconnect active players."
+        confirmLabel="Save and restart" variant="danger" onCancel={() => confirmIdentity(null)}
+        onConfirm={() => {
+          if (operate && identityDraft) void handleSaveIdentity(identityDraft);
+          confirmIdentity(null);
+        }} />
       <ConfirmDialog
         open={pendingRemoveAdminId !== null}
         title="Remove Administrator"
@@ -733,13 +791,13 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
 
 function SettingsPageSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="glass-panel border-amber-500/20 bg-amber-500/10 p-5 space-y-2">
+    <div className="space-y-section">
+      <div className="glass-panel border-amber-500/20 bg-amber-500/10 p-panel space-y-2">
         <Skeleton className="h-3 w-28 bg-amber-500/20" />
         <Skeleton className="h-8 w-56 bg-amber-500/20" />
         <Skeleton className="h-4 w-full max-w-3xl bg-amber-500/20" />
       </div>
-      <div className="glass-panel p-5 space-y-3">
+      <div className="glass-panel p-panel space-y-3">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-4 w-72" />
@@ -748,9 +806,9 @@ function SettingsPageSkeleton() {
           <Skeleton className="h-11 w-40 rounded-xl" />
         </div>
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-section lg:grid-cols-2">
         {Array.from({ length: 4 }).map((_, index) => (
-          <section key={index} className="glass-panel p-5 space-y-4">
+          <section key={index} className="glass-panel p-panel space-y-4">
             <div className="flex items-center gap-2">
               <Skeleton className="h-5 w-5 rounded" />
               <Skeleton className="h-7 w-28" />
@@ -766,14 +824,14 @@ function SettingsPageSkeleton() {
         ))}
       </div>
       <div className="glass-panel overflow-hidden">
-        <div className="border-b border-th-border-m/80 p-5 space-y-2">
+        <div className="border-b border-th-border-m/80 p-panel space-y-2">
           <Skeleton className="h-3 w-24" />
           <Skeleton className="h-8 w-40" />
           <Skeleton className="h-4 w-full max-w-2xl" />
         </div>
         <div className="divide-y divide-th-border-m/80">
           {Array.from({ length: 3 }).map((_, index) => (
-            <div key={index} className="flex items-center justify-between p-5">
+            <div key={index} className="flex items-center justify-between p-panel">
               <div className="flex items-center gap-3">
                 <Skeleton className="h-9 w-9 rounded-full" />
                 <div className="space-y-2">
@@ -788,7 +846,7 @@ function SettingsPageSkeleton() {
             </div>
           ))}
         </div>
-        <div className="border-t border-th-border-m/80 p-5">
+        <div className="border-t border-th-border-m/80 p-panel">
           <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
             <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-28" />

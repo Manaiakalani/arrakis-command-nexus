@@ -19,7 +19,7 @@ const severityClasses: Record<Severity, string> = {
   DEBUG: 'border-th-border bg-th-surface text-th-text-s',
 };
 
-const ROW_HEIGHT = 40;
+const ROW_HEIGHT = 44;
 const MAX_BUFFER = 2000;
 
 function parseLogEvent(raw: unknown): LogEvent {
@@ -189,7 +189,7 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
     <div className="glass-panel overflow-hidden">
       {selectedEntry && (
         <Modal labelledBy="log-entry-title" onCancel={() => inspect(null)}>
-          <div className="glass-panel w-full max-w-2xl p-5 [overflow-wrap:anywhere]">
+          <div className="glass-panel w-full max-w-2xl p-panel [overflow-wrap:anywhere]">
             <h3 id="log-entry-title" className="text-lg font-semibold">{selectedEntry.service}</h3>
             <p className="mt-1 text-sm text-th-text-m">{selectedEntry.level} · {new Date(selectedEntry.timestamp).toLocaleString()}</p>
             <pre className="my-5 max-h-[50dvh] overflow-y-auto whitespace-pre-wrap rounded-lg bg-th-bg p-3 text-sm">{selectedEntry.message}</pre>
@@ -197,18 +197,19 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
           </div>
         </Modal>
       )}
-      <div className="border-b border-th-border-m/80 p-4 sm:p-5">
+      <div className="border-b border-th-border-m/80 p-panel">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2">
             {availableServices.map((service) => (
               <button
                 key={service}
                 type="button"
+                aria-pressed={selectedService === service}
                 onClick={() => setService(service)}
                 className={cn(
-                  'inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-semibold transition-[color,background-color,border-color] dune-focus',
+                  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-3 text-xs font-semibold transition-[color,background-color,border-color] dune-focus',
                   selectedService === service
-                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                    ? 'border-th-accent/50 bg-th-accent/10 text-th-accent'
                     : 'border-th-border bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',
                 )}
               >
@@ -224,7 +225,7 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
             </div>
             ) : null}
             <label className="inline-flex items-center gap-2 rounded-full border border-th-border bg-th-surface-s/70 px-3 py-2 text-xs text-th-text-s">
-              <input type="checkbox" checked={autoScroll} onChange={(event) => setAutoScroll(event.target.checked)} className="accent-amber-400" />
+              <input type="checkbox" checked={autoScroll} onChange={(event) => setAutoScroll(event.target.checked)} className="accent-th-accent" />
               Auto-scroll
             </label>
             <div className="inline-flex items-center gap-2 rounded-full border border-th-border bg-th-surface-s/70 px-3 py-2 text-xs text-th-text-s" role="status" aria-label={`Stream ${status}`}>
@@ -246,7 +247,7 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
             overscanCount={20}
           />
         ) : (
-          <div className="flex min-h-[320px] items-center justify-center p-5 text-center text-th-text-m">
+          <div className="flex min-h-[320px] items-center justify-center p-panel text-center text-th-text-m">
             <span role="status">
               {allMessages.length ? 'No matching log events.'
                 : historyStatus === 'loading' ? 'Loading initial logs…'

@@ -2,6 +2,37 @@
 @config "../../tailwind.config.js";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The same inset aligns panel headings, rows and footers across breakpoints. */
+@theme inline {
+  --spacing-panel: var(--panel-inset);
+  --spacing-section: var(--section-gap);
+  --spacing-gutter: var(--page-gutter);
+}
+
+:root {
+  --page-gutter: 1rem;
+  --section-gap: 1rem;
+  --panel-inset: 0.875rem;
+}
+@media (min-width: 40rem) {
+  :root {
+    --page-gutter: 1.5rem;
+    --panel-inset: 1rem;
+    --section-gap: 1.25rem;
+  }
+}
+@media (min-width: 64rem) {
+  :root {
+    --page-gutter: 2rem;
+    --panel-inset: 1.25rem;
+  }
+}
+
+[data-shell-main][data-compact="true"] {
+  --panel-inset: 0.75rem;
+  --section-gap: 0.75rem;
+}
+
 /* ── Light mode tokens ── */
 :root {
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -20,7 +51,7 @@
   --th-text-m:    105 89 63;     /* warm muted text — AA-compliant on all light surfaces */
 
   /* Semantic accent tokens */
-  --th-accent: 180 83 9;              /* amber-700 – WCAG AA on light bg */
+  --th-accent: 146 64 14;             /* amber-800 on parchment and selected surfaces */
   --th-accent-success: 21 128 61;     /* green-700 */
   --th-accent-danger: 185 28 28;      /* red-700 */
 
@@ -120,6 +151,16 @@ html {
   }
 }
 
+/* Saved accents pair dark inks with light surfaces and pale inks with charcoal. */
+[data-accent="blue"] { --th-accent: 30 64 175; }
+[data-accent="emerald"] { --th-accent: 6 95 70; }
+[data-accent="rose"] { --th-accent: 159 18 57; }
+[data-accent="violet"] { --th-accent: 91 33 182; }
+.dark [data-accent="blue"] { --th-accent: 147 197 253; }
+.dark [data-accent="emerald"] { --th-accent: 110 231 183; }
+.dark [data-accent="rose"] { --th-accent: 253 164 175; }
+.dark [data-accent="violet"] { --th-accent: 196 181 253; }
+
 body {
   @apply min-h-screen antialiased;
   color: rgb(var(--th-text));
@@ -173,12 +214,16 @@ body {
   }
 
   .metric-card {
-    @apply rounded-2xl border border-th-border/70 bg-th-surface/[0.78] p-5 backdrop-blur-xl;
+    @apply rounded-2xl border border-th-border/70 bg-th-surface/[0.78] p-panel backdrop-blur-xl;
     box-shadow: var(--glass-shadow);
   }
 
-  .section-title {
-    @apply text-sm font-semibold text-th-accent;
+  summary {
+    @apply min-h-11 content-center cursor-pointer;
+  }
+
+  .map-zoom {
+    @apply grid size-11 shrink-0 place-items-center rounded-full border border-th-border/80 bg-th-bg/95 text-th-text-m transition-colors hover:bg-th-bg hover:text-th-text;
   }
 
   .dune-button {
@@ -238,6 +283,7 @@ body {
 @layer base {
   button:not(.dune-button):not(.dune-button-secondary):not(.dune-button-muted):not(.dune-input),
   a,
+  summary,
   input:not(.dune-input),
   select,
   textarea,
@@ -279,4 +325,55 @@ body {
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: nexus-enter 140ms ease-out; }
   @keyframes nexus-enter { from { opacity: 0; transform: translateY(4px); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Keep the sticky shell clear of the current keyboard target. */
+[data-shell-main] main :is(button, input, select, textarea, summary, a) {
+  scroll-margin-block: 8.5rem 6rem;
+}
+[data-shell-main] main :is(button, a) > svg { flex-shrink: 0; }
+[data-shell-main] main :is(button, input, select):disabled { cursor: not-allowed; }
+[data-shell-main] main :is(button, a)[aria-pressed="true"] { font-weight: 600; }
+[data-shell-main] main :is(button, a, summary) { touch-action: manipulation; }
+[data-shell-main] main :is(input, select, textarea) { caret-color: rgb(var(--th-accent)); }
+[data-shell-main] main ::selection { background: rgb(var(--th-accent) / 20%); }
+[data-shell-main] main div:has(> table) { max-height: 70dvh; overflow: auto; }
+[data-shell-main] main table thead { position: sticky; top: 0; z-index: 1; background: rgb(var(--th-surface-s)); }
+.roster-table .roster-select input { width: 1.125rem; height: 1.125rem; }
+.roster-table .roster-select { vertical-align: middle; }
+@media (width < 48rem) {
+  .roster-table, .roster-table tbody { display: block; width: 100%; }
+  .roster-table thead { display: block; }
+  .roster-table thead tr { display: flex; flex-wrap: wrap; justify-content: space-between; padding-inline: .5rem; }
+  .roster-table thead th { padding: 0 .25rem; font-size: .75rem; }
+  .roster-table thead th:first-child:has(.sr-only), .roster-table thead th:last-child { display: none; }
+  .roster-table thead button { gap: .25rem; }
+  .roster-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: .5rem var(--panel-inset) var(--panel-inset);
+    gap: .25rem .75rem;
+    align-items: center;
+    font-size: .875rem;
+  }
+  .roster-table tbody td { display: block; padding: 0; overflow-wrap: anywhere; }
+  .roster-table .roster-select { grid-column: 2; grid-row: 1; justify-self: end; }
+  .roster-table .roster-name { grid-area: 1 / 1; }
+  .roster-table .roster-id, .roster-table .roster-actions { grid-column: 1 / -1; }
+  .roster-table .roster-actions { margin-top: .5rem; }
+  .roster-actions button { flex: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nexus-drawer[open] { animation: reveal-panel 180ms var(--ease-out-expo); }
+  @keyframes reveal-panel { from { opacity: 0; transform: translateY(12px); } }
+  [data-shell-main] main summary > svg { transition: transform 150ms var(--ease-out-expo); }
 }

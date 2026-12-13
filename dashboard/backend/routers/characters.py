@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -94,6 +96,7 @@ class GrantItemRequest(BaseModel):
     template_id: str = Field(min_length=1)
     stack_size: int = Field(default=1, ge=1, le=10000)
     quality_level: int = Field(default=0, ge=0, le=10)
+    request_id: UUID | None = None
 
 
 @router.post("/characters/{character_id}/grant-item")
@@ -110,7 +113,10 @@ async def grant_item(
             template_id=payload.template_id,
             stack_size=payload.stack_size,
             quality_level=payload.quality_level,
+            **({"request_id": str(payload.request_id)} if payload.request_id else {}),
         )
+        if result.get("replayed"):
+            return result
         await _write_audit(session, "item_grant", {
             "character_id": character_id,
             "template_id": payload.template_id,

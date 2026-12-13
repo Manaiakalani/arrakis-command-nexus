@@ -74,7 +74,7 @@ export default function WatchdogClient({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Watchdog" hint="Check automatic recovery and restart individual services." />
       <Readings items={[
         ['Watchdog state', status.data?.enabled ? 'Enabled' : 'Disabled'],
@@ -84,15 +84,14 @@ export default function WatchdogClient({
         ['Crashes · 24h', last24h.crashes],
         ['Restarts · 24h', last24h.restarts],
       ]} />
-      <section className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-        <div className="glass-panel p-5">
+      <section className="grid gap-section xl:grid-cols-[0.9fr_1.1fr]">
+        <div className="glass-panel p-panel">
           <div className="flex items-center gap-3">
             <div className="rounded-2xl bg-sky-500/10 p-3 text-sky-300">
               <Activity aria-hidden="true" className="h-6 w-6" />
             </div>
             <div>
-              <p className="section-title">Manual recovery</p>
-              <h2 className="mt-1 text-xl font-semibold text-th-text">Restart a service</h2>
+              <h2 className="text-xl font-semibold text-th-text">Restart a service</h2>
             </div>
           </div>
           <div className="mt-5 space-y-3">
@@ -117,14 +116,13 @@ export default function WatchdogClient({
         </div>
 
         <div className="glass-panel overflow-hidden">
-          <div className="border-b border-th-border-m/80 p-5">
+          <div className="border-b border-th-border-m/80 p-panel">
             <div className="flex items-center gap-3">
               <div className="rounded-2xl bg-red-500/10 p-3 text-red-800 dark:text-red-300">
                 <TriangleAlert aria-hidden="true" className="h-6 w-6" />
               </div>
               <div>
-                <p className="section-title">Crash history</p>
-                <h2 className="mt-1 text-xl font-semibold text-th-text">Recent recovery events</h2>
+                <h2 className="text-xl font-semibold text-th-text">Recent recovery events</h2>
               </div>
             </div>
           </div>
@@ -147,7 +145,7 @@ export default function WatchdogClient({
                     <td className="px-4 py-4 font-medium text-th-text">{event.service}</td>
                     <td className="px-4 py-4 text-th-text-s">{event.exitCode ?? '—'}</td>
                     <td className="px-4 py-4">
-                      <span className={`rounded-full px-3 py-1 text-xs uppercase tracking-[0.18em] ${event.restarted ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' : 'border border-th-border bg-th-surface-s/60 text-th-text-s'}`}>
+                      <span className={`rounded-full px-3 py-1 text-xs tracking-wide ${event.restarted ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' : 'border border-th-border bg-th-surface-s/60 text-th-text-s'}`}>
                         {event.restarted ? 'Yes' : 'No'}
                       </span>
                     </td>
@@ -166,7 +164,7 @@ export default function WatchdogClient({
                 ))}
               </tbody>
             </table>
-            {(crashes.data ?? []).length === 0 ? <div className="p-10 text-center text-th-text-m">No crash events recorded.</div> : null}
+            {(crashes.data ?? []).length === 0 ? <div className="px-panel py-7 sm:py-9 text-center text-th-text-m">No crash events recorded.</div> : null}
           </div>
         </div>
       </section>

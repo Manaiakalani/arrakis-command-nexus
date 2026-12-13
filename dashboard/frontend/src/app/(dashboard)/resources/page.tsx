@@ -83,7 +83,7 @@ export default function ResourcesPage() {
 
   if (!resources.data) {
     return (
-      <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
+      <div className="mx-auto max-w-5xl space-y-section">
         <Skeleton className="h-10 w-72" />
         <Skeleton className="h-64 w-full" />
         <Skeleton className="h-64 w-full" />
@@ -98,7 +98,7 @@ export default function ResourcesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <ApiError title="Couldn’t load resource limits" error={resources.error} onRetry={resources.refetch} />
       <PageTitle title="Resource Limits" hint="Set memory and CPU limits for each container.">
 
@@ -141,7 +141,7 @@ export default function ResourcesPage() {
         if (!items?.length) return null;
         const Icon = meta.icon;
         return (
-          <div key={category} className="glass-panel p-5">
+          <div key={category} className="glass-panel p-panel">
             <div className="flex items-center gap-3">
               <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300">
                 <Icon className="h-5 w-5" />

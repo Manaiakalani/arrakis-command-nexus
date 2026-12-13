@@ -21,13 +21,11 @@ interface MetricsChartProps {
   description?: string;
   history: MetricsPoint[];
   selectedRange: string;
-  onRangeChange?: (range: string) => void;
   series: ReadonlyArray<{ key: keyof MetricsPoint; label: string; color: string; unit?: string }>;
   chartType?: 'line' | 'area';
   yDomain?: [number, number];
 }
 
-const ranges = ['15m', '1h', '6h', '24h', '7d', '30d'];
 
 function formatMetricValue(value: number, unit?: string) {
   if (!Number.isFinite(value)) {
@@ -75,7 +73,6 @@ export const MetricsChart = memo(function MetricsChart({
   description,
   history,
   selectedRange,
-  onRangeChange,
   series,
   chartType = 'area',
   yDomain,
@@ -93,26 +90,10 @@ export const MetricsChart = memo(function MetricsChart({
   const tooltipStyles = getTooltipStyles();
 
   return (
-    <div className="glass-panel p-5" role="group" aria-label={`${title} chart: ${series.map((s) => s.label).join(', ')}`}>
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="section-title">Telemetry</p>
-          <h3 className="mt-1 text-lg font-semibold text-th-text">{title}</h3>
-          {description ? <p className="mt-2 text-sm text-th-text-m">{description}</p> : null}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {ranges.map((range) => (
-            <button
-              key={range}
-              aria-pressed={selectedRange === range}
-              type="button"
-              onClick={() => onRangeChange?.(range)}
-              className={selectedRange === range ? 'dune-button px-3 py-2 text-xs' : 'dune-button-muted px-3 py-2 text-xs'}
-            >
-              {range}
-            </button>
-          ))}
-        </div>
+    <div className="glass-panel p-panel" role="group" aria-label={`${title} chart: ${series.map((s) => s.label).join(', ')}`}>
+      <div className="mb-4">
+        <h3 className="text-lg font-semibold text-th-text">{title}</h3>
+        {description ? <p className="mt-1 text-sm text-th-text-m">{description}</p> : null}
       </div>
       <div className="h-72 w-full">
         <ResponsiveContainer>

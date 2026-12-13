@@ -26,7 +26,7 @@ export const StatusCard = memo(function StatusCard({ icon: Icon, title, value, s
   const TrendIcon = trend?.direction === 'up' ? ArrowUpRight : ArrowDownRight;
 
   return (
-    <div className={cn('glass-panel relative min-w-0 overflow-hidden p-5 transition-[border-color,box-shadow] duration-200', variantClasses[variant])}>
+    <div className={cn('glass-panel relative min-w-0 overflow-hidden p-panel transition-[border-color,box-shadow] duration-200', variantClasses[variant])}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-th-text-s">{title}</p>

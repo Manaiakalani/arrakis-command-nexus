@@ -115,7 +115,10 @@ function LoginForm() {
     <main className="dark flex min-h-screen items-center justify-center bg-th-bg px-4 py-10">
       <div className="glass-panel grid w-full max-w-4xl overflow-hidden md:grid-cols-2">
         <div className="flex flex-col justify-between bg-[url('/arrakis-horizon.svg')] bg-bottom-right bg-no-repeat bg-size-[auto_9rem] p-6 pb-40 max-md:bg-size-[100%_auto] max-md:pb-[30%] md:bg-size-[auto_15rem] md:p-10 md:pb-64">
-          <h1 className="text-3xl font-semibold tracking-tight text-th-text md:text-4xl">Arrakis<br />Command Nexus</h1>
+          <div className="flex flex-wrap items-center gap-4">
+            <span aria-hidden="true" className="size-14 shrink-0 bg-[url(/arrakis-worm.svg)] bg-contain" />
+            <h1 className="text-3xl font-semibold tracking-tight text-th-text md:text-4xl">Arrakis<br />Command Nexus</h1>
+          </div>
         </div>
         <div className="bg-th-bg-s p-6 md:p-10">
           <h2 className="text-2xl font-semibold text-th-text">{isSetup ? 'Create administrator' : 'Sign in'}</h2>

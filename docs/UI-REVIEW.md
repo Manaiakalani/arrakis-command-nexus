@@ -1,10 +1,63 @@
 # Arrakis Command Nexus release review
 
-12 December 2026 · Baseline `01606ee` · Local working tree
+12 December 2026 · Original baseline `01606ee` · Latest pass against `12fe252`
 
 **Release recommendation — hold public rollout.** The most consequential defect is a successful-looking dashboard after a failed read. An operator deciding whether to restart, restore or moderate needs the source and freshness of the evidence. The first changes address that problem, mobile navigation, keyboard access and recovery. Staging verification is still required.
 
-## Repository UI coverage · latest pass
+## Grant selection follow-up
+
+[Before · selection above the catalog](screenshots/surfaces/selection-before.png) · [After moving review below the catalog](screenshots/surfaces/selection-after.png)
+
+At 375px, adding the first item used to move its row down by 222px. The selection now stays at the bottom of the catalog, with the recipient and Review action together. Select the pencil to edit the list or save a preset. The checkmark removes an item. The catalog and editor use the same quantity, including the locked quantity of a pending retry. Batch review shows one line per item. An unconfirmed inventory response directs the operator to check inventory before granting again.
+
+The regression case in `e2e/workflows.spec.ts` checks the row position with an existing preset, edit focus, quantities and removal. The narrow-screen case in `e2e/surfaces.spec.ts` simulates a failed write and an unconfirmed response. All writes in these cases are intercepted. The final local build passed 165 Chrome regression cases and 15 screenshot comparisons. ESLint, TypeScript and Impeccable checks passed.
+
+## Operator workflows and engineering checks · 12 December 2026
+
+| Priority | Operator problem | Changes under `dashboard/frontend/src` |
+|---|---|---|
+| P1 | A roster filter could move the current grant to a different recipient. | `app/(dashboard)/characters/page.tsx` owns the selection, keeps its recipient stable, asks before discarding and shows quantities in preview. `GrantSelection` saves reusable item lists without account or request IDs. |
+| P1 | A matching display name can belong to another account. | `PlayerDetails` requests inventory only for a unique ID match. It offers location, session and character links, then hands moderation back to the existing confirmations. |
+| P1 | An administrator could miss pending edits or restart a server while changing its identity. | `SettingsClient` tracks changes across sections, offers review and discard, and requires confirmation before submitting identity changes. `SettingsFinder` indexes field labels without reading saved values. |
+| P1 | Nearby player targets overlapped in both themes. | `HaggaBasinMap` measures the map and groups player markers by screen distance. Offset badges retain a line to their anchor. Resize and zoom tests check all seven fixture players and detect intersections with landmarks. |
+| P2 | Finding items and switching between the map and fleet took repeated navigation. | `GrantCatalog` provides wrapping categories, exact template favorites, recent items and selected feedback. Maps pairs the fleet with the map on wide screens and remembers the user's preferred order on smaller screens. |
+| P2 | Operational exceptions and recent actions were hard to locate. | `OverviewPanels`, the Overview page and `Operations` surface affected services and stopped maps, with links and expandable activity. `PlayerTable` adapts its rows for phones. |
+| P3 | Inconsistent spacing, icon sizing and keyboard behavior added friction. | `globals.css`, `Sidebar`, `DashboardShell` and `ActivityCenter` align panels, protect icons from shrinking, provide sticky table headers and add keyboard search and help. |
+
+### Verification scope
+
+**Previous local run** — 164 of 164 Chrome regression cases and 15 of 15 pixel comparisons passed on macOS. The production build, ESLint, TypeScript and diff checks passed. Impeccable reported no findings on the changed UI source. The highest observed CLS was 0.0464 on Characters. The largest decoded script total was 1,438,074 bytes, and the largest DOM contained 882 elements. These are fixture measurements. Live grant delivery, destructive operations, manual assistive technology testing and physical device coverage remain outside this run.
+
+The Chrome suite exercises the production build with a read-only fixture. The route checks include axe rules tagged WCAG 2.0 and 2.1 A/AA and 2.2 AA, plus overflow and icon checks in both themes. Workflow tests cover empty and delayed responses, offline and recovery, permission checks, keyboard navigation and draft handling. The five render budgets enforce CLS at most 0.10, fewer than 3,000 DOM nodes and less than 2.5 MB of decoded JavaScript per initial load. Measurements cover an initial interaction-ready state plus 1.2 seconds. They cannot predict live performance with larger datasets.
+
+The [visual reference set](../dashboard/frontend/visual/baselines) covers Overview, player details, quick grants, map controls and general settings. See [the design guide](DESIGN.md#11-dashboard-interaction-and-regression-checks) for comparison instructions. Earlier sections below retain their original test counts and screenshots for historical context.
+
+## Populated preview · 12 December 2026
+
+The read-only preview now uses one roster for the overview, players, character records and connection history. Seven sample players are distributed across four running maps. The fixture includes example inventories, snapshots and settings. The preview rejects writes and allows grant review without submission. Live servers still require editing permissions and enabled mutations.
+
+[Phone grant review at 2×](screenshots/surfaces/grants-mobile-2x.png) · [Desktop grant review at 2×](screenshots/surfaces/grants-desktop-2x.png)
+
+To reproduce the preview checks, run the fixture with `--mock-only --preview`, set `INTERNAL_API_URL=http://127.0.0.1:18099/api/v1` for server rendering and `DUNE_DASHBOARD_API_URL=http://127.0.0.1:18099` for browser requests. Set `DASHBOARD_PREVIEW=1` for Playwright only with this fixture. The CI workflow sets these values.
+
+Local Chrome passed 146 tests. All 21 route entries were checked in both themes for failed API reads. The fixture recorded no unmatched requests. Phone and desktop tests select a recipient, browse templates and close a grant preview while checking for write requests. These samples do not verify live data, in-game delivery or visual equivalence to an external design.
+
+## Dashboard follow-up · 12 December 2026
+
+The follow-up used the Impeccable polish workflow against `e73f0eb`. The local Chrome preview used read-only fixtures and simulated failures. The visual sweep covered all 21 route entries at 375, 820 and 1366 CSS pixels, including the Incidents redirect. The regression suite adds 320px coverage and both themes at 1280px.
+
+| Priority | Finding | Change and verification |
+| --- | --- | --- |
+| P1 | System showed zero availability and no incidents before the server responded. | `UptimeChart` separates pending, empty and failed requests from measured availability. A simulated 503 verifies that the chart makes neither claim. |
+| P1 | The active navigation item and selected Settings tab measured 4.32 and 4.01 against their light backgrounds. | `globals.css` and `Sidebar` increase contrast. Route tests now run axe rules tagged WCAG 2.0 and 2.1 A and AA in both themes. |
+| P2 | Four sets of time buttons controlled one history query and one download. | `system/page.tsx` owns the shared selector. A regression test checks the request and download URL while the availability window stays independent. |
+| P2 | Saved accent changes had no effect. Small zoom buttons, log rows, filters and disclosure controls were hard to tap. | `DashboardShell` applies the preference. `LogStream` and shared controls use 44px targets. Tests exercise saving, reloading and changing viewport width. |
+| P2 | Characters gave account-restricted viewers server instructions. | The page distinguishes role restrictions, failed schema checks and disabled editing. [Before](screenshots/surfaces/characters-before.png) · [After](screenshots/surfaces/characters-after.png) |
+| P3 | Redundant labels competed with headings across pages. | Removed repeated labels and aligned panel headings. [Announcements before](screenshots/surfaces/announcements-before.png) · [After](screenshots/surfaces/announcements-after.png) |
+
+The automated checks cover the rendered states they encounter. They cannot establish full accessibility conformance, actual game delivery or production availability. Verify those separately on staging.
+
+## Repository UI coverage · earlier pass
 
 I inventoried the repository for user-facing code and traced the custom browser UI to `dashboard/frontend`. The App Router contains 21 page files, four layouts, five loading files, one dashboard error route and one not-found page. There are 30 files in `src/components`. The Incidents path redirects to Watchdog. Outside that app, the repo includes command-line help and setup prompts, deployment output, generated API documentation and Discord notification payloads. This was a UI and interaction review. It does not certify the backend, database, host scripts or infrastructure.
 

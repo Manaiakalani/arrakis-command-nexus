@@ -95,11 +95,10 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
 
   return (
     <section className="glass-panel overflow-hidden">
-      <div className="border-b border-th-border-m/80 p-5">
+      <div className="border-b border-th-border-m/80 p-panel">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="section-title">Density analysis</p>
-            <h2 className="mt-1 text-xl font-semibold text-th-text">Player Activity Heatmap</h2>
+            <h2 className="text-xl font-semibold text-th-text">Player Activity Heatmap</h2>
             <p className="mt-2 text-sm text-th-text-m">Grid cells brighten as more players cluster together, weighted by session duration.</p>
           </div>
           <div className="flex items-center gap-3 text-sm text-th-text-m">
@@ -110,7 +109,7 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
         </div>
       </div>
 
-      <div className="p-5">
+      <div className="p-panel">
         <div
           className="relative mx-auto overflow-hidden rounded-3xl border border-amber-500/15 sand-glow"
           {...zoom.containerProps}
@@ -224,14 +223,14 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
                 {Math.round(zoom.scale * 100)}%
               </span>
             ) : null}
-            <button type="button" onClick={zoom.zoomIn} className="rounded-full border border-th-border/80 bg-th-bg/95 p-1.5 text-th-text-m hover:bg-th-bg hover:text-th-text transition-colors" aria-label="Zoom in">
+            <button type="button" onClick={zoom.zoomIn} className="map-zoom" aria-label="Zoom in">
               <Plus className="h-3.5 w-3.5" />
             </button>
-            <button type="button" onClick={zoom.zoomOut} className="rounded-full border border-th-border/80 bg-th-bg/95 p-1.5 text-th-text-m hover:bg-th-bg hover:text-th-text transition-colors" aria-label="Zoom out">
+            <button type="button" onClick={zoom.zoomOut} className="map-zoom" aria-label="Zoom out">
               <Minus className="h-3.5 w-3.5" />
             </button>
             {zoom.scale > 1 ? (
-              <button type="button" onClick={zoom.resetZoom} className="rounded-full border border-th-border/80 bg-th-bg/95 p-1.5 text-th-text-m hover:bg-th-bg hover:text-th-text transition-colors" aria-label="Reset zoom">
+              <button type="button" onClick={zoom.resetZoom} className="map-zoom" aria-label="Reset zoom">
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
             ) : null}

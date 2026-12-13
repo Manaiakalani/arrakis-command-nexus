@@ -73,7 +73,7 @@ dune-muted:      #94a3b8     Subdued text
 
 - **Font family:** Inter (variable), system-ui fallback
 - **Headings:** `text-2xl font-semibold text-th-text` (page title). The shell already renders the server name as the document `h1`; page titles should be `h2`.
-- **Section labels:** `.section-title` uses medium-size sentence case with `text-sm font-semibold text-th-accent`. Prefer a real heading over an eyebrow when the heading can carry the meaning.
+- **Section headings** use a single descriptive heading with `text-lg` or `text-xl`. Keep supporting information below it.
 - **Body:** `text-sm text-th-text-s`
 - **Muted:** `text-sm text-th-text-m`
 
@@ -145,26 +145,22 @@ Reserve the illustrated horizon for the server summary. Keep labels and numbers 
 ### Scrollbars
 Thin overlay bars (`8px`, transparent track). Thumb is invisible until the overflowing surface is hovered or focused so Windows does not paint a 16px classic bar over the glass chrome. Do not set `scrollbar-gutter: stable` — it reserves a dead strip even when the thumb is hidden.
 
-### Page Structure
+### Page structure
+
+Use `px-gutter` on the shell, `space-y-section` or `gap-section` between groups and `p-panel` within panels. Header, body and footer rows use the same `px-panel` inset.
+
+| Width | Gutter | Section gap | Panel inset |
+| --- | --- | --- | --- |
+| Below 640px | 16px | 16px | 14px |
+| 640–1023px | 24px | 20px | 16px |
+| 1024px and up | 32px | 20px | 20px |
+
+Compact mode reduces panel insets and section gaps to 12px. Keep touch controls at least 44px square. Use the saved accent for selection and primary actions through `--th-accent`. Keep health and warning colors independent.
+
 ```tsx
-<div className="space-y-6">
-  {/* Header: icon + title + description + action button */}
-  <div className="flex items-center justify-between">
-    <div className="flex items-center gap-3">
-      <Icon className="h-7 w-7 text-amber-400" />
-      <div>
-        <h2 className="text-2xl font-semibold text-th-text">Page Title</h2>
-        <p className="text-sm text-th-text-m">Description</p>
-      </div>
-    </div>
-    <button className="...">Action</button>
-  </div>
-
-  {/* Summary cards (optional) */}
-  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">...</div>
-
-  {/* Main content */}
-  <div className="rounded-xl border border-sand-700/50 bg-sand-900/40">...</div>
+<div className="space-y-section">
+  <PageTitle title="Backups" hint="Create a snapshot before maintenance." />
+  <section className="glass-panel p-panel">...</section>
 </div>
 ```
 
@@ -279,3 +275,15 @@ Give each scrollable table wrapper a keyboard stop, region role and task-specifi
 - Color is never the only indicator of state (always paired with text or icons)
 - Form inputs have associated labels
 - Error boundaries catch and display render failures gracefully
+
+## 11. Dashboard interaction and regression checks
+
+Use Ctrl+K or ⌘K to open page search. Up and Down move between results, and Enter opens the focused link. Keep destructive actions in their own confirmation dialogs. Keep the recipient visible when reviewing a grant. Saved presets may contain a name, template IDs and quantities. Never include account or delivery identifiers.
+
+Keep the header and main content aligned. Default gutter, panel inset and top spacing measure 16/14/16px at 320px, 24/16/20px at 768px and 32/20/20px at 1440px. Use the existing CSS tokens in compact mode. Table headers stay visible within their scroll area. Preserve the semantic table when adapting rows for phones.
+
+From `dashboard/frontend`, use the populated read-only preview described in [UI-REVIEW.md](UI-REVIEW.md). Point `PLAYWRIGHT_BASE_URL` at its production build.
+
+- Run `DASHBOARD_PREVIEW=1 npx playwright test --project=chromium --workers=2` for route checks, workflows and performance. Inspect the render-budget attachment for the longest main-thread task. Time varies with machine load, so it is diagnostic only.
+- Run `npm run test:visual` with Chrome on macOS for the committed reference images. The preview defaults to port 18082. Each component is captured at 375px and 1440px in dark mode and 820px in light mode, at device scale 1. Each comparison allows 0.1% differing pixels at a per-pixel threshold of 0.12. Rendering varies across platforms, so these comparisons are separate from Linux CI.
+- Inspect failures in `test-results/visual`. After approving an intentional change, regenerate just the relevant examples with a command such as `npm run test:visual -- --grep 'quick grants' --update-snapshots`. Review the PNG changes before committing them.

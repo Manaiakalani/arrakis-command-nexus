@@ -72,7 +72,7 @@ export function ShutdownPanel() {
   const isRunning = polling || (phase !== 'idle' && phase !== 'ready_for_host_shutdown' && phase !== 'error');
 
   return (
-    <section className="glass-panel p-5 sm:p-6 space-y-4">
+    <section className="glass-panel p-panel sm:p-6 space-y-4">
       <div className="flex items-start gap-3">
         <Power className="h-5 w-5 text-rose-400 mt-0.5" aria-hidden />
         <div className="space-y-1">
@@ -130,7 +130,7 @@ export function ShutdownPanel() {
       </div>
 
       {phase === 'ready_for_host_shutdown' && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100">
           <p className="font-semibold">Phase 1 complete.</p>
           <p>
             Now SSH to the host and run:{' '}

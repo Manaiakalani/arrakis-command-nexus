@@ -1,6 +1,6 @@
 /** Generated from characters/page.tsx grant buttons. Edit this file, not the JSX grids. */
 
-export type GrantItemRef = { templateId: string; quantity: number };
+export type GrantItemRef = { templateId: string; quantity: number; requestId?: string };
 
 /** Repeat a non-stacking part as separate item rows (ornithopter wings, carrier hulls). */
 export function copies(templateId: string, count: number): GrantItemRef[] {

@@ -47,17 +47,22 @@ function writeSidebarCollapsed(next: boolean) {
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const collapsed = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
-  const [role, setRole] = useState("legacy");
+  const [role, setRole] = useState("pending");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [lastSync, setLastSync] = useState<Date | null>(null);
   const sseOpenRef = useRef(false);
-  const { data: overview, error: overviewError, mutate: overviewMutate } = useSWR(
+  const { data: overview, error: overviewError, isValidating, mutate: overviewMutate } = useSWR(
     'api/overview',
     () => apiClient.getOverview(),
     // Keep a reconciliation timer alive even when SSE is open. A zero
     // interval stops SWR scheduling and ref changes cannot restart it.
-    { refreshInterval: () => (sseOpenRef.current ? 60_000 : 30_000) },
+    {
+      refreshInterval: () => (sseOpenRef.current ? 60_000 : 30_000),
+      onSuccess: () => setLastSync(new Date()),
+    },
   );
   const { data: version } = useApiSWR('api/version', () => apiClient.getVersion(), { refreshInterval: 60_000 });
+  const { data: appearance } = useSWR('api/settings/appearance', () => apiClient.getSettingsSection('appearance'));
   const mainRef = useRef<HTMLDivElement>(null);
 
   const handleSSEUpdate = useCallback(
@@ -89,6 +94,17 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
+        event.preventDefault();
+        if (window.matchMedia('(min-width: 64rem)').matches) writeSidebarCollapsed(false);
+        else setMobileOpen(true);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const field = document.getElementById('page-finder') as HTMLInputElement | null;
+          field?.focus();
+          field?.select();
+        }));
+        return;
+      }
       if (event.key !== '[' || document.querySelector('dialog[open]') || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
@@ -157,7 +173,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         : 'border-th-border/80 bg-th-surface-s/70 text-th-text-s';
 
   return (
-    <div className="relative min-h-screen bg-th-bg-s text-th-text">
+    <div data-accent={String(appearance?.accentColor ?? 'amber')} className="relative min-h-screen bg-th-bg-s text-th-text">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[70] focus:rounded-xl focus:bg-th-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-th-text focus:shadow-lg"
@@ -170,12 +186,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           mobileOpen={mobileOpen}
           onClose={closeMobile}
           onToggle={toggleSidebar}
-          status={overviewError ? undefined : overview?.status.status}
           version={version}
           closeRef={sidebarCloseRef}
         />
-        <div ref={mainRef} data-shell-main="" className={cn('flex min-h-screen min-w-0 max-w-full flex-1 flex-col overflow-x-clip', collapsed ? 'lg:ml-[4.5rem]' : 'lg:ml-[17rem]')}>
-          <header className="sticky top-0 z-30 max-w-full border-b border-th-border-m bg-th-bg px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 sm:px-6 sm:pb-3 lg:px-8 xl:flex xl:items-center xl:gap-6">
+        <div ref={mainRef} data-shell-main="" data-compact={appearance?.compactMode === true} className={cn('flex min-h-screen min-w-0 max-w-full flex-1 flex-col overflow-x-clip', collapsed ? 'lg:ml-[4.5rem]' : 'lg:ml-[17rem]')}>
+          <header className="sticky top-0 z-30 max-w-full border-b border-th-border-m bg-th-bg px-gutter pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:py-3 sm:pt-[max(0.75rem,env(safe-area-inset-top))] xl:flex xl:items-center xl:gap-5">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3 xl:contents">
               <button
                 ref={menuButtonRef}
@@ -201,7 +216,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               role="region"
               aria-label="Cluster status"
               tabIndex={0}
-              className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto overscroll-x-contain sm:gap-4 sm:flex-wrap sm:overflow-visible xl:flex-nowrap xl:overflow-x-auto"
+              className="mt-1 flex min-w-0 max-w-full items-center gap-2 overflow-x-auto xl:mt-0 overscroll-x-contain sm:gap-4 sm:flex-wrap sm:overflow-visible xl:flex-nowrap xl:overflow-x-auto"
             >
               <div className="flex shrink-0 items-center gap-1.5" data-testid="header-cluster">
                 <div className="header-chip">
@@ -246,9 +261,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           </header>
-          <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 scroll-mt-36 px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8"><Role.Provider value={role}>
+          <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 scroll-mt-36 px-gutter pt-section pb-[max(2rem,env(safe-area-inset-bottom))]"><Role.Provider value={role}>
             {(role === 'viewer' || role === 'editor') && <p className="mb-4 rounded-xl border border-th-border-m p-3 text-sm">{role === 'viewer' ? 'Viewer · Read-only access' : 'Editor · Service controls and access management require an operator.'}</p>}
-            {overviewError && <p className="mb-4 text-sm" role="status">Connection interrupted. Showing the last available data. <button className="underline" onClick={() => void overviewMutate()}>Reconnect</button></p>}
+            {overviewError && <p className="mb-4 text-sm" role="status">Connection interrupted. {lastSync ? <time dateTime={lastSync.toISOString()}>Last refreshed at {lastSync.toLocaleTimeString()}.</time> : 'Waiting for the first successful refresh.'} <button className="underline" onClick={() => void overviewMutate()} disabled={isValidating}>{isValidating ? 'Reconnecting…' : 'Reconnect'}</button></p>}
             {children}</Role.Provider></main>
         </div>
       </div>

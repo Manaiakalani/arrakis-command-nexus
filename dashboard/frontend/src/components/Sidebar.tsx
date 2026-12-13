@@ -25,15 +25,15 @@ import {
   Terminal,
   UserCog,
   Users,
-  Worm,
+  ChevronDown,
   Search,
   ExternalLink,
   X,
 } from 'lucide-react';
 
+import { usePreference } from '@/hooks/usePreference';
 import { cn } from '@/lib/utils';
-import { asDisplayHealth, healthDotClass, healthLabel } from '@/lib/health';
-import type { HealthState, SystemVersion } from '@/lib/types';
+import type { SystemVersion } from '@/lib/types';
 
 const navigationSections = [
   {
@@ -41,7 +41,7 @@ const navigationSections = [
     items: [
       { href: '/', label: 'Overview', icon: Home, keywords: 'dashboard home health' },
       { href: '/maps', label: 'Maps', icon: Map, keywords: 'fleet restart shards' },
-      { href: '/system', label: 'System', icon: Cpu, keywords: 'cpu disk usage memory metrics uptime shutdown' },
+      { href: '/system', label: 'System', icon: Cpu, keywords: 'cpu disk usage memory metrics uptime shutdown restart server power' },
       { href: '/logs', label: 'Logs', icon: Terminal, keywords: 'stream console' },
       { href: '/watchdog', label: 'Watchdog', icon: ShieldAlert, keywords: 'crashes incidents restart' },
     ],
@@ -50,7 +50,7 @@ const navigationSections = [
     header: 'Community',
     items: [
       { href: '/players', label: 'Players', icon: Users, keywords: 'online ban history allowlist teleport' },
-      { href: '/characters', label: 'Characters', icon: UserCog, keywords: 'items grant stats' },
+      { href: '/characters', label: 'Characters', icon: UserCog, keywords: 'spawn spawnable items give grant resources inventory stats health character' },
       { href: '/moderation', label: 'Moderation', icon: Shield, keywords: 'spam chat guard' },
       { href: '/economy', label: 'Economy', icon: Coins, keywords: 'alerts solari' },
       { href: '/announcements', label: 'Announcements', icon: Megaphone, keywords: 'messages broadcast schedule' },
@@ -60,7 +60,7 @@ const navigationSections = [
   {
     header: 'Server',
     items: [
-      { href: '/backups', label: 'Backups', icon: Database, keywords: 'restore recovery snapshots schedule' },
+      { href: '/backups', label: 'Backups', icon: Database, keywords: 'create backup restore recovery snapshots schedule' },
       { href: '/updates', label: 'Updates', icon: Download, keywords: 'steam rollback version' },
       { href: '/resources', label: 'Resource limits', icon: Gauge, keywords: 'resources cpu ram memory caps' },
       { href: '/game-settings', label: 'Game settings', icon: SlidersHorizontal, keywords: 'gameplay' },
@@ -82,25 +82,26 @@ interface SidebarProps {
   mobileOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
-  status?: HealthState;
   version?: SystemVersion;
   closeRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
-export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, version, closeRef }: SidebarProps) {
+export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, closeRef }: SidebarProps) {
   const pathname = usePathname();
   const asideRef = useRef<HTMLElement>(null);
   const environmentLabel = version?.environment === 'beta' ? 'PTC' : 'Retail';
-  const clusterHealth = asDisplayHealth(status);
   // Desktop collapse must not strip labels from the phone drawer.
   const compact = collapsed && !mobileOpen;
+  const [folded, setFolded] = usePreference<string[]>('navigation-folded', []);
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const term = compact ? '' : query.trim().toLowerCase();
   const sections = navigationSections.map((section) => ({
     ...section,
-    items: section.items.filter(({ label, keywords }) =>
-      [label, keywords, section.header].join(' ').toLowerCase().includes(term)),
+    items: section.items.filter(({ label, keywords }) => {
+      const text = [label, keywords, section.header].join(' ').toLowerCase();
+      return term.split(/\s+/).every(word => text.includes(word));
+    }),
   })).filter((section) => section.items.length);
 
   function leaveNavigation() {
@@ -171,18 +172,13 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
             'flex min-w-0 items-center overflow-hidden',
             compact ? 'justify-center p-2' : 'min-w-0 flex-1 gap-3 px-2',
           )}>
-            <div className={cn(
-              'relative flex shrink-0 items-center justify-center text-th-accent',
-              compact ? 'h-9 w-9' : 'h-10 w-10',
-            )}>
-              <Worm className="size-5" aria-hidden="true" />
-              <span
-                data-testid="cluster-health"
-                className={cn('absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-th-bg', healthDotClass[clusterHealth])}
-                aria-label={`Cluster ${healthLabel[clusterHealth]}`}
-                role="img"
-              />
-            </div>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'shrink-0 rounded-[25%] bg-[url(/arrakis-worm.svg)] bg-contain bg-no-repeat',
+                compact ? 'size-9' : 'size-10',
+              )}
+            />
             {!compact && (
               <div className="min-w-0 overflow-hidden">
                 <p className="truncate text-lg font-semibold leading-tight text-th-text">Arrakis</p>
@@ -218,14 +214,16 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
         </div>
 
         {!compact && (
-          <div className="relative mx-4 mt-4">
+          <div className="relative mx-4 mt-3">
             <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-th-text-m" aria-hidden="true" />
             <input
               ref={search}
+              id="page-finder"
+              aria-keyshortcuts="Control+k Meta+k"
               aria-label="Find a page"
-              placeholder="Find a page…"
+              placeholder="Find a task…"
               value={query}
-              className="h-11 w-full rounded-lg border border-th-border bg-th-surface-s pl-9 pr-10 text-sm placeholder:text-th-text-m"
+              className="h-11 w-full rounded-lg border border-th-border bg-th-surface-s pl-9 pr-16 text-sm placeholder:text-th-text-m"
               onChange={(event) => {
                 setQuery(event.target.value);
                 asideRef.current?.querySelector('nav')?.scrollTo(0, 0);
@@ -235,11 +233,16 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
                   event.stopPropagation();
                   setQuery('');
                 }
+                if (event.key === 'ArrowDown' && term) {
+                  event.preventDefault();
+                  asideRef.current?.querySelector<HTMLAnchorElement>('nav a')?.focus();
+                }
                 if (event.key === 'Enter' && term && !event.nativeEvent.isComposing) {
                   asideRef.current?.querySelector<HTMLAnchorElement>('nav a')?.click();
                 }
               }}
             />
+            {!query && <kbd aria-hidden className="pointer-events-none absolute right-2 top-3 hidden text-xs text-th-text-m lg:block">⌘/Ctrl K</kbd>}
             {query && (
               <button type="button" aria-label="Clear search" className="absolute right-0 top-0 grid size-11 place-items-center"
                 onClick={() => { setQuery(''); search.current?.focus(); }}>
@@ -249,24 +252,41 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
           </div>
         )}
 
-        <nav className="mx-2 mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3" aria-label="Dashboard">
+        <nav className="mx-2 mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3" aria-label="Dashboard"
+          onKeyDown={event => {
+            if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+            const items = Array.from(event.currentTarget.querySelectorAll('a'));
+            const index = items.indexOf(event.target as HTMLAnchorElement);
+            if (index === -1) return;
+            event.preventDefault();
+            if (index === 0 && event.key === 'ArrowUp' && search.current) search.current.focus();
+            else items[(index + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length]?.focus();
+          }}>
           {sections.length === 0 && <p role="status" className="px-2 py-5 text-sm text-th-text-m">No matching pages. Try a task like “restore” or “ban”.</p>}
-          {sections.map(({ header, items }) => (
-            <div key={header} className={compact ? 'mt-2 border-b border-th-border-m pb-2' : 'mt-4'}>
-              {!compact && <p className="mb-1 px-3 text-xs font-medium text-th-text-m">{header}</p>}
-              {items.map(({ href, label, icon: Icon }) => (
+          {sections.map(({ header, items }) => {
+            const hidden = !compact && !term && folded.includes(header);
+            return (
+            <div key={header} className={compact ? 'mt-2 border-b border-th-border-m pb-2' : 'mt-1'}>
+              {!compact && (term ? <p className="px-3 py-2 text-xs text-th-text-m">{header}</p> :
+                <button type="button" aria-expanded={!hidden}
+                  className="dune-focus flex min-h-11 pointer-fine:min-h-9 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold text-th-text-m hover:text-th-text"
+                  onClick={() => setFolded(hidden ? folded.filter(name => name !== header) : [...folded, header])}>
+                  {header}
+                  <ChevronDown aria-hidden className={cn('size-3.5', hidden && '-rotate-90')} />
+                </button>)}
+              {!hidden && items.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
-                  href={href}
+                  href={href === '/characters' && /grant|spawn|give|items/.test(term) ? '/characters#choose-recipient' : href}
                   onClick={leaveNavigation}
                   title={compact ? label : undefined}
                   aria-current={pathname === href ? 'page' : undefined}
                   target={href === '/public' ? '_blank' : undefined}
                   rel={href === '/public' ? 'noreferrer' : undefined}
                   className={cn(
-                    'flex min-h-11 items-center rounded-lg text-sm font-medium transition-colors',
+                    'flex min-h-11 items-center rounded-lg text-sm font-medium transition-colors lg:pointer-fine:min-h-9',
                     compact ? 'justify-center' : 'gap-3 px-3',
-                    pathname === href ? 'bg-amber-500/15 text-th-accent' : 'text-th-text-s hover:bg-th-surface-s hover:text-th-text',
+                    pathname === href ? 'bg-th-accent/15 text-th-accent font-semibold' : 'text-th-text-s hover:bg-th-surface-s hover:text-th-text',
                   )}
                 >
                   <Icon aria-hidden="true" className="size-[1.125rem] shrink-0" />
@@ -275,7 +295,8 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
                 </Link>
               ))}
             </div>
-          ))}
+            );
+          })}
         </nav>
         <div className="mx-3 border-t border-th-border-m py-2">
           {!compact && version && (

@@ -339,7 +339,7 @@ export default function GameSettingsPage() {
 
   if (config.error) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-section">
         <PageTitle title="Game Settings" />
         <ApiError title="Unable to load game settings" error={config.error} onRetry={config.refetch} />
       </div>
@@ -349,7 +349,7 @@ export default function GameSettingsPage() {
   const visibleFieldCount = groupedSections.reduce((sum, section) => sum + section.fields.length, 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Game Settings" hint="Adjust gameplay rules here. For other server options, open the full configuration editor.">
         <Link href="/config" className="dune-button-muted">Open config files</Link>
       </PageTitle>
@@ -360,7 +360,7 @@ export default function GameSettingsPage() {
         <button key={fieldKey(field)} className="dune-button-muted" onClick={() => { search(''); jumpToSection(section.id); }}>{section.title} · {field.label}</button>)}</div>}
       <nav
         aria-label="Game settings sections"
-        className="flex flex-wrap gap-2 border-b border-th-border-m pb-3 xl:sticky xl:top-20 xl:z-20 xl:bg-th-bg xl:pt-2"
+        className="grid grid-cols-2 gap-2 border-b border-th-border-m pb-3 sm:flex sm:flex-wrap xl:sticky xl:top-20 xl:z-20 xl:bg-th-bg xl:pt-2"
       >
         {groupedSections.map((section) => {
           const Icon = section.icon;
@@ -374,14 +374,14 @@ export default function GameSettingsPage() {
               aria-controls={section.id}
               onClick={() => jumpToSection(section.id)}
               className={cn(
-                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors dune-focus',
+                'inline-flex min-h-11 min-w-0 flex-wrap items-center gap-1 rounded-xl border px-2 py-1 text-left text-sm font-medium transition-colors dune-focus sm:gap-2 sm:px-3',
                 selected
-                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                  ? 'border-th-accent/50 bg-th-accent/10 text-th-accent'
                   : 'border-transparent text-th-text-m hover:border-th-border hover:bg-th-surface-s/70 hover:text-th-text',
               )}
             >
-              <Icon className="h-4 w-4" />
-              <span>{section.title}</span>
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1 wrap-anywhere sm:flex-auto">{section.title}</span>
               {dirtyCount > 0 ? (
                 <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-200">
                   Unsaved changes
@@ -441,7 +441,7 @@ function SettingsSection({
         type="button"
         onClick={onToggle}
         aria-expanded={isOpen}
-        className="flex w-full items-start justify-between gap-4 p-5 text-left transition-colors hover:bg-th-surface-s/50 dune-focus"
+        className="flex w-full items-start justify-between gap-4 p-panel text-left transition-colors hover:bg-th-surface-s/50 dune-focus"
       >
         <div className="flex items-start gap-4">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-300">
@@ -463,7 +463,7 @@ function SettingsSection({
       </button>
 
       {isOpen ? (
-        <div className="border-t border-th-border-m/70 p-4 sm:p-5">
+        <div className="border-t border-th-border-m/70 p-panel">
           {section.fields.length === 0 ? (
             <p className="rounded-2xl border border-th-border/70 bg-th-surface-s/50 px-4 py-3 text-sm text-th-text-m">
               No matching settings are present in {GAME_CONFIG}; unknown or unavailable keys are skipped.
@@ -571,8 +571,8 @@ function SettingRow({ field, value, onChange }: { field: ConfigField; value: Dra
 
 function GameSettingsSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="glass-panel p-5 space-y-3">
+    <div className="space-y-section">
+      <div className="glass-panel p-panel space-y-3">
         <Skeleton className="h-3 w-44" />
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-4 w-full max-w-3xl" />
@@ -581,7 +581,7 @@ function GameSettingsSkeleton() {
         {Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-10 w-36 rounded-xl" />)}
       </div>
       {Array.from({ length: 3 }).map((_, index) => (
-        <div key={index} className="glass-panel p-5 space-y-4">
+        <div key={index} className="glass-panel p-panel space-y-4">
           <Skeleton className="h-8 w-56" />
           <Skeleton className="h-20 w-full rounded-2xl" />
         </div>

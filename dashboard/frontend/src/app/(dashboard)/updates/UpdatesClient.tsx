@@ -337,10 +337,10 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Server updates" hint="Check the installed build and manage automatic updates." />
       {/* Status Card */}
-      <div className="glass-panel p-5">
+      <div className="glass-panel p-panel">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><RefreshCw aria-hidden="true" className="h-5 w-5 text-amber-800 dark:text-amber-300" /> Update Status</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -506,7 +506,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
       </div>
 
       {/* Steam Account Settings */}
-      <div className="glass-panel p-5">
+      <div className="glass-panel p-panel">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text">
@@ -609,7 +609,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
       </div>
 
       {/* Auto-Update Settings */}
-      <div className="glass-panel p-5">
+      <div className="glass-panel p-panel">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
           <div>
             <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><Settings2 aria-hidden="true" className="h-5 w-5 text-amber-800 dark:text-amber-300" /> Automatic Updates</h2>
@@ -631,8 +631,9 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
               else void toggleAutoUpdate();
             }}
             disabled={!operate || loading || !status}
+            aria-pressed={!!status?.auto_update_enabled}
             className={cn(
-              'flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors',
+              'flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors',
               status?.auto_update_enabled
                 ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
                 : 'border-th-border bg-th-surface/40 text-th-text-m hover:bg-th-surface'
@@ -650,7 +651,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
       <UpdateInstructions hostInfo={hostInfo} />
 
       {/* Update Notifications */}
-      <div className="glass-panel p-5">
+      <div className="glass-panel p-panel">
         <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><Bell aria-hidden="true" className="h-5 w-5 text-amber-800 dark:text-amber-300" /> Update Notifications</h2>
         <p className="mt-2 text-sm text-th-text-m">
           Configure Discord webhooks in the{' '}
@@ -663,7 +664,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
       </div>
 
       {/* Technical Details */}
-      <details className="glass-panel p-5">
+      <details className="glass-panel p-panel">
         <summary className="cursor-pointer text-lg font-semibold text-th-text hover:text-amber-600">
           Technical Details
         </summary>

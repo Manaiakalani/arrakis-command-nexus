@@ -81,7 +81,7 @@ export function MfaPanel() {
   };
 
   return (
-    <div className="mt-6 border-t border-th-border-m/80 pt-5">
+    <div className="mt-6 border-t border-th-border-m/80 pt-panel">
       <div className="mb-3 flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-th-text-m" aria-hidden="true" />
         <h4 className="min-w-0 break-all text-sm font-semibold text-th-text">

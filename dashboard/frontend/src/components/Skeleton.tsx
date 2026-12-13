@@ -19,7 +19,7 @@ export function Skeleton({ className }: SkeletonProps) {
 
 export function CardSkeleton() {
   return (
-    <div className="glass-panel p-5 space-y-3">
+    <div className="glass-panel p-panel space-y-3">
       <Skeleton className="h-4 w-24" />
       <Skeleton className="h-8 w-16" />
       <Skeleton className="h-3 w-32" />
@@ -30,11 +30,11 @@ export function CardSkeleton() {
 export function TableSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div className="glass-panel overflow-hidden">
-      <div className="border-b border-th-border/50 px-5 py-3">
+      <div className="border-b border-th-border/50 px-panel py-3">
         <Skeleton className="h-4 w-40" />
       </div>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="flex items-center gap-4 border-b border-th-border-m/50 px-5 py-3">
+        <div key={i} className="flex items-center gap-4 border-b border-th-border-m/50 px-panel py-3">
           <Skeleton className="h-4 w-4 rounded-full" />
           <Skeleton className="h-4 flex-1" />
           <Skeleton className="h-4 w-20" />
@@ -47,7 +47,7 @@ export function TableSkeleton({ rows = 5 }: { rows?: number }) {
 
 export function PageSkeleton() {
   return (
-    <div className="space-y-6" role="status">
+    <div className="space-y-section" role="status">
       <span className="sr-only">Loading page…</span>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-2">
@@ -69,7 +69,7 @@ export function PageSkeleton() {
 
 export function MapCardSkeleton() {
   return (
-    <div className="glass-panel p-5 space-y-4">
+    <div className="glass-panel p-panel space-y-4">
       <div className="flex items-center justify-between">
         <div className="space-y-2">
           <Skeleton className="h-6 w-48" />

@@ -203,9 +203,9 @@ export default function PlayersPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-3xl font-semibold tracking-tight">Players</h2>
-      <div className="flex flex-wrap gap-x-4 border-b border-th-border" role="group" aria-label="Player lists">
+    <div className="space-y-section">
+      <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Players</h2>
+      <div className="flex flex-wrap justify-between gap-x-2 border-b border-th-border sm:justify-start sm:gap-x-4" role="group" aria-label="Player lists">
         {tabs.map((tab) => (
           <button
             key={tab}
@@ -254,7 +254,7 @@ export default function PlayersPage() {
               <button type="button" onClick={() => setSelectedSteamIds(new Set())} className="dune-button-muted text-sm">Clear</button>
             </div>
           )}
-          {!players.error && <PlayerTable players={players.data ?? []} onBan={setSelectedPlayer} onKick={setPendingKick} selectedSteamIds={selectedSteamIds} onToggleSelect={togglePlayerSelection} />}
+          {!players.error && <PlayerTable positions={playerPositions.data} players={players.data ?? []} onBan={setSelectedPlayer} onKick={setPendingKick} selectedSteamIds={selectedSteamIds} onToggleSelect={togglePlayerSelection} />}
           <ApiError title="Couldn’t refresh player positions" error={playerPositions.error} onRetry={playerPositions.refetch} />
           <HaggaBasinMap players={playerPositions.data ?? []} refreshIntervalMs={0} />
           <PlayerHeatmap players={playerPositions.data ?? []} refreshIntervalMs={0} />
@@ -263,10 +263,9 @@ export default function PlayersPage() {
 
       {activeTab === 'banned' && !bans.loading && !bans.error ? (
         <div className="glass-panel overflow-hidden">
-          <div className="flex flex-col gap-3 border-b border-th-border-m/80 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 border-b border-th-border-m/80 p-panel sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="section-title">Enforcement</p>
-              <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Shield aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Banned Players</h2>
+              <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Shield aria-hidden="true" className="h-5 w-5 text-th-accent" /> Banned Players</h2>
             </div>
             {selectedBanIds.size > 0 && (
               <button type="button" disabled={!edit} onClick={() => void handleBulkUnban()} className="dune-button text-sm">
@@ -276,13 +275,13 @@ export default function PlayersPage() {
           </div>
           <div className="divide-y divide-th-border-m/80">
             {(bans.data ?? []).map((entry) => (
-              <div key={entry.steamId} className="flex flex-col gap-3 p-5 lg:flex-row lg:items-center lg:justify-between">
+              <div key={entry.steamId} className="flex flex-col gap-3 p-panel lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-center gap-3">
                   <input
                     type="checkbox"
                     checked={selectedBanIds.has(entry.steamId)}
                     onChange={() => toggleBanSelection(entry.steamId)}
-                    className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500"
+                    className="h-4 w-4 rounded border-th-border bg-th-surface accent-th-accent"
                     aria-label={`Select ${entry.playerName ?? entry.steamId}`}
                   />
                   <div>
@@ -296,17 +295,16 @@ export default function PlayersPage() {
                 </button>
               </div>
             ))}
-            {(bans.data ?? []).length === 0 ? <div className="p-10 text-center text-th-text-m">No banned players.</div> : null}
+            {(bans.data ?? []).length === 0 ? <div className="px-panel py-7 sm:py-9 text-center text-th-text-m">No banned players.</div> : null}
           </div>
         </div>
       ) : null}
 
       {activeTab === 'history' && !connections.loading && !connections.error ? (
         <div className="glass-panel overflow-hidden">
-          <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-panel lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="section-title">Intelligence</p>
-              <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><History aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Connection History</h2>
+              <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><History aria-hidden="true" className="h-5 w-5 text-th-accent" /> Connection History</h2>
               <p className="mt-2 text-sm text-th-text-m">A log of player connect and disconnect events on your server.</p>
             </div>
             <div className="flex items-center gap-2">
@@ -320,7 +318,7 @@ export default function PlayersPage() {
           </div>
           <div className="min-w-0 overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-th-surface-s/50 text-xs uppercase tracking-[0.2em] text-th-text-m">
+              <thead className="bg-th-surface-s/50 text-xs tracking-wide text-th-text-m">
                 <tr>
                   <th className="px-4 py-3 font-medium">Time</th>
                   <th className="px-4 py-3 font-medium">Event</th>
@@ -353,16 +351,15 @@ export default function PlayersPage() {
             </table>
           </div>
           {(connections.data ?? []).length === 0 ? (
-            <p className="px-5 py-10 text-center text-th-text-m">No connection events recorded yet. Events are tracked automatically when players join or leave.</p>
+            <p className="px-panel py-7 sm:py-9 text-center text-th-text-m">No connection events recorded yet. Events are tracked automatically when players join or leave.</p>
           ) : null}
         </div>
       ) : null}
 
       {activeTab === 'allowlist' && !allowlist.loading && !allowlist.error ? (
-        <div className="space-y-6">
-          <div className="glass-panel p-5">
-            <p className="section-title">Access control</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><UserCheck aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Allowlist</h2>
+        <div className="space-y-section">
+          <div className="glass-panel p-panel">
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><UserCheck aria-hidden="true" className="h-5 w-5 text-th-accent" /> Allowlist</h2>
             <p className="mt-2 text-sm text-th-text-m">A dashboard-maintained roster of approved Steam IDs for moderation and automation. Connection enforcement is configured on the game server itself.</p>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex-1">
@@ -394,13 +391,13 @@ export default function PlayersPage() {
           </div>
 
           <div className="glass-panel overflow-hidden">
-            <div className="flex items-center justify-between border-b border-th-border-m/80 p-5">
-              <h3 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><Shield aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Allowlisted players</h3>
+            <div className="flex items-center justify-between border-b border-th-border-m/80 p-panel">
+              <h3 className="inline-flex items-center gap-2 text-lg font-semibold text-th-text"><Shield aria-hidden="true" className="h-5 w-5 text-th-accent" /> Allowlisted players</h3>
               <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-sm text-amber-700 dark:text-amber-200">{(allowlist.data ?? []).length}</span>
             </div>
             <div className="divide-y divide-th-border-m/80">
               {(allowlist.data ?? []).map((entry) => (
-                <div key={entry.steamId} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div key={entry.steamId} className="flex flex-col gap-3 p-panel sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="font-semibold text-th-text">{entry.playerName || entry.steamId}</p>
                     {entry.playerName ? <p className="mt-1 font-mono text-xs text-th-text-m">{entry.steamId}</p> : null}
@@ -412,7 +409,7 @@ export default function PlayersPage() {
                 </div>
               ))}
               {(allowlist.data ?? []).length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-3 p-10 text-center">
+                <div className="flex flex-col items-center justify-center gap-3 px-panel py-7 sm:py-9 text-center">
                   <ShieldAlert aria-hidden="true" className="h-8 w-8 text-th-text-m" />
                   <p className="text-th-text-m">The allowlist is empty. Add a Steam ID above to start your approved roster.</p>
                 </div>
@@ -424,7 +421,7 @@ export default function PlayersPage() {
 
       {selectedPlayer ? (
         <Modal labelledBy="ban-dialog-title" onCancel={() => setSelectedPlayer(null)}>
-          <div className="glass-panel w-[min(32rem,calc(100vw-2rem))] wrap-anywhere p-5 sm:p-6">
+          <div className="glass-panel w-[min(32rem,calc(100vw-2rem))] wrap-anywhere p-panel sm:p-6">
             <div className="flex items-center gap-3">
               <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-600 dark:text-amber-300"><Ban aria-hidden="true" className="h-5 w-5" /></div>
               <div>
@@ -486,7 +483,7 @@ export default function PlayersPage() {
 
 function PlayersPageSkeleton() {
   return (
-    <div className="space-y-6">
+    <div role="status" aria-label="Loading players" className="space-y-section">
       <div className="flex flex-wrap gap-2">
         {Array.from({ length: 4 }).map((_, index) => (
           <Skeleton key={index} className="h-10 w-24 rounded-full" />
@@ -494,7 +491,7 @@ function PlayersPageSkeleton() {
       </div>
       <TableSkeleton rows={6} />
       <div className="glass-panel overflow-hidden">
-        <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-panel lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-8 w-72" />

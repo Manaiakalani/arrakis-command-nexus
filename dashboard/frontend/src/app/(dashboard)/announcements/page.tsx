@@ -256,9 +256,9 @@ export default function AnnouncementsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="In-Game Announcements" hint="Send a message now or schedule a broadcast for later." />
-      <div className="glass-panel p-5">
+      <div className="glass-panel p-panel">
         <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
 
           <label className="block">
@@ -269,7 +269,7 @@ export default function AnnouncementsPage() {
               autoComplete="off"
               value={message}
               onChange={(event) => setMessage(event.target.value)}
-              placeholder="Attention, sleepers. Maintenance begins at sunset&#x2026;"
+              placeholder="Maintenance at sunset"
             />
           </label>
           <label className="block">
@@ -304,10 +304,9 @@ export default function AnnouncementsPage() {
       </div>
 
       <div className="glass-panel overflow-hidden">
-        <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-5 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-panel lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="section-title">Scheduled</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><CalendarClock aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Scheduled announcements</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><CalendarClock aria-hidden="true" className="h-5 w-5 text-th-accent" /> Scheduled announcements</h2>
             <p className="mt-2 text-sm text-th-text-m">Create one-time or recurring in-game announcements for maintenance windows, events, and reminders.</p>
           </div>
           <button type="button" className="dune-button-muted" onClick={() => void refreshScheduled()} disabled={scheduled.loading}>
@@ -315,7 +314,7 @@ export default function AnnouncementsPage() {
           </button>
         </div>
 
-        <div className="border-b border-th-border-m/80 p-5">
+        <div className="border-b border-th-border-m/80 p-panel">
           <div className="grid gap-4 xl:grid-cols-[2fr_1fr_220px]">
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-th-text">Message</span>
@@ -374,11 +373,11 @@ export default function AnnouncementsPage() {
           <table className="min-w-full divide-y divide-th-border-m/80 text-left text-sm">
             <thead className="bg-th-bg/40 text-th-text-m">
               <tr>
-                <th className="px-5 py-3 font-medium">Message</th>
-                <th className="px-5 py-3 font-medium">Schedule</th>
-                <th className="px-5 py-3 font-medium">Next run</th>
-                <th className="px-5 py-3 font-medium">Status</th>
-                <th className="px-5 py-3 font-medium text-right">Actions</th>
+                <th className="px-panel py-3 font-medium">Message</th>
+                <th className="px-panel py-3 font-medium">Schedule</th>
+                <th className="px-panel py-3 font-medium">Next run</th>
+                <th className="px-panel py-3 font-medium">Status</th>
+                <th className="px-panel py-3 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-th-border-m/80">
@@ -387,7 +386,7 @@ export default function AnnouncementsPage() {
                 const isEditing = editingId === entry.id;
                 return (
                   <tr key={entry.id} className="align-top text-th-text-s">
-                    <td className="px-5 py-4">
+                    <td className="px-panel py-3">
                       {isEditing ? (
                         <div className="space-y-2">
                           <input type="text" className="dune-input w-full text-sm" value={editMessage} onChange={(e) => setEditMessage(e.target.value)} placeholder="Message" />
@@ -400,7 +399,7 @@ export default function AnnouncementsPage() {
                         </div>
                       )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-panel py-3">
                       {isEditing ? (
                         entry.one_shot ? (
                           <input type="datetime-local" className="dune-input text-sm" value={editRunAt} onChange={(e) => setEditRunAt(e.target.value)} />
@@ -418,13 +417,13 @@ export default function AnnouncementsPage() {
                         </div>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-th-text-m">{formatDateTime(entry.next_run_at, entry.one_shot && !entry.enabled ? 'Completed' : 'Not scheduled')}</td>
-                    <td className="px-5 py-4">
-                      <span className="inline-flex rounded-full border border-th-border bg-th-surface-s px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-th-text">
+                    <td className="px-panel py-3 text-th-text-m">{formatDateTime(entry.next_run_at, entry.one_shot && !entry.enabled ? 'Completed' : 'Not scheduled')}</td>
+                    <td className="px-panel py-3">
+                      <span className="inline-flex rounded-full border border-th-border bg-th-surface-s px-3 py-1 text-xs font-semibold tracking-wide text-th-text">
                         {entry.enabled ? 'Enabled' : entry.one_shot && !entry.next_run_at ? 'Completed' : 'Disabled'}
                       </span>
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-panel py-3">
                       <div className="flex justify-end gap-2">
                         {isEditing ? (
                           <>
@@ -453,15 +452,14 @@ export default function AnnouncementsPage() {
           </table>
         </div>
 
-        {scheduled.error && <p role="alert" className="p-5 text-th-accent-danger">Couldn’t load scheduled announcements. Select Refresh to try again.</p>}
-        {!scheduled.error && !scheduled.loading && (scheduled.data ?? []).length === 0 ? <div className="p-10 text-center text-th-text-m">No scheduled announcements configured.</div> : null}
+        {scheduled.error && <p role="alert" className="p-panel text-th-accent-danger">Couldn’t load scheduled announcements. Select Refresh to try again.</p>}
+        {!scheduled.error && !scheduled.loading && (scheduled.data ?? []).length === 0 ? <div className="px-panel py-7 sm:py-9 text-center text-th-text-m">No scheduled announcements configured.</div> : null}
       </div>
 
       <div className="glass-panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-th-border-m/80 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-th-border-m/80 p-panel">
           <div>
-            <p className="section-title">Recent activity</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Clock3 aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Announcement history</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Clock3 aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Announcement history</h2>
           </div>
           <button type="button" className="dune-button-muted" onClick={() => void refreshHistory()} disabled={history.loading}>
             <RotateCcw aria-hidden="true" className="mr-2 h-4 w-4" /> Refresh
@@ -472,25 +470,25 @@ export default function AnnouncementsPage() {
           <table className="min-w-full divide-y divide-th-border-m/80 text-left text-sm">
             <thead className="bg-th-bg/40 text-th-text-m">
               <tr>
-                <th className="px-5 py-3 font-medium">Message</th>
-                <th className="px-5 py-3 font-medium">Sender</th>
-                <th className="px-5 py-3 font-medium">Time</th>
-                <th className="px-5 py-3 font-medium">Status</th>
+                <th className="px-panel py-3 font-medium">Message</th>
+                <th className="px-panel py-3 font-medium">Sender</th>
+                <th className="px-panel py-3 font-medium">Time</th>
+                <th className="px-panel py-3 font-medium">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-th-border-m/80">
               {(history.data ?? []).map((entry, index) => (
                 <tr key={`${entry.timestamp}-${index}`} className="align-top text-th-text-s">
-                  <td className="px-5 py-4">
+                  <td className="px-panel py-3">
                     <div className="max-w-2xl">
                       <p className="text-th-text">{entry.message}</p>
                       {entry.error ? <p className="mt-1 text-xs text-th-text-m">{entry.error}</p> : null}
                     </div>
                   </td>
-                  <td className="px-5 py-4 text-th-text-s">{entry.sender}</td>
-                  <td className="px-5 py-4 text-th-text-m">{formatDateTime(entry.timestamp, 'Unknown')}</td>
-                  <td className="px-5 py-4">
-                    <span className="inline-flex rounded-full border border-th-border bg-th-surface-s px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-th-text">
+                  <td className="px-panel py-3 text-th-text-s">{entry.sender}</td>
+                  <td className="px-panel py-3 text-th-text-m">{formatDateTime(entry.timestamp, 'Unknown')}</td>
+                  <td className="px-panel py-3">
+                    <span className="inline-flex rounded-full border border-th-border bg-th-surface-s px-3 py-1 text-xs font-semibold tracking-wide text-th-text">
                       {entry.status}
                     </span>
                   </td>
@@ -500,11 +498,11 @@ export default function AnnouncementsPage() {
           </table>
         </div>
 
-        {history.error && <p role="alert" className="p-5 text-th-accent-danger">Couldn’t load announcement history. Select Refresh to try again.</p>}
-        {!history.error && !history.loading && (history.data ?? []).length === 0 ? <div className="p-10 text-center text-th-text-m">No announcements have been sent yet.</div> : null}
+        {history.error && <p role="alert" className="p-panel text-th-accent-danger">Couldn’t load announcement history. Select Refresh to try again.</p>}
+        {!history.error && !history.loading && (history.data ?? []).length === 0 ? <div className="px-panel py-7 sm:py-9 text-center text-th-text-m">No announcements have been sent yet.</div> : null}
       </div>
 
-      <details className="glass-panel p-5">
+      <details className="glass-panel p-panel">
         <summary className="dune-focus cursor-pointer text-lg font-semibold">Words of Wisdom · Automatic broadcasts</summary>
         <div className="mt-5 grid gap-4 md:grid-cols-[1fr_1fr_auto]">
           <label className="block">
@@ -562,8 +560,8 @@ export default function AnnouncementsPage() {
 
 function AnnouncementsPageSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="glass-panel space-y-6 p-6">
+    <div className="space-y-section">
+      <div className="glass-panel space-y-section p-panel">
         <div className="flex items-center gap-3">
           <Skeleton className="h-11 w-11 rounded-2xl" />
           <div className="space-y-2">
@@ -586,7 +584,7 @@ function AnnouncementsPageSkeleton() {
           <Skeleton className="h-16 w-72 rounded-2xl" />
         </div>
       </div>
-      <div className="glass-panel space-y-5 p-5">
+      <div className="glass-panel space-y-5 p-panel">
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-2">
             <Skeleton className="h-3 w-24" />

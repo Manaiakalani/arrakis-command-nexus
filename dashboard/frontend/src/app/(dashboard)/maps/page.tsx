@@ -1,5 +1,6 @@
 'use client';
 
+import { usePreference } from '@/hooks/usePreference';
 import { useAccess } from '@/components/RoleAccess';
 
 import { Building2, Car, Info, MapPin, RefreshCcw, Square, Users } from 'lucide-react';
@@ -16,7 +17,7 @@ import { cn } from '@/lib/utils';
 
 const HaggaBasinMap = dynamic(() => import('@/components/HaggaBasinMap').then((mod) => mod.HaggaBasinMap), {
   ssr: false,
-  loading: () => <div className="h-[420px] animate-pulse rounded-3xl bg-th-surface/50" />,
+  loading: () => <div role="status" aria-label="Loading map" className="aspect-square min-h-[70dvh] animate-pulse rounded-xl bg-th-surface/50" />,
 });
 
 const MapCard = dynamic(() => import('@/components/MapCard').then((mod) => mod.MapCard), {
@@ -92,21 +93,24 @@ export default function MapsPage() {
     }
   }
 
+  const [fleetFirst, setFleetFirst] = usePreference<boolean>('fleet-first', false);
   const running = maps.filter(map => map.status === 'running');
   if (error && !maps.length) return <ApiError title="Couldn’t load maps" error={error} onRetry={refetch} />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <ApiError title="Couldn’t refresh maps" error={error} onRetry={refetch} />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-semibold tracking-tight">Map fleet</h2>
-          <p className="mt-2 text-sm text-th-text-s">
+          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Map fleet</h2>
+          <p className="mt-1 text-sm text-th-text-s">
             {loading ? 'Checking maps…' : `${running.length} of ${maps.length} running`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a className="dune-button gap-2" href="#basin"><MapPin aria-hidden="true" className="size-4" />Hagga Basin</a>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <button className="dune-button col-span-2 gap-2 xl:hidden" onClick={() => setFleetFirst(!fleetFirst)}>
+            <MapPin aria-hidden="true" className="size-4" />{fleetFirst ? 'Show map first' : 'Show fleet first'}
+          </button>
           <button type="button" disabled={!operate || busy || !running.length} onClick={() => setPendingBulk('restart')} className="dune-button-muted gap-2">
             <RefreshCcw aria-hidden="true" className="size-4" /> Restart all
           </button>
@@ -115,36 +119,48 @@ export default function MapsPage() {
           </button>
         </div>
       </div>
-      {maps.length > 0 && (
-        <div className="glass-panel p-5 text-sm">
-          <div className="flex flex-wrap justify-between gap-2">
-            <span className="font-medium">Fleet memory</span>
-            <span className="tabular-nums text-th-text-s">{Math.round(totals.used)} / {Math.round(totals.limit)} MB ({totals.percent}%)</span>
-          </div>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-th-border/60">
-            <div className={cn('h-full rounded-full', totals.percent >= 85 ? 'bg-th-accent-danger' : 'bg-th-accent')} style={{ width: Math.min(totals.percent, 100) + '%' }} />
+      <div className="grid items-start gap-section xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className={cn('min-w-0', fleetFirst && 'order-2 xl:order-none')}>
+          <div id="basin" className="scroll-mt-36">
+            <ApiError error={positionsError} title="Player positions unavailable" />
+            <HaggaBasinMap players={players} refreshIntervalMs={0} />
           </div>
         </div>
-      )}
-      {!loading && !maps.length && <p role="status">No maps configured. See Adding maps below.</p>}
-      <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
-        {loading && maps.length === 0 ? (
-          <>
-            <MapCardSkeleton />
-            <MapCardSkeleton />
-          </>
-        ) : (
-          maps.map((map) => (
-            <MapCard key={map.name} map={map} busy={!operate || busy} onBackup={handleBackup}
-              onAction={(name, action) => action === 'start' ? handleAction(name, action) : setSingle({ name, action })} />
-          ))
-        )}
-      </div>
+        <div id="fleet" className="min-w-0 scroll-mt-36 space-y-section">
+          {loading && !maps.length && <div className="glass-panel h-20 animate-pulse" role="status" aria-label="Checking fleet memory" />}
+          {maps.length > 0 && (
+            <div className="glass-panel p-panel text-sm">
+              <div className="flex flex-wrap justify-between gap-2">
+                <span className="font-medium">Fleet memory</span>
+                <span className="tabular-nums text-th-text-s">{Math.round(totals.used)} / {Math.round(totals.limit)} MB ({totals.percent}%)</span>
+              </div>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-th-border/60">
+                <div className={cn('h-full rounded-full', totals.percent >= 85 ? 'bg-th-accent-danger' : 'bg-th-accent')} style={{ width: Math.min(totals.percent, 100) + '%' }} />
+              </div>
+            </div>
+          )}
+          {!loading && !maps.length && <p role="status">No maps configured. See Adding maps below.</p>}
+          <div className="grid gap-section md:grid-cols-2 xl:grid-cols-1">
+            {loading && maps.length === 0 ? (
+              <>
+                <MapCardSkeleton />
+                <MapCardSkeleton />
+                <MapCardSkeleton />
+                <MapCardSkeleton />
+              </>
+            ) : (
+              maps.map((map) => (
+                <MapCard key={map.name} map={map} busy={!operate || busy} onBackup={handleBackup}
+                  onAction={(name, action) => action === 'start' ? handleAction(name, action) : setSingle({ name, action })} />
+              ))
+            )}
+          </div>
 
-      {/* Map Intelligence */}
-      <section className="glass-panel p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">Map activity</h2>
+        </div>
+      </div>
+      <details className="glass-panel px-panel py-2">
+        <summary className="text-lg font-semibold">Map activity and base counts</summary>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2 text-sm text-th-text-s">
             <Building2 aria-hidden="true" className="size-4" />
             Bases across all maps {bases.error || bases.loading ? '—' : bases.data?.length}
@@ -184,7 +200,7 @@ export default function MapsPage() {
                     ) : isSelected ? (
                       <span className="font-semibold tabular-nums text-th-text">{vehicles.loading ? 'Loading…' : mapVehicles.length}</span>
                     ) : (
-                      <button type="button" onClick={() => setSelectedMapVehicles(map.name)} className="min-h-11 text-sm text-th-accent underline">
+                      <button type="button" aria-label={`Load vehicles for ${map.name}`} onClick={() => setSelectedMapVehicles(map.name)} className="min-h-11 min-w-11 text-sm text-th-accent underline">
                         Load
                       </button>
                     )}
@@ -195,7 +211,7 @@ export default function MapsPage() {
                     <p className="text-[10px] uppercase tracking-wider text-th-text-m">Most active zones</p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {topZones.map(([zone, count]) => (
-                        <span key={zone} className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-200">
+                        <span key={zone} className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-900 dark:text-amber-200">
                           {zone} / {count} player{count > 1 ? 's' : ''}
                         </span>
                       ))}
@@ -206,13 +222,13 @@ export default function MapsPage() {
             );
           })}
         </div>
-      </section>
+      </details>
 
-      <div className="glass-panel p-5">
-        <div className="flex items-start gap-3">
+      <details className="glass-panel px-panel py-2">
+        <summary className="text-lg font-semibold">Adding maps</summary>
+        <div className="flex items-start gap-3 pb-3">
           <Info aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
           <div>
-            <h3 className="text-base font-semibold text-th-text">Adding maps</h3>
             <p className="mt-1 text-sm leading-relaxed text-th-text-m">
               To add a new map server, define a new service in <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-th-accent">docker-compose.basic.yml</code> using
               the game server image and set the <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-th-accent">PARTITION_MAP_NAME</code> environment variable
@@ -221,12 +237,7 @@ export default function MapsPage() {
             </p>
           </div>
         </div>
-      </div>
-
-      <div id="basin" className="scroll-mt-36">
-        <ApiError error={positionsError} title="Player positions unavailable" />
-        <HaggaBasinMap players={players} refreshIntervalMs={0} />
-      </div>
+      </details>
       <ConfirmDialog
         open={!!single}
         title={`${single?.action === 'stop' ? 'Stop' : 'Restart'} ${single?.name}?`}

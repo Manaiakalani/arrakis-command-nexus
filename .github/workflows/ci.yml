@@ -246,6 +246,8 @@ jobs:
       - name: Exercise dashboard routes against the read-only fixture
         env:
           DUNE_DASHBOARD_API_URL: http://127.0.0.1:18099
+          INTERNAL_API_URL: http://127.0.0.1:18099/api/v1
+          DASHBOARD_PREVIEW: "1"
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:18096
         run: |
           node e2e/capture-docs-screenshots.mjs --mock-only --preview &
