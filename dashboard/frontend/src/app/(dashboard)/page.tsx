@@ -128,6 +128,7 @@ export default function OverviewPage() {
     <div className="space-y-5">
       <ApiError error={error ?? null} title="Refresh failed. Showing the last available overview." onRetry={() => void mutate()} />
 
+      {readiness?.status === 'ok' && <OverviewSummary data={data} />}
       {!status?.status && <p role="alert" className="text-th-accent">Server status unavailable. <button className="underline" type="button" onClick={() => void mutate()}>Retry</button></p>}
       {readiness?.checks?.length ? (
         <details className="group glass-panel" open={readiness.status !== 'ok'}>
@@ -146,7 +147,8 @@ export default function OverviewPage() {
           ))}
         </details>
       ) : <p className="glass-panel p-4 text-sm text-th-text-s">Server checks unavailable.</p>}
-      <OverviewSummary data={data} />
+
+      {readiness?.status !== 'ok' && <OverviewSummary data={data} />}
       <Operations />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="contents xl:block xl:space-y-5">

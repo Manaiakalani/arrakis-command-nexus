@@ -202,8 +202,12 @@ test('character grants fit a narrow screen and template results open review dire
   await page.route('**/api/v1/items/templates?*', route => route.fulfill({ json: {
     templates: [{ id: 'FixtureScrapMetal', name: 'Scrap metal', count: 4 }], total: 1,
   } }));
-  await page.goto('/characters');
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Grant items', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Choose a grant recipient' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search items and templates' })).toHaveCount(0);
   await page.getByRole('button', { name: /Example character/ }).first().click();
+  await expect(page.getByRole('searchbox', { name: 'Search items and templates' })).toBeFocused();
   const categories = page.getByRole('group', { name: 'Grant categories' });
   const combat = categories.getByRole('button', { name: 'Combat & armor' });
   await combat.click();

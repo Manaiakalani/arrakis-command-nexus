@@ -91,6 +91,11 @@ test('page finder supports task language and keyboard navigation', async ({ page
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   const finder = page.getByRole('textbox', { name: 'Find a page' });
+  const community = page.getByRole('button', { name: 'Community', exact: true });
+  await community.click();
+  await expect(community).toHaveAttribute('aria-expanded', 'false');
+  await finder.fill('spawn items');
+  await expect(page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link')).toHaveText('Characters');
   await finder.fill('restore');
   await expect(page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link')).toHaveCount(1);
   await finder.press('Enter');

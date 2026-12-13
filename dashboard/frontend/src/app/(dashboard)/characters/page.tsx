@@ -26,7 +26,7 @@ import {
   Server,
   UserCog,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import useSWR from 'swr';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -87,6 +87,11 @@ const initialSchema: CharacterStatsSchema = {
     categories: ['stats', 'spice', 'economy', 'specialization'],
   },
 };
+
+function subscribeToHash(listener: () => void) {
+  window.addEventListener('hashchange', listener);
+  return () => window.removeEventListener('hashchange', listener);
+}
 
 function buildDraft(character: CharacterRecord | null, fields: CharacterStatField[]) {
   const keys = fields.length > 0 ? fields.map((field) => field.key) : Object.keys(character?.stats ?? {});
@@ -198,7 +203,13 @@ export default function CharactersPage() {
   const baseline = buildDraft(selectedCharacter, schema.data?.stats ?? []);
   const dirty = !!selectedCharacter && Object.keys(draft).some(key => draft[key] !== baseline[key]);
   useNavigationGuard(dirty);
-  const nextSelectedId = dirty || granting || grantConfirm || saving ? selectedId : filteredCharacters.length === 0
+  const [grantRecipient, setGrantRecipient] = useState<string | null>(null);
+  const choosingRecipient = useSyncExternalStore(
+    subscribeToHash,
+    () => location.hash === '#choose-recipient',
+    () => false,
+  );
+  const nextSelectedId = choosingRecipient ? null : dirty || granting || grantConfirm || saving ? selectedId : filteredCharacters.length === 0
     ? null
     : (!selectedId || !filteredCharacters.some((character) => character.id === selectedId)
       ? filteredCharacters[0].id
@@ -248,6 +259,11 @@ export default function CharactersPage() {
   const activeFields = fieldsByCategory[activeCategory] ?? [];
   const selectedSource = selectedCharacter?.source ?? 'unknown';
   const mutationsEnabled = useAccess().edit && !!schema.data?.summary?.mutationsEnabled;
+  useEffect(() => {
+    if (!grantRecipient || grantRecipient !== selectedCharacter?.id || !mutationsEnabled) return;
+    document.getElementById('grant-items')?.scrollIntoView({ block: 'start' });
+    document.getElementById('item-lookup')?.focus({ preventScroll: true });
+  }, [grantRecipient, selectedCharacter?.id, mutationsEnabled]);
   const isEmpty = (characters.data ?? []).length === 0;
 
   const handleReset = async () => {
@@ -499,13 +515,16 @@ export default function CharactersPage() {
       <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="glass-panel overflow-hidden">
           <div className="border-b border-th-border-m/80 p-5">
-            <h2 className="text-xl font-semibold">Character roster</h2>
+            <h2 id="choose-recipient" className="scroll-mt-40 text-xl font-semibold">
+              {choosingRecipient ? 'Choose a grant recipient' : 'Character roster'}
+            </h2>
             <label className="relative mt-4 block">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-th-text-m" />
               <input
                 className="dune-input pl-11"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
+                aria-label="Filter characters"
                 placeholder="Filter by name, clan, house, or ID"
               />
             </label>
@@ -543,6 +562,12 @@ export default function CharactersPage() {
                   type="button"
                   onClick={() => {
                     if (granting || saving || (dirty && !window.confirm('Discard unsaved character changes?'))) return;
+                    if (choosingRecipient) {
+                      setGrantRecipient(character.id);
+                      history.replaceState(history.state, '', location.pathname + location.search);
+                    } else {
+                      setGrantRecipient(null);
+                    }
                     setSelectedId(character.id);
                     setSaveState(null);
                   }}
