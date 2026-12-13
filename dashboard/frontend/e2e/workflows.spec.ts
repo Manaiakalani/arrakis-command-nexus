@@ -220,3 +220,62 @@ test('an exact template can be recalled from favorites after reload', async ({ p
   await page.getByRole('button', { name: 'Favorites', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Favorite ExampleTemplate123' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('player lists load on demand and refresh only the current view', async ({ page }) => {
+  const reads: string[] = [];
+  await page.route('**/api/v1/players**', r => {
+    const path = new URL(r.request().url()).pathname;
+    reads.push(path);
+    return r.fulfill({ json: [] });
+  });
+  await page.goto('/players');
+  await expect(page.getByText(/No players online/)).toBeVisible();
+  expect(reads).toEqual(['/api/v1/players']);
+  await page.getByRole('button', { name: /^history$/i }).click();
+  await expect(page.getByText(/No connection events/)).toBeVisible();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect.poll(() => reads).toEqual(['/api/v1/players', '/api/v1/players/connections', '/api/v1/players/connections']);
+  await page.getByRole('button', { name: /^allowlist$/i }).click();
+  await expect(page.getByRole('heading', { name: 'Allowlisted players' })).toBeVisible();
+  expect(reads.at(-1)).toBe('/api/v1/players/allowlist');
+});
+
+test('an open drawer follows the account and closes on disconnect', async ({ page }) => {
+  await page.clock.install();
+  let roster = [{ name: 'Test player', steamId: '1234', map: 'Overmap', sessionSeconds: 60 }];
+  await page.route('**/api/v1/players', r => r.fulfill({ json: roster }));
+  await page.goto('/players');
+  await page.getByRole('button', { name: 'Test player', exact: true }).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toContainText('Overmap');
+  roster[0].map = 'New location';
+  await page.clock.runFor(11000);
+  await expect(drawer).toContainText('New location');
+  roster = [];
+  await page.clock.runFor(11000);
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByText(/No players online/)).toBeVisible();
+});
+
+if (process.env.DASHBOARD_PREVIEW === '1') {
+  test('inventory distinguishes a failed read from an empty save', async ({ page }) => {
+    let ready = false;
+    const details: string[] = [];
+    await page.route('**/api/v1/characters/preview-1', route => {
+      details.push(route.request().url());
+      return route.continue();
+    });
+    await page.route('**/api/v1/characters/preview-1/inventory', route => route.fulfill(ready
+      ? { json: { inventories: {} } }
+      : { status: 503, json: { detail: 'Temporarily offline' } }));
+    await page.goto('/characters#choose-recipient');
+    await page.getByRole('button', { name: /Nara/ }).first().click();
+    const grants = page.locator('#grant-items');
+    await expect(grants.getByRole('alert')).toContainText('Inventory unavailable');
+    await expect(grants.getByText('No saved items.')).toHaveCount(0);
+    ready = true;
+    await grants.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await expect(grants.getByText('No saved items.')).toBeVisible();
+    expect(details).toHaveLength(1);
+  });
+}

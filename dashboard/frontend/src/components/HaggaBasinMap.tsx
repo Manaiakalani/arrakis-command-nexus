@@ -10,9 +10,12 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { CartesianGrid, Cell, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
 
 import { useApiSWR } from '@/hooks/useApiSWR';
+import { markerGroups } from '@/lib/marker-groups';
+import { WindowedItems } from './WindowedItems';
+import { BasinTerrain } from './BasinTerrain';
 import { useMapZoom } from '@/hooks/useMapZoom';
 import { apiClient } from '@/lib/api';
-import { DEFAULT_HAGGA_BASIN_BOUNDS, formatSessionDuration, getPlayerMapBounds, normalizePlayerMapData, type PlayerMapSource } from '@/lib/player-map';
+import { DEFAULT_HAGGA_BASIN_BOUNDS, formatSessionDuration, getPlayerMapBounds, getPlayerMapColor, normalizePlayerMapData, type PlayerMapSource } from '@/lib/player-map';
 import type { BaseRecord, VehicleRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -275,7 +278,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
   const [vehicleTeleportTarget, setVehicleTeleportTarget] = useState<VehicleRecord | null>(null);
   const [vehicleTeleporting, setVehicleTeleporting] = useState<number | null>(null);
   const [pendingVehicleTp, setPendingVehicleTp] = useState<{ vehicle: VehicleRecord; x: number; y: number } | null>(null);
-  const [hoverCoord, setHoverCoord] = useState<{ x: number; y: number } | null>(null);
+  const coordinates = React.useRef<HTMLDivElement>(null);
   const zoom = useMapZoom();
   const parentOwnsPlayers = refreshIntervalMs <= 0;
   const { data: polledPlayers } = useApiSWR(
@@ -309,20 +312,18 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
      because the server overwrites actor transforms live — teleport only
      applies on a fresh login from a fully logged-out state. */
   const teleportCandidates = useMemo<TeleportCandidate[]>(() => {
-    const onlineIds = new Set<string>();
-    const onlineList: TeleportCandidate[] = normalizedPlayers.map((p) => {
-      onlineIds.add(p.steamId);
-      return { id: p.steamId, name: p.name, fill: p.fill, isOnline: true };
-    });
-    const offlineList: TeleportCandidate[] = (allCharacters ?? [])
-      .filter((c) => {
-        const status = (c.metadata as { online_status?: string } | undefined)?.online_status;
-        const isOnline = status === 'Online' || onlineIds.has(c.id);
-        return !isOnline;
-      })
-      .map((c) => ({ id: c.id, name: c.name, fill: '#94a3b8', isOnline: false }));
+    // Missing coordinates do not imply logout. Character IDs and Steam IDs
+    // may differ, so compare the account metadata before offering an action.
+    const onlineIds = new Set(sourcePlayers.map(p => p.steamId));
+    const onlineList = sourcePlayers.map(player => ({
+      id: player.steamId, name: player.name, fill: getPlayerMapColor(player.map), isOnline: true,
+    }));
+    const offlineList = (allCharacters ?? []).filter(c =>
+      String(c.metadata?.online_status).toLowerCase() !== 'online' &&
+      ![c.id, c.metadata?.steamId, c.metadata?.steam_id].some(id => typeof id === 'string' && onlineIds.has(id))
+    ).map(c => ({ id: c.id, name: c.name, fill: '#94a3b8', isOnline: false }));
     return [...onlineList, ...offlineList];
-  }, [normalizedPlayers, allCharacters]);
+  }, [sourcePlayers, allCharacters]);
 
   /* Use full Hagga Basin bounds for click-to-coordinate mapping */
   const mapBounds = DEFAULT_HAGGA_BASIN_BOUNDS;
@@ -351,17 +352,8 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const clusters = useMemo(() => {
-    const groups: (typeof plottedPlayers)[] = [];
-    const pixelsPerPercent = mapWidth * zoom.scale / 100;
-    for (const player of plottedPlayers) {
-      const nearby = groups.find(([anchor]) =>
-        Math.max(Math.abs(anchor.left - player.left), Math.abs(anchor.top - player.top)) * pixelsPerPercent < 48);
-      if (nearby) nearby.push(player);
-      else groups.push([player]);
-    }
-    return groups;
-  }, [plottedPlayers, mapWidth, zoom.scale]);
+  const pixels = mapWidth * zoom.scale;
+  const clusters = useMemo(() => markerGroups(plottedPlayers, pixels), [plottedPlayers, pixels]);
 
   const plottedBases = useMemo(() => {
     if (!bases) return [];
@@ -387,6 +379,16 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
       top: clamp(100 - ((vehicle.y - b.minY) / spanY) * 100, 1, 99),
     }));
   }, [vehicles, mapBounds]);
+
+  const baseGroups = useMemo(() => markerGroups(plottedBases, pixels, 36), [plottedBases, pixels]);
+  const vehicleGroups = useMemo(() => markerGroups(plottedVehicles, pixels, 36), [plottedVehicles, pixels]);
+  const [choices, setChoices] = useState<(BaseRecord | VehicleRecord)[]>([]);
+  const chooseMarker = (record: BaseRecord | VehicleRecord) => {
+    setChoices([]);
+    setTeleportResult(null);
+    if ('actor_id' in record) setSelectedVehicle(record);
+    else setTeleportTarget({ x: record.x, y: record.y, z: record.z, label: `Base #${record.id} (${record.piece_count} pieces)` });
+  };
 
   /* Convert POI positions to map percentages */
   const plottedPois = useMemo(() => {
@@ -475,19 +477,17 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
   /* Track cursor to show live game coordinates under the pointer */
   const handleMapMove = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      if (zoom.scale > 1) {
-        setHoverCoord(null);
-        return;
-      }
+      const label = coordinates.current;
+      if (!label || zoom.scale > 1) return;
       const rect = e.currentTarget.getBoundingClientRect();
       const pctX = (e.clientX - rect.left) / rect.width;
       const pctY = (e.clientY - rect.top) / rect.height;
       const spanX = mapBounds.maxX - mapBounds.minX;
       const spanY = mapBounds.maxY - mapBounds.minY;
-      setHoverCoord({
-        x: Math.round(mapBounds.minX + pctX * spanX),
-        y: Math.round(mapBounds.maxY - pctY * spanY),
-      });
+      const x = Math.round(mapBounds.minX + pctX * spanX);
+      const y = Math.round(mapBounds.maxY - pctY * spanY);
+      label.textContent = `X ${x.toLocaleString()} • Y ${y.toLocaleString()}`;
+      label.hidden = false;
     },
     [mapBounds, zoom.scale],
   );
@@ -522,6 +522,20 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
 
   return (
     <section className="glass-panel overflow-hidden fullscreen:overflow-y-auto fullscreen:bg-th-bg">
+      {choices.length > 0 && <Modal labelledBy="nearby-title" onCancel={() => setChoices([])}>
+        <div className="w-[min(25rem,calc(100vw-2rem))] space-y-3 p-panel">
+          <h2 id="nearby-title" className="font-semibold">Choose a map marker</h2>
+          <WindowedItems label="Nearby markers" className="grid gap-1" items={choices}
+            render={record => {
+              const label = 'actor_id' in record ? record.vehicle_type + ' #' + record.actor_id : 'Base #' + record.id;
+              return <button type="button" key={label} onClick={() => chooseMarker(record)}
+                className="min-h-11 w-full text-left text-th-accent wrap-anywhere">{label}
+                <span className="block text-xs text-th-text-s">{Math.round(record.x)}, {Math.round(record.y)}</span>
+              </button>;
+            }} />
+          <button type="button" className="dune-button-muted" onClick={() => setChoices([])}>Close</button>
+        </div>
+      </Modal>}
       {group.length > 0 && <Modal labelledBy="marker-title" onCancel={() => selectGroup([])}>
         <div className="space-y-3 p-panel"><h2 id="marker-title">Players at this location</h2>
           {group.map((name, i) => <Link className="block text-th-accent underline" key={i} href={'/players?q=' + encodeURIComponent(name)}>{name}</Link>)}
@@ -786,22 +800,12 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
             }}
             onClick={handleMapClick}
             onMouseMove={handleMapMove}
-            onMouseLeave={() => setHoverCoord(null)}
+            onMouseLeave={() => { if (coordinates.current) coordinates.current.hidden = true; }}
           >
-            {hoverCoord && zoom.scale <= 1 ? (
-              <div className="pointer-events-none absolute right-3 top-3 z-20 rounded-lg border border-amber-500/30 bg-th-bg/90 px-2.5 py-1.5 font-mono text-xs text-amber-700 shadow-lg dark:text-amber-200">
-                X {hoverCoord.x.toLocaleString()} &bull; Y {hoverCoord.y.toLocaleString()}
-              </div>
-            ) : null}
+            {zoom.scale <= 1 && <div ref={coordinates} hidden aria-hidden
+              className="pointer-events-none absolute right-3 top-3 z-20 rounded-lg border border-amber-500/30 bg-th-bg/90 px-2.5 py-1.5 font-mono text-xs text-amber-700 dark:text-amber-200" />}
             <div ref={measureMap} style={zoom.transformStyle} className="absolute inset-0">
-              <div
-                className="absolute inset-0"
-                style={{
-                  backgroundImage: 'url(/maps/hagga-basin-hd.webp)',
-                  backgroundSize: '100% 100%',
-                  backgroundPosition: 'center',
-                }}
-              />
+              <BasinTerrain scale={zoom.scale} />
               <div className="absolute inset-0 bg-stone-900/30 dark:bg-black/40" />
               <div
                 aria-hidden="true"
@@ -841,20 +845,21 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
               ))}
 
               {/* Base markers */}
-              {showBases && plottedBases.map((base) => (
+              {showBases && baseGroups.map(([base, ...others]) => (
                 <button
                   key={`base-${base.id}`}
                   type="button"
                   className="group absolute -translate-x-1/2 -translate-y-1/2"
-                  style={{ left: `${base.left}%`, top: `${base.top}%` }}
-                  aria-label={`Base #${base.id}`}
+                  style={{ left: `${base.left}%`, top: `${base.top}%`, scale: 1 / zoom.scale }}
+                  aria-label={others.length ? (others.length + 1) + ' bases' : `Base #${base.id}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setTeleportTarget({ x: base.x, y: base.y, z: base.z, label: `Base #${base.id} (${base.piece_count} pieces)` });
-                    setTeleportResult(null);
+                    if (others.length) setChoices([base, ...others]);
+                    else chooseMarker(base);
                   }}
                 >
                   <span className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-emerald-400/20 blur-sm" />
+                  {others.length > 0 && <span className="absolute -right-3 -top-3 z-10 rounded bg-th-bg px-1 text-xs text-th-text">{others.length + 1}</span>}
                   <Building2 className="relative h-4 w-4 text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.6)] transition-transform group-hover:scale-125" />
                   <span className="pointer-events-none absolute bottom-[calc(100%+0.75rem)] left-1/2 hidden min-w-max -translate-x-1/2 rounded-xl border border-emerald-500/20 bg-th-bg/95 px-3 py-2 text-left text-xs text-th-text-s shadow-2xl group-hover:block">
                     <span className="block font-semibold text-emerald-400">Base #{base.id}</span>
@@ -869,32 +874,36 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
               ))}
 
               {/* Vehicle markers */}
-              {showVehicles && plottedVehicles.map((vehicle) => {
+              {showVehicles && vehicleGroups.map(markers => {
+                const vehicle = markers.find(v => v.actor_id === selectedVehicle?.actor_id) ?? markers[0];
                 const isSelected = selectedVehicle?.actor_id === vehicle.actor_id;
                 const isTargeting = vehicleTeleportTarget?.actor_id === vehicle.actor_id;
                 return (
                   <div
                     key={`vehicle-${vehicle.actor_id}`}
                     className="group absolute -translate-x-1/2 -translate-y-1/2"
-                    style={{ left: `${vehicle.left}%`, top: `${vehicle.top}%` }}
+                    style={{ left: `${vehicle.left}%`, top: `${vehicle.top}%`, scale: 1 / zoom.scale }}
                   >
                     <button
                       type="button"
                       className="relative block"
-                      aria-label={`${vehicle.vehicle_type} #${vehicle.actor_id}`}
+                      aria-label={markers.length > 1 ? markers.length + ' vehicles' : `${vehicle.vehicle_type} #${vehicle.actor_id}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        setSelectedVehicle(isSelected ? null : vehicle);
+                        if (markers.length > 1 && !isSelected) setChoices(markers);
+                        else setSelectedVehicle(isSelected ? null : vehicle);
                         setTeleportResult(null);
                       }}
                       onContextMenu={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        setSelectedVehicle(vehicle);
+                        if (markers.length > 1) setChoices(markers);
+                        else setSelectedVehicle(vehicle);
                         setTeleportResult(null);
                       }}
                     >
                       <span className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-400/20 blur-sm" />
+                      {markers.length > 1 && <span className="absolute -right-3 -top-3 z-10 rounded bg-th-bg px-1 text-xs text-th-text">{markers.length}</span>}
                       <Navigation className={cn(
                         'relative h-4 w-4 rotate-45 drop-shadow-[0_0_8px_rgba(56,189,248,0.65)] transition-transform group-hover:scale-125',
                         isTargeting ? 'text-cyan-300' : 'text-sky-400',
@@ -1004,7 +1013,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
             </div>
 
             {/* Zoom controls */}
-            <div className="absolute bottom-4 right-4 flex items-center gap-1">
+            <div className="absolute bottom-4 right-4 flex items-center gap-1" onClick={event => event.stopPropagation()}>
               {zoom.scale > 1 ? (
                 <span className="mr-1 rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-[10px] text-th-text-m">
                   {Math.round(zoom.scale * 100)}%

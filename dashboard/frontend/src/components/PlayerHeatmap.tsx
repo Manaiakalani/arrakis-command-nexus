@@ -4,6 +4,7 @@ import { Flame, LocateFixed, Minus, Plus, RotateCcw, Users } from 'lucide-react'
 import { useMemo } from 'react';
 
 import { useApiSWR } from '@/hooks/useApiSWR';
+import { BasinTerrain } from './BasinTerrain';
 import { useMapZoom } from '@/hooks/useMapZoom';
 import { apiClient } from '@/lib/api';
 import {
@@ -122,14 +123,7 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
         >
           <div style={zoom.transformStyle} className="absolute inset-0">
             {/* Map background - HD 2048x2048 */}
-            <div
-              className="absolute inset-0"
-              style={{
-                backgroundImage: 'url(/maps/hagga-basin-hd.webp)',
-                backgroundSize: '100% 100%',
-                backgroundPosition: 'center',
-              }}
-            />
+            <BasinTerrain scale={zoom.scale} />
             {/* Dark overlay */}
             <div className="absolute inset-0 bg-black/55" />
 

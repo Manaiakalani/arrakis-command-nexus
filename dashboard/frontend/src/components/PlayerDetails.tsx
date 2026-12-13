@@ -1,24 +1,28 @@
 'use client';
 
+import { WindowedItems } from '@/components/WindowedItems';
+
 import Link from 'next/link';
 import useSWR from 'swr';
 import { Ban, MapPin, ShieldX, X } from 'lucide-react';
 
+import { useApiSWR } from '@/hooks/useApiSWR';
 import { apiClient } from '@/lib/api';
-import type { Player, PlayerPosition } from '@/lib/types';
+import type { Player } from '@/lib/types';
 import { Modal } from './Modal';
 import { ApiError } from './ApiError';
 import { useAccess } from './RoleAccess';
 
-export function PlayerDetails({ player, position, duration, close, kick, ban }: {
+export function PlayerDetails({ player, duration, close, kick, ban }: {
   player: Player;
-  position?: PlayerPosition;
   duration: string;
   close: () => void;
   kick?: () => void;
   ban?: () => void;
 }) {
   const { edit } = useAccess();
+  const positions = useApiSWR('api/players/positions', () => apiClient.getPlayerPositions(), { refreshInterval: 10_000 });
+  const position = positions.data?.find(p => p.steamId === player.steamId && p.map === player.map);
   const roster = useSWR('api/characters', () => apiClient.getCharacters());
   // Names can collide. Only fetch inventory for one unambiguous account match.
   const matches = roster.data?.filter(c =>
@@ -27,7 +31,7 @@ export function PlayerDetails({ player, position, duration, close, kick, ban }: 
   const inventory = useSWR(character ? ['character-inventory', character.id] as const : null,
     async ([, id]) => (await apiClient.getCharacterInventory(id)).inventories);
   const items = Object.values(inventory.data ?? {}).flat();
-  const location = position ?? player.position ?? player;
+  const location = (!positions.error && position) || player.position || player;
   const coords = [location.x, location.y, location.z];
   const query = encodeURIComponent(character?.id ?? player.name);
   return <Modal drawer labelledBy="player-details" onCancel={close}>
@@ -50,11 +54,10 @@ export function PlayerDetails({ player, position, duration, close, kick, ban }: 
         {roster.isLoading || inventory.isLoading ? <p role="status">Checking inventory…</p> :
           character ? <>
             <p>{character.name} · {character.id}</p>
-            {!inventory.error && (items.length ? <ul className="max-h-64 divide-y divide-th-border-m overflow-y-auto">
-              {items.map((item, i) => <li key={i} className="flex justify-between gap-3 py-2">
+            {!inventory.error && (items.length ? <WindowedItems items={items} label="Saved inventory" className="max-h-64 divide-y divide-th-border-m overflow-y-auto"
+              render={(item, i) => <div key={i} className="flex justify-between gap-3 py-2">
                 {item.template_id}<span className="tabular-nums">×{item.stack_size}</span>
-              </li>)}
-            </ul> : <p>No saved items.</p>)}
+              </div>} /> : <p>No saved items.</p>)}
           </> : !roster.error && <p className="text-th-text-m">No unique account match. Check the character roster before granting items.</p>}
         <Link className="dune-button-muted" href={'/characters?q=' + query}>{character ? 'Open character' : 'Search characters'}</Link>
       </section>

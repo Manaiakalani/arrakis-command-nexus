@@ -34,6 +34,11 @@ if (process.env.DASHBOARD_PREVIEW === '1') {
           for (const entry of list.getEntries()) metrics.longestTask = Math.max(metrics.longestTask, entry.duration);
         }).observe({ type: 'longtask', buffered: true });
       });
+      const reads: string[] = [];
+      page.on('request', request => {
+        const path = new URL(request.url()).pathname;
+        if (/^\/api\/v1\/(players|characters|maps)(\/|$)/.test(path)) reads.push(path);
+      });
       await page.goto(route);
       await expect(page.locator(ready).first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
@@ -48,6 +53,11 @@ if (process.env.DASHBOARD_PREVIEW === '1') {
       });
       await info.attach('render-budget', { body: JSON.stringify(report), contentType: 'application/json' });
       console.log(route, report);
+      if (route === '/players') {
+        expect(reads).toEqual(['/api/v1/players']);
+        expect(report.bytes).toBeLessThan(1250000);
+        expect(report.nodes).toBeLessThan(700);
+      }
       expect(report.bytes).toBeGreaterThan(0);
       expect(report.bytes).toBeLessThan(2500000);
       expect(report.nodes).toBeLessThan(3000);

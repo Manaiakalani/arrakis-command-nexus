@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
@@ -88,6 +88,17 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, closeRef }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const timer = useRef<number | undefined>(undefined);
+  function cancelPreview() { window.clearTimeout(timer.current); }
+  function anticipate(href: string) {
+    cancelPreview();
+    const network = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (!navigator.onLine || network?.saveData || network?.effectiveType?.includes('2g') ||
+        href === pathname || href === '/public') return;
+    timer.current = window.setTimeout(() => router.prefetch(href), 140);
+  }
+  useEffect(() => cancelPreview, [pathname]);
   const asideRef = useRef<HTMLElement>(null);
   const environmentLabel = version?.environment === 'beta' ? 'PTC' : 'Retail';
   // Desktop collapse must not strip labels from the phone drawer.
@@ -278,6 +289,9 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, clo
                 <Link
                   key={href}
                   href={href === '/characters' && /grant|spawn|give|items/.test(term) ? '/characters#choose-recipient' : href}
+                  prefetch={false}
+                  onMouseEnter={() => anticipate(href)} onMouseLeave={cancelPreview}
+                  onFocus={() => anticipate(href)} onBlur={cancelPreview}
                   onClick={leaveNavigation}
                   title={compact ? label : undefined}
                   aria-current={pathname === href ? 'page' : undefined}

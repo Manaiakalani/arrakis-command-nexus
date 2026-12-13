@@ -3,6 +3,7 @@
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useAccess } from '@/components/RoleAccess';
 
+import { PerformancePanel } from '@/components/BrowserPerformance';
 import { PageTitle, Readings, ViewPicker } from '@/components/Workspace';
 import { AlarmClock, Download, Pause, Play, Power, ShieldOff, Wrench } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -178,7 +179,8 @@ export default function SystemPage() {
             ['Disk usage', <div key="disk">{formatPercent(metrics.data?.diskPercent)}<p className="text-sm font-normal text-th-text-m">{formatGb(metrics.data?.diskUsedGb, metrics.data?.diskTotalGb)}</p></div>],
             ['Network pulse', <div key="network" className="text-sm">In {formatMbps(metrics.data?.networkInMbps)}<br />Out {formatMbps(metrics.data?.networkOutMbps)}</div>],
           ]} />
-        <UptimeChart />
+          <PerformancePanel />
+          <UptimeChart />
         <ApiError title="Metric history unavailable" error={history.error} onRetry={history.refetch} />
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex w-full items-center justify-between gap-2 text-sm font-medium sm:mr-auto sm:w-auto">

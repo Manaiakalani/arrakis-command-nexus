@@ -110,6 +110,7 @@ test('MFA cancellation and a failed sign-out keep the session accessible', async
 test('map landmarks open a bounded dialog and return keyboard focus', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 580 });
   await page.goto('/players');
+  await page.getByRole('group', { name: 'Player lists' }).getByRole('button', { name: /^map$/i }).click();
   for (const name of ['Hagga Rift Lookout', 'Imperial Testing Station']) {
     const marker = page.getByRole('button', { name, exact: true });
     await marker.click();
@@ -123,12 +124,14 @@ test('map landmarks open a bounded dialog and return keyboard focus', async ({ p
 
 test('map bookmarks survive reload and can be removed', async ({ page }) => {
   await page.goto('/players');
+  await page.getByRole('group', { name: 'Player lists' }).getByRole('button', { name: /^map$/i }).click();
   const name = 'Hagga Rift Lookout';
   await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Bookmark pin' }).click();
   const remove = page.getByRole('button', { name: 'Remove bookmark ' + name, exact: true }).filter({ visible: true });
   await expect(remove).toBeVisible();
   await page.reload();
+  await page.getByRole('group', { name: 'Player lists' }).getByRole('button', { name: /^map$/i }).click();
   await expect(remove).toBeVisible();
   await remove.click();
   await expect(remove).toHaveCount(0);
