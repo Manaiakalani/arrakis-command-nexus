@@ -33,8 +33,7 @@ import {
 
 import { usePreference } from '@/hooks/usePreference';
 import { cn } from '@/lib/utils';
-import { asDisplayHealth, healthDotClass, healthLabel } from '@/lib/health';
-import type { HealthState, SystemVersion } from '@/lib/types';
+import type { SystemVersion } from '@/lib/types';
 
 const navigationSections = [
   {
@@ -83,16 +82,14 @@ interface SidebarProps {
   mobileOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
-  status?: HealthState;
   version?: SystemVersion;
   closeRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
-export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, version, closeRef }: SidebarProps) {
+export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, closeRef }: SidebarProps) {
   const pathname = usePathname();
   const asideRef = useRef<HTMLElement>(null);
   const environmentLabel = version?.environment === 'beta' ? 'PTC' : 'Retail';
-  const clusterHealth = asDisplayHealth(status);
   // Desktop collapse must not strip labels from the phone drawer.
   const compact = collapsed && !mobileOpen;
   const [folded, setFolded] = usePreference<string[]>('navigation-folded', []);
@@ -175,18 +172,13 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, status, vers
             'flex min-w-0 items-center overflow-hidden',
             compact ? 'justify-center p-2' : 'min-w-0 flex-1 gap-3 px-2',
           )}>
-            <div className={cn(
-              'relative flex shrink-0 items-center justify-center text-th-accent',
-              compact ? 'h-9 w-9' : 'h-10 w-10',
-            )}>
-              <span aria-hidden="true" className="size-full rounded-xl bg-[url(/arrakis-worm.svg)] bg-contain shadow-[0_3px_14px_rgba(255,168,37,0.2)]" />
-              <span
-                data-testid="cluster-health"
-                className={cn('absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-th-bg', healthDotClass[clusterHealth])}
-                aria-label={`Cluster ${healthLabel[clusterHealth]}`}
-                role="img"
-              />
-            </div>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'shrink-0 rounded-[25%] bg-[url(/arrakis-worm.svg)] bg-contain bg-no-repeat',
+                compact ? 'size-9' : 'size-10',
+              )}
+            />
             {!compact && (
               <div className="min-w-0 overflow-hidden">
                 <p className="truncate text-lg font-semibold leading-tight text-th-text">Arrakis</p>

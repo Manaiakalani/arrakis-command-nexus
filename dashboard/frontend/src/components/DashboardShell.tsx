@@ -174,7 +174,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           mobileOpen={mobileOpen}
           onClose={closeMobile}
           onToggle={toggleSidebar}
-          status={overviewError ? undefined : overview?.status.status}
           version={version}
           closeRef={sidebarCloseRef}
         />

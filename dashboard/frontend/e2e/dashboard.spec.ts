@@ -85,10 +85,13 @@ test.describe('Sidebar navigation', () => {
     await expect(page).toHaveURL(/\/system/);
   });
 
-  test('cluster status indicator is visible', async ({ page }) => {
+  test('cluster health stays in the header when the rail is resized', async ({ page }) => {
     const sidebar = page.getByTestId('sidebar');
-    const statusDot = sidebar.locator('.rounded-full').first();
-    await expect(statusDot).toBeVisible();
+    await expect(page.getByTestId('header-health')).toBeVisible();
+    await expect(sidebar.getByTestId('cluster-health')).toHaveCount(0);
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(page.getByTestId('header-health')).toBeVisible();
+    await expect(sidebar.getByTestId('cluster-health')).toHaveCount(0);
   });
 });
 
