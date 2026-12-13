@@ -1,4 +1,5 @@
 'use client';
+import { MapPerformance } from '@/components/MapPerformance';
 
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useAccess } from '@/components/RoleAccess';
@@ -169,7 +170,8 @@ export default function SystemPage() {
   return (
     <div className="space-y-section">
       <PageTitle title="System" />
-      <ViewPicker options={['Monitoring', 'Power & maintenance', 'Restart schedule']} value={view} onChange={setView} />
+      <ViewPicker options={['Monitoring', 'Performance', 'Power & maintenance', 'Restart schedule']} value={view} onChange={setView} />
+      {view === 'Performance' && <MapPerformance />}
       <div hidden={view !== 'Monitoring'}>
         <div className="space-y-section">
           <ApiError title="Current readings unavailable" error={metrics.error} onRetry={metrics.refetch} />

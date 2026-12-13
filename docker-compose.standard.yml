@@ -91,14 +91,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       # Override ServerDefaultMap so this partition loads its intended level; a positional map arg placed after options is ignored by UE (see docker-compose.basic.yml overmap for rationale).
       - -ini:engine:[/Script/EngineSettings.GameMapsSettings]:ServerDefaultMap=/Game/Dune/Systems/Overmap/Overmap.Overmap
       - -Port=7778
@@ -144,14 +144,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       - -Port=7777
       - -IGWPort=7888
       - -PartitionIndex=1
@@ -195,14 +195,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       # Override ServerDefaultMap so this partition loads its intended level; a positional map arg placed after options is ignored by UE (see docker-compose.basic.yml overmap for rationale).
       - -ini:engine:[/Script/EngineSettings.GameMapsSettings]:ServerDefaultMap=/Game/Dune/Maps/Arrakis/DeepDesert_1/DeepDesert_1.DeepDesert_1
       - -Port=7779
@@ -248,14 +248,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       # Override ServerDefaultMap so this partition loads its intended level; a positional map arg placed after options is ignored by UE (see docker-compose.basic.yml overmap for rationale).
       - -ini:engine:[/Script/EngineSettings.GameMapsSettings]:ServerDefaultMap=/Game/Dune/Maps/SocialHubs/Arrakeen/SH_Arrakeen.SH_Arrakeen
       - -Port=7780
@@ -301,14 +301,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       # Override ServerDefaultMap so this partition loads its intended level; a positional map arg placed after options is ignored by UE (see docker-compose.basic.yml overmap for rationale).
       - -ini:engine:[/Script/EngineSettings.GameMapsSettings]:ServerDefaultMap=/Game/Dune/Maps/SocialHubs/HarkoVillage/SH_HarkoVillage.SH_HarkoVillage
       - -Port=7781
@@ -354,14 +354,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       # Override ServerDefaultMap so this partition loads its intended level; a positional map arg placed after options is ignored by UE (see docker-compose.basic.yml overmap for rationale).
       - -ini:engine:[/Script/EngineSettings.GameMapsSettings]:ServerDefaultMap=/Game/Dune/Maps/OverlandMaps_Story/WreckOfTheHephaestus/CB_Story_Hephaestus/CB_Story_Hephaestus.CB_Story_Hephaestus
       - -Port=7782
@@ -407,14 +407,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       # Override ServerDefaultMap so this partition loads its intended level; a positional map arg placed after options is ignored by UE (see docker-compose.basic.yml overmap for rationale).
       - -ini:engine:[/Script/EngineSettings.GameMapsSettings]:ServerDefaultMap=/Game/Dune/Maps/OverlandMaps_Story/BeneathOldCarthag/CB_Story_Ecolab_Carthag/CB_Story_Ecolab_Carthag.CB_Story_Ecolab_Carthag
       - -Port=7783
@@ -460,14 +460,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       # Override ServerDefaultMap so this partition loads its intended level; a positional map arg placed after options is ignored by UE (see docker-compose.basic.yml overmap for rationale).
       - -ini:engine:[/Script/EngineSettings.GameMapsSettings]:ServerDefaultMap=/Game/Dune/Maps/OverlandMaps_Story/WaterFatManor/CB_Story_WaterFatManor.CB_Story_WaterFatManor
       - -Port=7784
@@ -513,14 +513,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       # Override ServerDefaultMap so this partition loads its intended level; a positional map arg placed after options is ignored by UE (see docker-compose.basic.yml overmap for rationale).
       - -ini:engine:[/Script/EngineSettings.GameMapsSettings]:ServerDefaultMap=/Game/Dune/Maps/MainStory_Chapter2/ProcesVerbal/ProcesVerbalMap/Story_ProcesVerbal.Story_ProcesVerbal
       - -Port=7785

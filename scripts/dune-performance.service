@@ -1,0 +1,21 @@
+[Unit]
+Description=Dune local map timing and health
+After=docker.service
+
+[Service]
+Group=@OWNER@
+WorkingDirectory=/home/@OWNER@/dune-server-docker
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/dune-map-performance.py
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/@OWNER@/dune-server-docker/dashboard-data
+PrivateTmp=yes
+ProtectKernelTunables=yes
+CapabilityBoundingSet=CAP_KILL CAP_NET_RAW CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_SETUID CAP_SETGID CAP_CHOWN
+MemoryMax=100M
+CPUAffinity=16-19
+
+[Install]
+WantedBy=multi-user.target

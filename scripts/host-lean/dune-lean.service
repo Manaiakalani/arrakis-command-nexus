@@ -1,0 +1,8 @@
+[Unit]
+Description=Restore lean map affinity and limit startup boost
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dune-lean
+TimeoutStartSec=25

@@ -80,6 +80,13 @@ def redact(text: str) -> str:
     if not text:
         return text
 
+    # Vendor startup arguments and state dumps can contain nested or escaped secrets.
+    sensitive = re.search(
+        r"(?i)(command line:|received server state:|received server state message:|"
+        r"ServiceAuthToken=|ServerLoginPassword=|DatabasePassword=)", text
+    )
+    if sensitive:
+        text = text[:sensitive.end()] + " [REDACTED]"
     value = redact_url(text)
     for pattern, replacement in _REPLACERS:
         value = pattern.sub(replacement, value)
