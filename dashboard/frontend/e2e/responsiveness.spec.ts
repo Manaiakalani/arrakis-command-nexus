@@ -147,3 +147,25 @@ test('an online account with no coordinates is never offered as an offline chara
   await expect(nara).toHaveCount(1);
   await expect(nara).toBeDisabled();
 });
+
+test('map performance distinguishes stale, populated and absent readings', async ({page}) => {
+  let stale = false;
+  let empty = false;
+  await page.route('**/api/v1/system/map-performance', route => route.fulfill({ json: { stale, samples: empty ? [] : [{
+    at: 1797196599, wait: 0.2, hz: 30, p95: 35, peak: 110, temp: 74, throttle: 0, udp: 0,
+    events: [['survival_1', 'cleanup', 1]],
+  }] } }));
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({width, height: 840});
+    await page.goto('/system');
+    await page.getByText('Performance', {exact:true}).first().click();
+    await expect(page.getByText(/Memory cleanup/)).toBeVisible();
+    if (stale) await expect(page.getByText(/Updates stopped/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    stale = true;
+  }
+  empty = true;
+  await page.reload();
+  await page.getByText('Performance', {exact:true}).first().click();
+  await expect(page.getByText(/Waiting for readings/)).toBeVisible();
+});

@@ -31,14 +31,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       - -PartitionIndex=1
     environment:
       POD_IP: 10.80.0.10
@@ -147,14 +147,14 @@ services:
       - --RMQAdminHostname=admin-rmq
       - --RMQAdminPort=5672
       - -MultiHome=$$POD_IP
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
       - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
-      - -ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
       # Force this container's startup map to the Overmap (Overland) level. UE
       # reads the map URL only from the first positional argument (right after the
       # injected "DuneSandbox" project token); a positional placed later in the

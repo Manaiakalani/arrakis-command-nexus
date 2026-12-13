@@ -782,3 +782,30 @@ async def start_taking_a_break(payload: TakingABreakRequest, request: Request) -
         "warning_minutes": payload.warning_minutes,
         "message": "Taking a break is running. Poll GET /system/taking-a-break.",
     }
+
+
+class MapSample(BaseModel):
+    at: int
+    wait: float
+    hz: float | None
+    p95: float | None
+    peak: float | None
+    temp: float | None
+    throttle: int | None
+    udp: int
+    events: list[tuple[str, str, int]]
+
+
+@router.get("/system/map-performance")
+def map_performance() -> dict[str, object]:
+    from pydantic import TypeAdapter
+
+    path = Path("/workspace/data/map-performance.json")
+    try:
+        with path.open("rb") as stream:
+            rows = TypeAdapter(list[MapSample]).validate_json(stream.read(512 * 1024))[-360:]
+    except FileNotFoundError:
+        rows = []
+    except (ValueError, OSError) as exc:
+        raise HTTPException(503, "Map readings unavailable") from exc
+    return {"samples": rows, "stale": bool(rows and time.time() - rows[-1].at > 35)}

@@ -222,14 +222,14 @@ docker logs dune-awakening-survival_1-1 2>&1 | grep -E 'NumOutRec|Marked.*dead'
 multi-map host. The shipped baseline is:
 
 ```
--ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
--ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+-ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+-ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
 -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
 -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
 -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
 -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
--ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
--ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+-ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+-ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
 ```
 
 `IgwNetDriver:MaxClientRate=0` is S2S-only: default UE5 LAN/internet caps
@@ -1216,7 +1216,7 @@ buffer and 4 MB send buffer on both the game (`IpNetDriver`) and S2S
 
 ```
 -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
--ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+-ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
 ```
 
 For the kernel to grant a buffer that large, `net.core.rmem_max` must be at least
@@ -1367,7 +1367,7 @@ The segfault cascades across the mesh, Docker (`restart: unless-stopped`) restar
 **Fix (already applied in the compose files):** Stop idle S2S links from being dropped during normal operation by raising the inter-server idle timeout. Every game server is launched with:
 
 ```text
--ini:engine:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+-ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
 ```
 
 This targets only the inter-server driver (`IgwNetDriver` / `DuneS2sIpConnection`). The game-client driver (`[/Script/OnlineSubsystemUtils.IpNetDriver]`, `ConnectionTimeout=60.0`) is intentionally left alone, so real player connections still time out normally. Container liveness is still covered by Docker health checks and the director/gateway readiness state, so a genuinely dead map server is still detected and restarted.

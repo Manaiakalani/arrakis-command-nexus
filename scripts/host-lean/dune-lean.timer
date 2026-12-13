@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Dune map placement after container recreation
+
+[Timer]
+OnBootSec=15
+OnUnitActiveSec=30
+AccuracySec=3
+
+[Install]
+WantedBy=timers.target

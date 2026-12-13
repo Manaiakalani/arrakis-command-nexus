@@ -15,6 +15,12 @@ check_counts() {
   igw="$(grep -c 'IgwNetDriver]:MaxClientRate=0' "$file" || true)"
   ip="$(grep -c 'IpNetDriver]:MaxClientRate=100000' "$file" || true)"
   inet="$(grep -c 'IpNetDriver]:MaxInternetClientRate=100000' "$file" || true)"
+  for flag in ConnectionTimeout=604800.0 MaxClientRate=0 ServerDesiredSocketReceiveBufferBytes=16777216 ServerDesiredSocketSendBufferBytes=4194304; do
+    if [[ "$(grep -Fc -- "-ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:$flag" "$file" || true)" -ne "$ip" ]]; then
+      echo "$file missing Dreamworld override for $flag"
+      fail=1
+    fi
+  done
   if [[ "$timeouts" -eq 0 ]]; then
     echo "assert-net-rate-flags: $file has no IgwNetDriver ConnectionTimeout=604800.0"
     fail=1
