@@ -1,5 +1,7 @@
 'use client';
 
+import { WindowedItems } from '@/components/WindowedItems';
+
 import { PageTitle, Readings } from '@/components/Workspace';
 import {
   AlertTriangle,
@@ -863,8 +865,7 @@ export default function CharactersPage() {
                       .map(([invName, items]) => (
                       <div key={invName}>
                         <p className="text-xs font-semibold tracking-wide text-th-text-m">{invName} ({items.length} {items.length === 1 ? 'item' : 'items'})</p>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {items.map((item, i) => (
+                        <WindowedItems items={items} label={invName} className="mt-2 flex flex-wrap gap-2" render={(item, i) => (
                             <button type="button"
                               key={`${item.template_id}-${i}`}
                               className="dune-focus min-h-11 max-w-full rounded-lg border border-th-border px-3 py-1 text-left text-xs [overflow-wrap:anywhere] text-th-text-s hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
@@ -874,8 +875,7 @@ export default function CharactersPage() {
                             >
                               {item.template_id} ×{item.stack_size}
                             </button>
-                          ))}
-                        </div>
+                          )} />
                       </div>
                     ))}
                     {Object.entries(inventoryData).some(([invName]) => !['backpack', 'equipment', 'hotbar'].includes(invName)) && (
@@ -887,13 +887,11 @@ export default function CharactersPage() {
                             .map(([invName, items]) => (
                             <div key={invName}>
                               <p className="text-xs font-semibold tracking-wide text-th-text-m">{invName} ({items.length} {items.length === 1 ? 'item' : 'items'})</p>
-                              <div className="mt-1 flex flex-wrap gap-2">
-                                {items.map((item, i) => (
+                              <WindowedItems items={items} label={invName} className="mt-1 flex flex-wrap gap-2" render={(item, i) => (
                                   <span key={`${item.template_id}-${i}`} className="rounded-full border border-th-border/50 px-2 py-0.5 text-xs text-th-text-m">
                                     {item.template_id} x{item.stack_size}
                                   </span>
-                                ))}
-                              </div>
+                                )} />
                             </div>
                           ))}
                         </div>

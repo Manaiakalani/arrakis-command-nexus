@@ -1,5 +1,7 @@
 'use client';
 
+import { WindowedItems } from '@/components/WindowedItems';
+
 import Link from 'next/link';
 import useSWR from 'swr';
 import { Ban, MapPin, ShieldX, X } from 'lucide-react';
@@ -52,11 +54,10 @@ export function PlayerDetails({ player, duration, close, kick, ban }: {
         {roster.isLoading || inventory.isLoading ? <p role="status">Checking inventory…</p> :
           character ? <>
             <p>{character.name} · {character.id}</p>
-            {!inventory.error && (items.length ? <ul className="max-h-64 divide-y divide-th-border-m overflow-y-auto">
-              {items.map((item, i) => <li key={i} className="flex justify-between gap-3 py-2">
+            {!inventory.error && (items.length ? <WindowedItems items={items} label="Saved inventory" className="max-h-64 divide-y divide-th-border-m overflow-y-auto"
+              render={(item, i) => <div key={i} className="flex justify-between gap-3 py-2">
                 {item.template_id}<span className="tabular-nums">×{item.stack_size}</span>
-              </li>)}
-            </ul> : <p>No saved items.</p>)}
+              </div>} /> : <p>No saved items.</p>)}
           </> : !roster.error && <p className="text-th-text-m">No unique account match. Check the character roster before granting items.</p>}
         <Link className="dune-button-muted" href={'/characters?q=' + query}>{character ? 'Open character' : 'Search characters'}</Link>
       </section>

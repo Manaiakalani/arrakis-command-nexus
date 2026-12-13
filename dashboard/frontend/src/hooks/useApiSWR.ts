@@ -1,5 +1,6 @@
 'use client';
 
+import { pollingInterval } from './liveReadings';
 import useSWR, { type KeyedMutator } from 'swr';
 
 // ---------------------------------------------------------------------------
@@ -53,7 +54,8 @@ export function useApiSWR<T>(
     // callers already close over the apiClient method — just call it.
     () => fetcher(),
     {
-      refreshInterval,
+      refreshInterval: refreshInterval && (key === 'api/maps' || key === 'api/system/metrics')
+        ? () => pollingInterval(key, refreshInterval) : refreshInterval,
       // SWR starts its dedupe timer after a response. Leave room for network
       // time so a slow first read cannot swallow the next short polling cycle.
       ...(refreshInterval && refreshInterval <= 10_000

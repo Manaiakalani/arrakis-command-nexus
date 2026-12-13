@@ -1,5 +1,7 @@
 'use client';
 
+import { WindowedItems } from '@/components/WindowedItems';
+
 import { PageTitle } from '@/components/Workspace';
 import { useState } from 'react';
 import useSWR from 'swr';
@@ -90,16 +92,18 @@ export default function AuditClient({
   initialSummary,
 }: AuditClientProps) {
   const { toast } = useToast();
+  const [browse, setBrowse] = useState(false);
+  const limit = browse ? 250 : PAGE_SIZE;
   const [offset, setOffset] = useState(0);
   const [category, setCategory] = useState<string>('');
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const isFirstPage = offset === 0 && category === '';
+  const isFirstPage = !browse && offset === 0 && category === '';
 
   const { data: auditData, error: auditError, isLoading: loading, mutate: mutateAudit } = useSWR(
-    ['audit', offset, category],
+    ['audit', offset, category, limit],
     async () => {
       const params = new URLSearchParams({
-        limit: String(PAGE_SIZE),
+        limit: String(limit),
         offset: String(offset),
       });
       if (category) params.set('category', category);
@@ -109,7 +113,7 @@ export default function AuditClient({
     },
     {
       fallbackData: isFirstPage ? { entries: initialEntries, total: initialTotal } : undefined,
-      keepPreviousData: true,
+      keepPreviousData: false,
     },
   );
   const { data: summary = initialSummary, error: summaryError, mutate: mutateSummary } = useSWR(
@@ -124,8 +128,8 @@ export default function AuditClient({
       fallbackData: initialSummary,
     },
   );
-  const entries = auditData?.entries ?? initialEntries;
-  const total = auditData?.total ?? initialTotal;
+  const entries = auditData?.entries ?? [];
+  const total = auditData?.total ?? 0;
 
   const handleExport = (format: 'csv' | 'json') => {
     const params = new URLSearchParams({ fmt: format });
@@ -147,8 +151,8 @@ export default function AuditClient({
       .catch(() => toast('Export failed', 'error'));
   };
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
-  const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
+  const totalPages = Math.ceil(total / limit);
+  const currentPage = Math.floor(offset / limit) + 1;
 
   return (
     <div className="space-y-section">
@@ -213,6 +217,10 @@ export default function AuditClient({
           {category ? `Filtered: ${CATEGORY_LABELS[category] ?? category}` : 'All events'}
         </span>
         {category && <button type="button" className="dune-button-muted" onClick={() => { setCategory(''); setOffset(0); setExpandedId(null); }}>Clear filter</button>}
+        <button type="button" className="dune-button-muted" aria-pressed={browse}
+          onClick={() => { setBrowse(!browse); setOffset(0); setExpandedId(null); }}>
+          {browse ? 'Use 25-row table' : 'Browse 250 at a time'}
+        </button>
         <span className="ml-auto">{auditError ? 'Unavailable' : `${total} total entries`}</span>
       </div>
 
@@ -224,6 +232,19 @@ export default function AuditClient({
           <div className="p-8 text-center text-th-text-m">Loading audit trail…</div>
         ) : entries.length === 0 ? (
           <div className="p-8 text-center text-th-text-m">No audit entries found</div>
+        ) : browse ? (
+          <div className="p-panel">
+            <WindowedItems key={offset + category} items={entries} label="Audit entries" className="grid gap-2"
+              render={entry => <div key={entry.id} className="border-b border-th-border-m py-2 wrap-anywhere">
+                <button type="button" className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-2 text-left"
+                  aria-expanded={entry.id === expandedId} onClick={() => setExpandedId(expandedId === entry.id ? null : entry.id)}>
+                  <span className="font-medium text-th-accent">{ACTION_LABELS[entry.action] ?? entry.action}</span>
+                  <span className="text-th-text-s">{formatDate(entry.created_at)} · {entry.performed_by}</span>
+                </button>
+                {entry.id === expandedId ? <pre className="whitespace-pre-wrap text-xs">{JSON.stringify(entry.details, null, 2)}</pre>
+                  : <p className="truncate text-th-text-m">{formatDetails(entry.details)}</p>}
+              </div>} />
+          </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -279,18 +300,18 @@ export default function AuditClient({
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-th-text-m">
           <button type="button"
             disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+            onClick={() => setOffset(Math.max(0, offset - limit))}
             className="dune-button-muted flex items-center gap-1 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <ChevronLeft aria-hidden="true" className="h-4 w-4" /> Previous
           </button>
           <span>
-            Page {currentPage} of {totalPages}
+            {browse ? 'Batch' : 'Page'} {currentPage} of {totalPages}
           </span>
           <button
             type="button"
-            disabled={offset + PAGE_SIZE >= total}
-            onClick={() => setOffset(offset + PAGE_SIZE)}
+            disabled={offset + limit >= total}
+            onClick={() => setOffset(offset + limit)}
             className="dune-button-muted flex items-center gap-1 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             Next <ChevronRight aria-hidden="true" className="h-4 w-4" />

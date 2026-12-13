@@ -1,5 +1,7 @@
 'use client';
 
+import { WindowedItems } from '@/components/WindowedItems';
+
 import { Boxes, Coins, Heart, Package, Star, Check, Plus, Shirt, Wrench, Shield, Car, Gem, Tent, Palette } from 'lucide-react';
 
 import { GrantSelection, SavedPresets, useGrantPresets } from './GrantSelection';
@@ -129,8 +131,8 @@ export function GrantCatalog({ recipient, categories, category, granting, queue,
       <h3 className={group.catId === 'quick' ? 'sr-only' : 'text-sm font-semibold'}>{group.title}</h3>
       {group.catId === 'quick' && <p className="text-xs text-th-text-m">Select an item to review the grant.</p>}
       {group.catId !== 'quick' && group.description && <p className="mt-1 text-sm text-th-text-m">{group.description}</p>}
-      <div className={group.catId === 'quick' ? 'mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2' : 'mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-2'}>
-        {group.entries.map(({ entry, id }) => {
+      <WindowedItems items={group.entries} label={group.title} className={group.catId === 'quick' ? 'mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2' : 'mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-2'}
+        render={({ entry, id }) => {
           const Icon = entry.kind === 'solari' ? Coins : entry.kind === 'health' ? Heart : entry.kind === 'batch' ? Boxes : icons[group.catId as keyof typeof icons] ?? Package;
           const selected = entry.kind === 'item' ? queue.find(item => item.templateId === entry.templateId) : undefined;
           const amount = selected ? String(selected.quantity || '') : amounts[id] ?? (entry.kind === 'item' ? String(entry.quantity) : '1');
@@ -172,8 +174,7 @@ export function GrantCatalog({ recipient, categories, category, granting, queue,
             </>}
             <button type="button" className="dune-button-muted size-11 shrink-0 p-0 aria-pressed:text-th-accent" aria-label={'Favorite ' + entry.label} aria-pressed={stars.includes(id)} onClick={() => star(stars.includes(id) ? stars.filter(v => v !== id) : [...stars, id])}><Star className="size-4" fill={stars.includes(id) ? 'currentColor' : 'none'} /></button>
           </div>;
-        })}
-      </div>
+        }} />
     </section>)}
     {queue.length > 0 && <GrantSelection recipient={recipient} library={library} queue={queue}
       update={update} granting={granting} review={onGrantBatch} />}

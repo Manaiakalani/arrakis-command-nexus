@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 
+import { useSWRConfig } from 'swr';
+import { clearLive, markLive, validFleet, validReadings } from './liveReadings';
 import { useSSE } from './useSSE';
 
-import type { DashboardOverview } from '@/lib/types';
+import type { DashboardOverview, SystemMetrics } from '@/lib/types';
 
 const SSE_EVENT_TYPES = [
   'connected',
@@ -34,6 +36,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 export function useDashboardSSE(options: UseDashboardSSEOptions) {
   const { enabled = true, onUpdate } = options;
+  const { mutate, cache } = useSWRConfig();
   const onUpdateRef = useRef(onUpdate);
   useEffect(() => {
     onUpdateRef.current = onUpdate;
@@ -52,17 +55,27 @@ export function useDashboardSSE(options: UseDashboardSSEOptions) {
           }
           break;
         case 'map-update':
-          if (Array.isArray(data)) {
-            update({ maps: data as unknown as DashboardOverview['maps'] });
+          if (validFleet(data)) {
+            update({ maps: data });
+            markLive('api/maps');
+            void mutate('api/maps', data, { revalidate: false });
           }
           break;
         case 'metrics-update':
-          if (isRecord(data)) {
-            update({ metrics: data as unknown as DashboardOverview['metrics'] });
+          if (validReadings(data)) {
+            update({ metrics: data as SystemMetrics });
+            if (!cache.get('api/system/metrics')?.data) break;
+            markLive('api/system/metrics');
+            // The stream omits uptime. Preserve the REST value without inventing one.
+            void mutate('api/system/metrics', (previous?: SystemMetrics) =>
+              previous ? { ...previous, ...data } : undefined, { revalidate: false });
           }
           break;
         case 'player-update':
-          if (isRecord(data) && typeof data.playersOnline === 'number') {
+          if (isRecord(data) && typeof data.playersOnline === 'number' && Number.isSafeInteger(data.playersOnline) && data.playersOnline >= 0) {
+            // A count change is a hint, never a replacement for account records.
+            void mutate('api/players');
+            void mutate('api/players/positions');
             update({
               status: { playersOnline: data.playersOnline } as unknown as DashboardOverview['status'],
             });
@@ -74,7 +87,7 @@ export function useDashboardSSE(options: UseDashboardSSEOptions) {
           break;
       }
     },
-    [],
+    [mutate, cache],
   );
 
   // Use the Next.js SSE proxy route — token is injected server-side
@@ -83,6 +96,15 @@ export function useDashboardSSE(options: UseDashboardSSEOptions) {
     eventTypes: [...SSE_EVENT_TYPES],
     onEvent: handleEvent,
   });
+
+  useEffect(() => {
+    if (status === 'error') {
+      clearLive();
+      void mutate('api/maps');
+      void mutate('api/system/metrics');
+    }
+    return clearLive;
+  }, [status, mutate]);
 
   return { sseStatus: status, sseRetryCount: retryCount };
 }

@@ -4,6 +4,7 @@ import { Menu, Signal } from 'lucide-react';
 import { ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import useSWR from 'swr';
 
+import { BrowserPerformance } from './BrowserPerformance';
 import { Sidebar } from '@/components/Sidebar';
 import { Role } from './RoleAccess';
 import { ActivityCenter } from './ActivityCenter';
@@ -72,7 +73,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         const next = { ...prev };
         if (patch.status) next.status = { ...prev.status, ...patch.status };
         if (patch.maps) next.maps = patch.maps;
-        if (patch.metrics) next.metrics = patch.metrics;
+        if (patch.metrics) next.metrics = { ...prev.metrics, ...patch.metrics };
         if (patch.readiness) next.readiness = patch.readiness;
         return next;
       }, { revalidate: false });
@@ -262,6 +263,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </div>
           </header>
           <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 scroll-mt-36 px-gutter pt-section pb-[max(2rem,env(safe-area-inset-bottom))]"><Role.Provider value={role}>
+            <BrowserPerformance />
             {(role === 'viewer' || role === 'editor') && <p className="mb-4 rounded-xl border border-th-border-m p-3 text-sm">{role === 'viewer' ? 'Viewer · Read-only access' : 'Editor · Service controls and access management require an operator.'}</p>}
             {overviewError && <p className="mb-4 text-sm" role="status">Connection interrupted. {lastSync ? <time dateTime={lastSync.toISOString()}>Last refreshed at {lastSync.toLocaleTimeString()}.</time> : 'Waiting for the first successful refresh.'} <button className="underline" onClick={() => void overviewMutate()} disabled={isValidating}>{isValidating ? 'Reconnecting…' : 'Reconnect'}</button></p>}
             {children}</Role.Provider></main>
