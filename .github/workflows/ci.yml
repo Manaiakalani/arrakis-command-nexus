@@ -260,7 +260,7 @@ jobs:
           trap 'kill "$web" "$fixture" || true' EXIT
           curl --retry 20 --retry-delay 1 --retry-connrefused -fsS "$PLAYWRIGHT_BASE_URL/" -o /dev/null
           npx playwright test --project=chromium --workers=2 --reporter=list
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: dashboard-browser-failures
