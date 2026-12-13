@@ -4,6 +4,16 @@
 
 **Release recommendation — hold public rollout.** The most consequential defect is a successful-looking dashboard after a failed read. An operator deciding whether to restart, restore or moderate needs the source and freshness of the evidence. The first changes address that problem, mobile navigation, keyboard access and recovery. Staging verification is still required.
 
+## Populated preview · 12 December 2026
+
+The read-only preview now uses one roster for the overview, players, character records and connection history. Seven sample players are distributed across four running maps. The fixture includes example inventories, snapshots and settings. The preview rejects writes and allows grant review without submission. Live servers still require editing permissions and enabled mutations.
+
+[Phone grant review at 2×](screenshots/surfaces/grants-mobile-2x.png) · [Desktop grant review at 2×](screenshots/surfaces/grants-desktop-2x.png)
+
+To reproduce the preview checks, run the fixture with `--mock-only --preview`, set `INTERNAL_API_URL=http://127.0.0.1:18099/api/v1` for server rendering and `DUNE_DASHBOARD_API_URL=http://127.0.0.1:18099` for browser requests. Set `DASHBOARD_PREVIEW=1` for Playwright only with this fixture. The CI workflow sets these values.
+
+Local Chrome passed 146 tests. All 21 route entries were checked in both themes for failed API reads. The fixture recorded no unmatched requests. Phone and desktop tests select a recipient, browse templates and close a grant preview while checking for write requests. These samples do not verify live data, in-game delivery or visual equivalence to an external design.
+
 ## Dashboard follow-up · 12 December 2026
 
 The follow-up used the Impeccable polish workflow against `e73f0eb`. The local Chrome preview used read-only fixtures and simulated failures. The visual sweep covered all 21 route entries at 375, 820 and 1366 CSS pixels, including the Incidents redirect. The regression suite adds 320px coverage and both themes at 1280px.

@@ -99,15 +99,77 @@ function json(res, body, status = 200) {
 
 // Read-only examples for walking through the blades without a game server.
 // Opt in with --mock-only --preview. Keep the failure fixtures for ordinary tests.
+const names = ['Nara', 'Tarek', 'Sora', 'Kiva', 'Orin', 'Vela', 'Idris'];
+const players = maps.flatMap(map => Array(map.players).fill(map.name)).map((map, i) => ({
+  name: names[i], map, steamId: String(90000000000000000n + BigInt(i)), sessionSeconds: 3600 + i * 107,
+  clan: i % 2 ? 'Sirocco' : 'Sunward', pingMs: 32 + i * 6,
+  x: 157100 + i * 8100, y: 315000 - i * 3200, z: 662,
+}));
+const characters = players.map(({ name, steamId, clan, x, y, z }, i) => ({
+  id: 'preview-' + (i + 1), name, source: 'mock', lastUpdated: now,
+  metadata: { platform: 'Steam', steamId, clan, position: { x, y, z } },
+  stats: { health: 150 + i * 10, solari: 14500 + i * 3150 },
+}));
+const appearance = { compactMode: false, accentColor: 'amber', showPublicStatus: true };
+const snapshots = ['full', 'database'].map((scope, i) => ({
+  id: 'preview-' + i, name: i ? 'Daily database' : 'Before maintenance',
+  scope, createdBy: 'Preview', createdAt: new Date(Date.parse(now) - (i + 1) * 3600000).toISOString(),
+  sizeBytes: i ? 18000000 : 413000000, status: 'ready',
+}));
+const previewStatus = { ...overview.status, serverName: 'Arrakis Preview', region: 'Read-only preview',
+  mapsActive: maps.length, playersOnline: players.length };
+
 function previewData(url) {
   const path = url.split('?')[0].replace(/^\/api\/(v1\/)?/, '/');
   switch (path) {
+    case '/dashboard/overview':
+      return { ...overview, status: previewStatus, backups: snapshots };
+    case '/players':
+    case '/players/positions':
+      return players;
+    case '/players/connections':
+      return players.map((player, i) => ({ id: i + 1, steamId: player.steamId, playerName: player.name,
+        event: 'connect', mapName: player.map, timestamp: new Date(Date.parse(now) - player.sessionSeconds * 1000).toISOString() }));
+    case '/players/allowlist':
+    case '/players/bans':
+    case '/settings/admins':
+      return [];
+    case '/characters':
+      return characters;
+    case '/characters/stats-schema':
+      return { stats: [
+        { key: 'health', label: 'Health', type: 'number', category: 'stats' },
+        { key: 'solari', label: 'Solari', type: 'number', category: 'economy' },
+      ], summary: { mutationsEnabled: false, previewOnly: true, editableStats: 0, categories: ['stats', 'economy'] } };
+    case '/items/templates': {
+      const search = new URL(url, API_ORIGIN).searchParams.get('search')?.toLowerCase() ?? '';
+      const templates = [{ id: 'MelangeSpice', name: 'Spice Melange', count: 50 },
+        { id: 'ScrapMetal', name: 'Scrap metal', count: 12 }]
+        .filter(t => search === '*' || (t.id + ' ' + t.name).toLowerCase().includes(search));
+      return { templates, total: templates.length };
+    }
+    case '/backups':
+      return snapshots;
+    case '/settings':
+      return { general: { description: 'Local preview', timezone: 'UTC' }, appearance, integrations: {}, security: {} };
     case '/settings/appearance':
-      return { compactMode: false };
+      return appearance;
+    case '/settings/steam-account':
+      return { username: '', has_password: false, auth_type: 'anonymous' };
+    case '/server/identity':
+      return { worldName: previewStatus.serverName, externalAddress: 'auto' };
+    case '/server/password':
+      return { enabled: false, hasPassword: false };
+    case '/system/taking-a-break':
+      return { helper_installed: false, phase: 'idle', details: [] };
+    case '/updates/trigger/status':
+      return { status: 'idle' };
+    case '/updates/host-info':
+      return { ssh_user: 'preview', ssh_host: 'preview.invalid', server_dir: '/srv/arrakis' };
     case '/auth/status':
       return { authEnabled: true, setupRequired: false, mfaRequired: false };
     case '/status':
-      return overview.status;
+      return previewStatus;
     case '/watchdog/status':
       return { enabled: true, autoRestart: true, intervalSeconds: 45, monitoredContainers: maps.length };
     case '/discord/webhooks':
@@ -137,11 +199,19 @@ function previewData(url) {
     case '/audit':
       return { total: 1, entries: [{ id: 1, created_at: now, action: 'player_login', performed_by: 'Test', details: { player: 'Test' } }] };
     case '/public/status':
-      return { status: 'online', serverName: 'Arrakis Test', playersOnline: 7, maxPlayers: 70, mapsActive: maps.length,
-        uptimeSeconds: 600, version: 'Preview', region: 'Local', lastUpdated: new Date().toISOString() };
+      return { status: 'online', serverName: previewStatus.serverName, playersOnline: players.length, maxPlayers: 70, mapsActive: maps.length,
+        uptimeSeconds: previewStatus.uptimeSeconds, version: 'Preview', region: 'Local', lastUpdated: new Date().toISOString() };
     case '/config/drift':
       return { files: {} };
     default:
+      if (path.startsWith('/characters/')) {
+        const [, , id, section] = path.split('/');
+        const character = characters.find(entry => entry.id === id);
+        if (character && !section) return character;
+        if (character && section === 'inventory') return { character_id: id, inventories: {
+          backpack: [{ template_id: 'MelangeSpice', stack_size: 50, position_index: 0, quality_level: 1 }],
+        } };
+      }
       if (path.startsWith('/logs/')) {
         return { service: path.slice(6), entries: [{ severity: 'INFO', timestamp: now, message: 'Preview service ready' }] };
       }
@@ -243,6 +313,7 @@ async function main() {
       env: {
         ...process.env,
         DUNE_DASHBOARD_API_URL: API_ORIGIN,
+        INTERNAL_API_URL: API_ORIGIN + '/api/v1',
         NEXT_TELEMETRY_DISABLED: '1',
       },
       stdio: 'inherit',

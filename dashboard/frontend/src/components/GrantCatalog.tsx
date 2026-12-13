@@ -92,8 +92,8 @@ export function GrantCatalog({ categories, category, granting, onGrantBatch, onG
     });
   }
   return <div id="grant-presets" className="mt-4 space-y-3">
-    <div className="flex flex-wrap items-center gap-2">
-      <input id="item-lookup" type="search" className="dune-input min-w-0 flex-1 basis-56"
+    <div className="grid grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap">
+      <input id="item-lookup" type="search" className="dune-input col-span-3 min-w-0 sm:flex-1 sm:basis-56"
         aria-label="Search items and templates" placeholder="Search by name or ID"
         value={query} onChange={event => search(event.target.value)} />
       {['browse', 'favorites', 'recent'].map(value => (
@@ -105,7 +105,7 @@ export function GrantCatalog({ categories, category, granting, onGrantBatch, onG
       ))}
     </div>
     {!term && mode === 'category' ? categories : (
-      <button type="button" className="min-h-10 text-sm text-th-accent underline"
+      <button type="button" className="min-h-11 text-sm text-th-accent underline"
         onClick={() => { search(''); filter('category'); }}>Back to categories</button>
     )}
     {(pending || isLoading) && <p role="status" className="text-sm">Searching templates…</p>}
@@ -124,7 +124,7 @@ export function GrantCatalog({ categories, category, granting, onGrantBatch, onG
       <h3 className={group.catId === 'quick' ? 'sr-only' : 'text-sm font-semibold'}>{group.title}</h3>
       {group.catId === 'quick' && <p className="text-xs text-th-text-m">Select an item to review the grant.</p>}
       {group.catId !== 'quick' && group.description && <p className="mt-1 text-sm text-th-text-m">{group.description}</p>}
-      <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-2">
+      <div className={group.catId === 'quick' ? 'mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2' : 'mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-2'}>
         {group.entries.map(({ entry, id }) => {
           const Icon = entry.kind === 'solari' ? Coins : entry.kind === 'health' ? Heart : entry.kind === 'batch' ? Boxes : icons[group.catId as keyof typeof icons] ?? Package;
           const amount = amounts[id] ?? (entry.kind === 'item' ? String(entry.quantity) : '1');
@@ -138,16 +138,16 @@ export function GrantCatalog({ categories, category, granting, onGrantBatch, onG
             else if (entry.kind === 'solari') onGrantSolari(entry.amount);
             else onSetHealth(entry.hp);
           };
-          return <div key={id} className="flex min-w-0 items-center gap-1 rounded-xl border border-th-border-m p-1">
-            <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 sm:px-2 text-left text-sm hover:bg-th-surface-s disabled:opacity-50" disabled={disabled} onClick={run}
+          return <div key={id} className={`flex min-w-0 flex-wrap items-center justify-end gap-1 rounded-xl border border-th-border-m p-1 ${group.catId === 'quick' && entry.kind === 'item' ? 'sm:col-span-2' : ''}`}>
+            <button type="button" className="flex min-h-11 min-w-0 flex-[1_0_7rem] items-center gap-1.5 rounded-lg px-1 sm:px-2 text-left text-sm hover:bg-th-surface-s disabled:opacity-50" disabled={disabled} onClick={run}
               title={entry.kind === 'item' ? entry.templateId : entry.label}>
-              <Icon className="size-4 shrink-0 text-th-accent" aria-hidden /><span className="wrap-anywhere">{entry.kind === 'item' && group.catId !== 'templates' ? entry.label.replace(/^\d[\d,]*\s+/, '') : entry.label}</span>
+              <Icon className={`size-4 shrink-0 ${entry.kind === 'health' ? 'text-rose-700 dark:text-rose-300' : 'text-th-accent'}`} aria-hidden /><span className="wrap-anywhere">{entry.kind === 'item' && group.catId !== 'templates' ? entry.label.replace(/^\d[\d,]*\s+/, '') : entry.label}</span>
             </button>
             {entry.kind === 'item' && <>
               <input type="number" min={1} max={10000} aria-label={'Quantity for ' + entry.label} required title="Whole number from 1 to 10,000" className="dune-input min-w-0 max-w-[4.25rem] px-1 sm:max-w-20 sm:px-2 invalid:border-red-500" value={amount} onChange={e => change({ ...amounts, [id]: e.target.value })} />
-              <button type="button" className="dune-button-muted size-10 shrink-0 p-0" aria-label={'Add ' + entry.label + ' to selection'} disabled={disabled || queue.some(item => item.templateId === entry.templateId)} onClick={() => { touch(); update(current => current.some(item => item.templateId === entry.templateId) ? current : [...current, { templateId: entry.templateId, quantity: qty }]); }}><Plus className="size-4" /></button>
+              <button type="button" className="dune-button-muted size-11 shrink-0 p-0" aria-label={'Add ' + entry.label + ' to selection'} disabled={disabled || queue.some(item => item.templateId === entry.templateId)} onClick={() => { touch(); update(current => current.some(item => item.templateId === entry.templateId) ? current : [...current, { templateId: entry.templateId, quantity: qty }]); }}><Plus className="size-4" /></button>
             </>}
-            {group.catId !== 'templates' && <button type="button" className="dune-button-muted size-10 shrink-0 p-0 aria-pressed:text-th-accent" aria-label={'Favorite ' + entry.label} aria-pressed={stars.includes(id)} onClick={() => star(stars.includes(id) ? stars.filter(v => v !== id) : [...stars, id])}><Star className="size-4" fill={stars.includes(id) ? 'currentColor' : 'none'} /></button>}
+            {group.catId !== 'templates' && <button type="button" className="dune-button-muted size-11 shrink-0 p-0 aria-pressed:text-th-accent" aria-label={'Favorite ' + entry.label} aria-pressed={stars.includes(id)} onClick={() => star(stars.includes(id) ? stars.filter(v => v !== id) : [...stars, id])}><Star className="size-4" fill={stars.includes(id) ? 'currentColor' : 'none'} /></button>}
           </div>;
         })}
       </div>

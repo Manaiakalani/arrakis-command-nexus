@@ -259,12 +259,14 @@ export default function CharactersPage() {
   const activeFields = fieldsByCategory[activeCategory] ?? [];
   const selectedSource = selectedCharacter?.source ?? 'unknown';
   const { role, edit } = useAccess();
-  const mutationsEnabled = edit && !schema.error && !!schema.data?.summary?.mutationsEnabled;
+  const previewOnly = schema.data?.summary?.previewOnly === true;
+  const mutationsEnabled = edit && !previewOnly && !schema.error && !!schema.data?.summary?.mutationsEnabled;
+  const canReviewGrants = mutationsEnabled || (edit && previewOnly && !schema.error);
   useEffect(() => {
-    if (!grantRecipient || grantRecipient !== selectedCharacter?.id || !mutationsEnabled) return;
-    document.getElementById('grant-items')?.scrollIntoView({ block: 'start' });
+    if (!grantRecipient || grantRecipient !== selectedCharacter?.id || !canReviewGrants) return;
+    document.getElementById('grant-items')?.scrollIntoView({ block: 'start', behavior: 'instant' });
     document.getElementById('item-lookup')?.focus({ preventScroll: true });
-  }, [grantRecipient, selectedCharacter?.id, mutationsEnabled]);
+  }, [grantRecipient, selectedCharacter?.id, canReviewGrants]);
   const isEmpty = (characters.data ?? []).length === 0;
 
   const handleReset = async () => {
@@ -501,7 +503,7 @@ export default function CharactersPage() {
         ['Editable stats', schema.data?.summary?.editableStats],
         ['Selected source', selectedCharacter ? selectedSource : '—'],
       ]} />
-      {edit && !mutationsEnabled ? (
+      {edit && !canReviewGrants ? (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-panel py-4 text-sm text-amber-800 dark:text-amber-100">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
@@ -518,7 +520,7 @@ export default function CharactersPage() {
       ) : null}
 
       <section className="grid grid-cols-1 items-start gap-section xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div className="glass-panel overflow-hidden">
+        <div className="glass-panel overflow-hidden xl:sticky xl:top-24">
           <div className="border-b border-th-border-m/80 p-panel">
             <h2 id="choose-recipient" className="scroll-mt-40 text-xl font-semibold">
               {choosingRecipient ? 'Choose a grant recipient' : 'Character roster'}
@@ -539,7 +541,7 @@ export default function CharactersPage() {
 
           {characters.error ? <p className="px-panel pt-panel text-sm text-red-800 dark:text-red-300">{characters.error.message}</p> : null}
 
-          <div className="max-h-[45vh] xl:max-h-[720px] space-y-3 overflow-y-auto p-panel">
+          <div className="max-h-[45vh] xl:max-h-[min(60vh,720px)] space-y-2 overflow-y-auto p-panel">
             {characters.loading && (characters.data ?? []).length === 0 ? (
               <div className="flex items-center justify-center gap-3 rounded-xl border border-th-border-m/80 bg-th-bg/30 px-panel py-7 sm:py-9 text-th-text-m">
                 <Loader2 className="h-5 w-5 animate-spin" /> Loading characters…
@@ -578,8 +580,9 @@ export default function CharactersPage() {
                     setSelectedId(character.id);
                     setSaveState(null);
                   }}
+                  aria-pressed={active}
                   className={cn(
-                    'w-full rounded-xl border p-4 text-left transition-[color,background-color,border-color,box-shadow] dune-focus',
+                    'w-full rounded-xl border p-3 text-left transition-[color,background-color,border-color,box-shadow] dune-focus',
                     active
                       ? 'border-amber-500/40 bg-amber-500/10 shadow-dune'
                       : 'border-th-border-m/80 bg-th-bg/30 hover:border-th-border hover:bg-th-surface-s/60',
@@ -593,11 +596,11 @@ export default function CharactersPage() {
                         {character.id}
                       </p>
                     </div>
-                    <span className={cn('shrink-0 rounded-full border px-3 py-1 text-[11px] uppercase tracking-[0.2em]', character.source === 'mock' ? 'border-sky-500/20 bg-sky-500/10 text-sky-200' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200')}>
+                    <span className={cn('shrink-0 rounded-full border px-3 py-1 text-[11px] uppercase tracking-[0.2em]', character.source === 'mock' ? 'border-sky-500/20 bg-sky-500/10 text-sky-800 dark:text-sky-200' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200')}>
                       {character.source}
                     </span>
                   </div>
-                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-th-text-m">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-th-text-m">
                     <span className="rounded-full border border-th-border px-3 py-1">{statCount} mapped stats</span>
                     {character.metadata?.house ? <span className="rounded-full border border-th-border px-3 py-1">{String(character.metadata.house)}</span> : null}
                     {character.metadata?.clan ? <span className="rounded-full border border-th-border px-3 py-1">{String(character.metadata.clan)}</span> : null}
@@ -620,7 +623,7 @@ export default function CharactersPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-3">
-                {mutationsEnabled && selectedCharacter?.id === selectedId && (
+                {canReviewGrants && selectedCharacter?.id === selectedId && (
                   <a className="dune-button-muted gap-2" href="#grant-items"
                     onClick={() => document.getElementById('item-lookup')?.focus({ preventScroll: true })}>
                     <Package className="size-4" aria-hidden />Grant items
@@ -743,8 +746,8 @@ export default function CharactersPage() {
             </div>
           </details>
 
-          {selectedCharacter && selectedCharacter.id === selectedId && mutationsEnabled ? (
-            <div id="grant-items" className="glass-panel scroll-mt-36 p-3 sm:p-5">
+          {selectedCharacter && selectedCharacter.id === selectedId && canReviewGrants ? (
+            <div id="grant-items" className="glass-panel scroll-mt-32 p-panel xl:scroll-mt-24">
               <div className="flex items-center gap-3">
                 <div className="shrink-0 rounded-xl bg-th-accent/10 p-3 text-th-accent">
                   <Package className="size-5" aria-hidden="true" />
@@ -752,6 +755,7 @@ export default function CharactersPage() {
                 <div>
                   <h2 className="text-xl font-semibold text-th-text">Grant items and resources</h2>
                   <p className="mt-1 text-sm text-th-text-m [overflow-wrap:anywhere]">Recipient · {selectedCharacter.name}</p>
+                  {previewOnly && <p className="mt-1 text-sm text-th-accent">Preview only. Inventory won’t change.</p>}
                 </div>
               </div>
 
@@ -877,7 +881,7 @@ export default function CharactersPage() {
                 ) : null}
               </div>
 
-              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-panel">
+              {mutationsEnabled && <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-panel">
                 <div className="flex items-center gap-3">
                   <MapPin className="h-5 w-5 text-amber-600 dark:text-amber-300" />
                   <div>
@@ -933,7 +937,7 @@ export default function CharactersPage() {
                     </div>
                   ) : null}
                 </div>
-              </div>
+              </div>}
             </div>
           ) : null}
         </div>
@@ -941,13 +945,13 @@ export default function CharactersPage() {
       <ConfirmDialog
         open={!!grantConfirm}
         title={grantConfirm?.title ?? ''}
-        message={'Recipient · ' + selectedCharacter?.name + ' — ' + (grantConfirm?.message ?? '')}
-        confirmLabel="Grant"
+        message={'Recipient · ' + selectedCharacter?.name + ' — ' + (previewOnly ? 'Preview only. No changes will be sent.' : grantConfirm?.message ?? '')}
+        confirmLabel={previewOnly ? 'Close preview' : 'Grant'}
         onCancel={() => setGrantConfirm(null)}
         onConfirm={() => {
           const run = grantConfirm?.run;
           setGrantConfirm(null);
-          if (run) void run();
+          if (mutationsEnabled && run) void run();
         }}
       />
     </div>

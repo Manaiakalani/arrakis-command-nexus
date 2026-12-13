@@ -306,6 +306,15 @@ test.describe('rendered route checks', () => {
   for (const theme of ['light', 'dark']) {
     for (const path of pageRoutes(join(__dirname, '../src/app'))) {
       test('visual contract · ' + theme + ' · ' + path, async ({ page }, info) => {
+        const failedReads: string[] = [];
+        if (process.env.DASHBOARD_PREVIEW === '1') {
+          page.on('response', response => {
+            const url = new URL(response.url());
+            if (url.pathname.startsWith('/api/') && response.request().method() === 'GET' && response.status() >= 400) {
+              failedReads.push(response.status() + ' ' + url.pathname);
+            }
+          });
+        }
         await page.setViewportSize({ width: 1280, height: 850 });
         await page.addInitScript(mode => localStorage.setItem('theme', mode), theme);
         if (path === '/login') await page.route('**/api/v1/auth/status', r => r.fulfill({ json: { authEnabled: true } }));
@@ -340,6 +349,7 @@ test.describe('rendered route checks', () => {
         expect(accessibility).toEqual([]);
         await info.attach('render', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
         expect(issues).toEqual([]);
+        expect(failedReads).toEqual([]);
       });
     }
   }
@@ -391,3 +401,48 @@ test('unavailable readings never imply downtime or an incident-free window', asy
   await expect(page.getByText('0.0% available', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/No downtime or degraded events/)).toHaveCount(0);
 });
+
+if (process.env.DASHBOARD_PREVIEW === '1') {
+  test('preview counts agree with the roster, maps and public status', async ({ request }) => {
+    const read = async (path: string) => {
+      const response = await request.get('/api/v1/' + path);
+      expect(response.ok()).toBe(true);
+      return response.json();
+    };
+    const [overview, players, characters, status] = await Promise.all(
+      ['dashboard/overview', 'players', 'characters', 'public/status'].map(read),
+    );
+    expect(players.length).toBeGreaterThan(0);
+    expect(overview.status.playersOnline).toBe(players.length);
+    expect(status.playersOnline).toBe(players.length);
+    expect(status.mapsActive).toBe(overview.maps.length);
+    expect(characters.map((row: { name: string }) => row.name)).toEqual(players.map((row: { name: string }) => row.name));
+    for (const map of overview.maps) {
+      expect(players.filter((row: { map: string }) => row.map === map.name)).toHaveLength(map.players);
+    }
+  });
+
+  for (const width of [375, 1440]) {
+    test('preview grant review sends no changes at ' + width, async ({ page }) => {
+      await page.setViewportSize({ width, height: 910 });
+      const writes: string[] = [];
+      await page.route('**/api/**', route => {
+        if (route.request().method() === 'GET') return route.continue();
+        writes.push(route.request().url());
+        return route.abort();
+      });
+      await page.goto('/characters#choose-recipient');
+      await page.getByRole('button', { name: /Nara/ }).first().click();
+      const search = page.getByRole('searchbox', { name: 'Search items and templates' });
+      await expect(search).toBeFocused();
+      await expect(search).toBeInViewport({ ratio: 1 });
+      await page.getByRole('button', { name: 'Browse all' }).click();
+      await page.getByRole('button', { name: 'Scrap metal', exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toContainText('Recipient · Nara');
+      await dialog.getByRole('button', { name: 'Close preview' }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(writes).toEqual([]);
+    });
+  }
+}

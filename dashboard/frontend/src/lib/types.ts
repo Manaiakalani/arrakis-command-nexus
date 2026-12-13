@@ -386,6 +386,7 @@ export interface CharacterStatField {
 }
 
 export interface CharacterSummary {
+  previewOnly?: boolean;
   mutationsEnabled: boolean;
   editableStats: number;
   categories: CharacterStatField['category'][];

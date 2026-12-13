@@ -195,7 +195,7 @@ export default function MapsPage() {
                     <p className="text-[10px] uppercase tracking-wider text-th-text-m">Most active zones</p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {topZones.map(([zone, count]) => (
-                        <span key={zone} className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-200">
+                        <span key={zone} className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-900 dark:text-amber-200">
                           {zone} / {count} player{count > 1 ? 's' : ''}
                         </span>
                       ))}
