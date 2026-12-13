@@ -134,9 +134,12 @@ export default function CharactersPage() {
   const [saveState, setSaveState] = useState<SaveState>(null);
   const [saving, setSaving] = useState(false);
   const [grantResult, setGrantResult] = useState<GrantResult | null>(null);
+  useEffect(() => {
+    if (grantResult) document.getElementById('grant-result')?.focus();
+  }, [grantResult]);
   const [granting, setGranting] = useState(false);
   const [grantingLabel, setGrantingLabel] = useState<string | null>(null);
-  const [grantConfirm, setGrantConfirm] = useState<{ title: string; message: string; items?: string; run: () => Promise<void> } | null>(null);
+  const [grantConfirm, setGrantConfirm] = useState<{ title: string; message: string; items?: GrantItemRef[]; run: () => Promise<void> } | null>(null);
   const { data: inventoryData = null, isLoading: loadingInventory, mutate: loadInventory } = useSWR(
     selectedId ? (['character-inventory', selectedId] as const) : null,
     async ([, id]) => {
@@ -352,6 +355,10 @@ export default function CharactersPage() {
     setGrantResult(null);
     try {
       const result = await apiClient.grantItem(selectedId, tid, qty);
+      if (result.inventory_status === 'unconfirmed') {
+        setGrantResult({ tone: 'error', title: 'Delivery unconfirmed', message: tid + ' was previously staged. Check inventory before granting again.' });
+        return;
+      }
       setGrantResult({
         tone: 'staged',
         title: `Staged ${qty}x ${tid}`,
@@ -374,8 +381,8 @@ export default function CharactersPage() {
     }
     if (items.length === 0) return;
     setGrantConfirm({
-      title: `Grant ${items.length} items?`,
-      items: items.map(i => i.quantity + ' × ' + i.templateId).join(', ') + '. ',
+      title: items.length === 1 ? 'Grant this item?' : `Grant ${items.length} items?`,
+      items,
       message: 'Each row is written to the database. The character must fully log out and back in for the items to appear.',
       run: async () => {
         const remaining = await executeGrantBatch(items.map(item => ({ ...item, requestId: item.requestId ?? crypto.randomUUID?.() })));
@@ -407,10 +414,12 @@ export default function CharactersPage() {
     }
     if (granted === items.length) {
       setGrantResult({ tone: 'staged', title: `Staged ${granted} items`, message: `${granted} item rows written to the database.`, relogRequired: true });
+    } else if (granted === 0 && remaining.length < items.length) {
+      setGrantResult({ tone: 'error', title: 'Delivery unconfirmed', message: 'Check inventory before granting again. ' + failures.join(', ') });
     } else if (granted > 0) {
       setGrantResult({ tone: 'error', title: `Partial: ${granted}/${items.length}`, message: 'Check inventory before retrying. A connection failure can occur after a row was staged. ' + failures.join(', ') });
     } else {
-      setGrantResult({ tone: 'error', title: 'All grants failed', message: failures.join(', ') });
+      setGrantResult({ tone: 'error', title: 'All grants failed', message: 'Check inventory before retrying. ' + failures.join(', ') });
     }
     setGranting(false);
     setGrantingLabel(null);
@@ -777,7 +786,7 @@ export default function CharactersPage() {
               ) : null}
 
               {grantResult ? (
-                <div className={cn('mt-4 rounded-2xl border px-4 py-3 text-sm',
+                <div id="grant-result" tabIndex={-1} className={cn('mt-4 scroll-mt-36 rounded-2xl border px-4 py-3 text-sm wrap-anywhere',
                   grantResult.tone === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
                   : grantResult.tone === 'staged' ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'
                   : 'border-red-500/30 bg-red-500/10 text-red-800 dark:text-red-200')}
@@ -795,15 +804,15 @@ export default function CharactersPage() {
                       <p className="text-xs font-semibold">Relog to load the item</p>
                       <p className="mt-1 text-xs opacity-90">
                         {grantResult.online
-                          ? 'The player is online, so the item is not visible yet. Have them return to the main menu and rejoin the server — the inventory is read from the database on login. No server restart is needed. (If it does not appear after relogging, re-grant while the player sits at the main menu, then rejoin.)'
-                          : 'The item is staged in the database. It loads when the player next joins the server — the inventory is read from the database on login. No server restart is needed.'}
+                          ? 'Ask the player to return to the main menu and rejoin. Check inventory before sending another grant.'
+                          : 'Inventory loads on the next login. No server restart is needed.'}
                       </p>
                     </div>
                   ) : null}
                 </div>
               ) : null}
 
-              <GrantCatalog key={selectedId} queue={selection} update={setSelection}
+              <GrantCatalog key={selectedId} recipient={selectedCharacter.name} queue={selection} update={setSelection}
                 categories={(
                   <div role="group" aria-label="Grant categories" className="grid grid-cols-2 gap-2 min-[365px]:grid-cols-3 sm:flex sm:flex-wrap">
                     {grantCategories.map(({ id, label, icon: Icon }) => (
@@ -955,7 +964,7 @@ export default function CharactersPage() {
       <ConfirmDialog
         open={!!grantConfirm}
         title={grantConfirm?.title ?? ''}
-        message={'Recipient · ' + selectedCharacter?.name + ' (' + selectedId + ') — ' + (grantConfirm?.items ?? '') + (previewOnly ? 'Preview only. No changes will be sent.' : grantConfirm?.message ?? '')}
+        message={'Recipient · ' + selectedCharacter?.name + ' (' + selectedId + ') — ' + (previewOnly ? 'Preview only. No changes will be sent.' : grantConfirm?.message ?? '')}
         confirmLabel={previewOnly ? 'Close preview' : 'Grant'}
         onCancel={() => setGrantConfirm(null)}
         onConfirm={() => {
@@ -963,7 +972,16 @@ export default function CharactersPage() {
           setGrantConfirm(null);
           if (mutationsEnabled && run) void run();
         }}
-      />
+      >
+        {grantConfirm?.items && <ul aria-label="Items to grant" className="max-h-[35dvh] divide-y divide-th-border overflow-y-auto text-sm">
+          {grantConfirm.items.map(({ templateId, quantity }, index) => (
+            <li key={index} className="flex gap-2 py-2">
+              <span className="shrink-0 font-semibold tabular-nums text-th-accent">{quantity} × </span>
+              <span className="min-w-0 wrap-anywhere">{templateId}</span>
+            </li>
+          ))}
+        </ul>}
+      </ConfirmDialog>
     </div>
   );
 }

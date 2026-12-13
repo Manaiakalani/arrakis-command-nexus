@@ -250,13 +250,21 @@ test('character grants fit a narrow screen and template results open review dire
   await page.getByRole('button', { name: 'Review selection' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Grant', exact: true }).click();
   await expect(page.getByText('All grants failed', { exact: true })).toBeVisible();
+  await expect(page.locator('#grant-result')).toBeFocused();
+  await page.getByRole('button', { name: 'Edit selection' }).click();
   await expect(page.getByRole('spinbutton', { name: 'Selected quantity for ScrapMetalKnife' })).toHaveValue('3');
+  await page.keyboard.press('Escape');
   await page.getByRole('searchbox', { name: 'Search items and templates' }).fill('scrap');
   await page.getByRole('spinbutton', { name: 'Quantity for Scrap metal', exact: true }).fill('7');
   await page.getByRole('button', { name: 'Scrap metal', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('7× FixtureScrapMetal');
   await expect(page.getByRole('dialog')).toContainText('Example character');
-  await page.keyboard.press('Escape');
+  await page.route('**/api/v1/characters/fixture/grant-item', route => route.fulfill({
+    json: { success: true, inventory_status: 'unconfirmed', item_id: 42 },
+  }));
+  await page.getByRole('dialog').getByRole('button', { name: 'Grant', exact: true }).click();
+  await expect(page.locator('#grant-result')).toContainText('Delivery unconfirmed');
+  await expect(page.locator('#grant-result')).not.toContainText('Staged 7x');
 });
 
 test('quick links and viewer permissions work on a narrow screen', async ({ page }) => {

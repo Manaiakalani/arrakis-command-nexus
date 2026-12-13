@@ -75,12 +75,43 @@ if (process.env.DASHBOARD_PREVIEW === '1') {
     await expect(dialog).toHaveCount(0);
   });
 
+  test('catalog and review share one quantity without shifting the active row', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => localStorage.setItem('nexus.grant-presets', JSON.stringify([
+      JSON.stringify({ name: 'Spice', items: [{ templateId: 'MelangeSpice', quantity: 12 }] }),
+    ])));
+    await page.goto('/characters#choose-recipient');
+    await page.getByRole('button', { name: /Nara/ }).first().click();
+    const quantity = page.getByRole('spinbutton', { name: /^Quantity for .*Spice/ });
+    await quantity.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const top = await quantity.evaluate(el => el.getBoundingClientRect().top);
+    await page.getByRole('button', { name: /Add .*Spice.* to selection/ }).click();
+    const review = page.getByRole('button', { name: 'Review selection' });
+    await expect(review).toBeInViewport();
+    expect(await quantity.evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(top, 0);
+    await quantity.fill('17');
+    await page.getByRole('button', { name: 'Edit selection' }).click();
+    await expect(page.getByRole('button', { name: 'Close selection' })).toBeFocused();
+    const editor = page.getByLabel('Selected quantity for MelangeSpice');
+    await expect(editor).toHaveValue('17');
+    await editor.fill('9');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(quantity).toHaveValue('9');
+    await review.click();
+    await expect(page.getByRole('dialog')).toContainText('9 × MelangeSpice');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /Remove .*Spice.* from selection/ }).click();
+    await expect(review).toHaveCount(0);
+  });
+
   test('preset carries quantities across recipients without carrying a delivery ID', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 820 });
     await page.goto('/characters#choose-recipient');
     await page.getByRole('button', { name: /Nara/ }).first().click();
     await page.getByRole('spinbutton', { name: /Quantity for .*Spice/ }).fill('8');
     await page.getByRole('button', { name: /Add .*Spice.* to selection/ }).click();
+    const edit = page.getByRole('button', { name: 'Edit selection' });
+    await edit.click();
     await page.getByText('Save as preset', { exact: true }).click();
     await page.getByLabel('Preset name').fill('Supply pack');
     await page.getByRole('button', { name: 'Save preset' }).click();
@@ -89,6 +120,7 @@ if (process.env.DASHBOARD_PREVIEW === '1') {
     await expect(page.getByText('Recipient · Tarek')).toBeVisible();
     await page.getByText(/Saved presets/).click();
     await page.getByRole('button', { name: /^Supply pack/ }).click();
+    await edit.click();
     await expect(page.getByLabel('Selected quantity for MelangeSpice')).toHaveValue('8');
     const presets = await page.evaluate(() => JSON.parse(localStorage.getItem('nexus.grant-presets') ?? '[]'));
     expect(JSON.parse(presets[0])).toEqual({ name: 'Supply pack', items: [{ templateId: 'MelangeSpice', quantity: 8 }] });

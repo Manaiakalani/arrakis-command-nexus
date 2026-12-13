@@ -1,8 +1,16 @@
 # Arrakis Command Nexus release review
 
-12 December 2026 · Original baseline `01606ee` · Latest pass against `3568f08`
+12 December 2026 · Original baseline `01606ee` · Latest pass against `12fe252`
 
 **Release recommendation — hold public rollout.** The most consequential defect is a successful-looking dashboard after a failed read. An operator deciding whether to restart, restore or moderate needs the source and freshness of the evidence. The first changes address that problem, mobile navigation, keyboard access and recovery. Staging verification is still required.
+
+## Grant selection follow-up
+
+[Before · selection above the catalog](screenshots/surfaces/selection-before.png) · [After moving review below the catalog](screenshots/surfaces/selection-after.png)
+
+At 375px, adding the first item used to move its row down by 222px. The selection now stays at the bottom of the catalog, with the recipient and Review action together. Select the pencil to edit the list or save a preset. The checkmark removes an item. The catalog and editor use the same quantity, including the locked quantity of a pending retry. Batch review shows one line per item. An unconfirmed inventory response directs the operator to check inventory before granting again.
+
+The regression case in `e2e/workflows.spec.ts` checks the row position with an existing preset, edit focus, quantities and removal. The narrow-screen case in `e2e/surfaces.spec.ts` simulates a failed write and an unconfirmed response. All writes in these cases are intercepted. The final local build passed 165 Chrome regression cases and 15 screenshot comparisons. ESLint, TypeScript and Impeccable checks passed.
 
 ## Operator workflows and engineering checks · 12 December 2026
 
@@ -18,7 +26,7 @@
 
 ### Verification scope
 
-**Final local run** — 164 of 164 Chrome regression cases and 15 of 15 pixel comparisons passed on macOS. The production build, ESLint, TypeScript and diff checks passed. Impeccable reported no findings on the changed UI source. The highest observed CLS was 0.0464 on Characters. The largest decoded script total was 1,438,074 bytes, and the largest DOM contained 882 elements. These are fixture measurements. Live grant delivery, destructive operations, manual assistive technology testing and physical device coverage remain outside this run.
+**Previous local run** — 164 of 164 Chrome regression cases and 15 of 15 pixel comparisons passed on macOS. The production build, ESLint, TypeScript and diff checks passed. Impeccable reported no findings on the changed UI source. The highest observed CLS was 0.0464 on Characters. The largest decoded script total was 1,438,074 bytes, and the largest DOM contained 882 elements. These are fixture measurements. Live grant delivery, destructive operations, manual assistive technology testing and physical device coverage remain outside this run.
 
 The Chrome suite exercises the production build with a read-only fixture. The route checks include axe rules tagged WCAG 2.0 and 2.1 A/AA and 2.2 AA, plus overflow and icon checks in both themes. Workflow tests cover empty and delayed responses, offline and recovery, permission checks, keyboard navigation and draft handling. The five render budgets enforce CLS at most 0.10, fewer than 3,000 DOM nodes and less than 2.5 MB of decoded JavaScript per initial load. Measurements cover an initial interaction-ready state plus 1.2 seconds. They cannot predict live performance with larger datasets.
 
