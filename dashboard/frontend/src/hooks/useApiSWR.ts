@@ -18,6 +18,7 @@ interface UseApiSWROptions<T> {
 interface UseApiSWRReturn<T> {
   data: T | undefined;
   loading: boolean;
+  refreshing: boolean;
   error: Error | null;
   /** Trigger an immediate revalidation (same as calling mutate()). */
   refetch: () => Promise<T | undefined>;
@@ -46,16 +47,23 @@ export function useApiSWR<T>(
 
   const effectiveKey = enabled ? key : null;
 
-  const { data, error, isLoading, mutate } = useSWR<T, Error>(
+  const state = useSWR<T, Error>(
     effectiveKey,
     // SWR passes the key as the first arg to the fetcher, but our
     // callers already close over the apiClient method — just call it.
     () => fetcher(),
     {
       refreshInterval,
+      // SWR starts its dedupe timer after a response. Leave room for network
+      // time so a slow first read cannot swallow the next short polling cycle.
+      ...(refreshInterval && refreshInterval <= 10_000
+        ? { dedupingInterval: Math.floor(refreshInterval / 2) }
+        : {}),
       fallbackData: initialData,
     },
   );
+
+  const { data, error, isLoading, mutate } = state;
 
   const refetch = async () => {
     const result = await mutate();
@@ -73,6 +81,7 @@ export function useApiSWR<T>(
   return {
     data,
     loading: isLoading,
+    get refreshing() { return state.isValidating; },
     error: error ?? null,
     refetch,
     mutate,

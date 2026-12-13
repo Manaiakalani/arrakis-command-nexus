@@ -2,22 +2,24 @@
 
 import { useAccess } from '@/components/RoleAccess';
 
-import { Ban, Download, History, Shield, ShieldAlert, UserCheck } from 'lucide-react';
+import { Ban, Download, History, RefreshCw, Shield, ShieldAlert, UserCheck } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import { preload } from 'react-dom';
 import { useEffect, useState } from 'react';
+import { useSWRConfig } from 'swr';
 
 import { ApiError } from '@/components/ApiError';
 import { Modal } from '@/components/Modal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PlayerTable } from '@/components/PlayerTable';
-import { Skeleton, TableSkeleton } from '@/components/Skeleton';
+import { TableSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/ToastProvider';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { apiClient } from '@/lib/api';
-import type { ConnectionLogEntry, Player } from '@/lib/types';
+import type { Player } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-const tabs = ['online', 'banned', 'history', 'allowlist'] as const;
+const tabs = ['online', 'map', 'banned', 'history', 'allowlist'] as const;
 
 type KickStatus = {
   tone: 'success' | 'error';
@@ -39,17 +41,20 @@ const BAN_REASON_TEMPLATES = ['Cheating', 'Harassment', 'AFK / Inactive', 'Explo
 export default function PlayersPage() {
   const { edit } = useAccess();
   const { toast } = useToast();
+  const { mutate } = useSWRConfig();
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>('online');
+  // Start the first same-origin read alongside the route scripts on a cold visit.
+  if (activeTab === 'online') preload('/api/v1/players', { as: 'fetch', crossOrigin: 'anonymous' });
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const [reason, setReason] = useState('Rule violation');
   const [reasonTemplate, setReasonTemplate] = useState<string>('Custom');
   const [duration, setDuration] = useState('24');
   const [kickStatus, setKickStatus] = useState<KickStatus | null>(null);
-  const players = useApiSWR('api/players', () => apiClient.getPlayers(), { refreshInterval: 10_000, initialData: [] });
-  const playerPositions = useApiSWR('api/players/positions', () => apiClient.getPlayerPositions(), { refreshInterval: 10_000, initialData: [] });
-  const bans = useApiSWR('api/players/bans', () => apiClient.getBans(), { refreshInterval: 15_000, initialData: [] });
-  const connections = useApiSWR('api/players/connections', () => apiClient.getConnectionHistory(), { refreshInterval: 30_000, initialData: [] });
-  const allowlist = useApiSWR('api/players/allowlist', () => apiClient.getAllowlist(), { refreshInterval: 30_000, initialData: [] });
+  const players = useApiSWR('api/players', () => apiClient.getPlayers(), { enabled: activeTab === 'online', refreshInterval: 10_000, initialData: [] });
+  const playerPositions = useApiSWR('api/players/positions', () => apiClient.getPlayerPositions(), { enabled: activeTab === 'map', refreshInterval: 10_000, initialData: [] });
+  const bans = useApiSWR('api/players/bans', () => apiClient.getBans(), { enabled: activeTab === 'banned', refreshInterval: 15_000, initialData: [] });
+  const connections = useApiSWR('api/players/connections', () => apiClient.getConnectionHistory(), { enabled: activeTab === 'history', refreshInterval: 30_000, initialData: [] });
+  const allowlist = useApiSWR('api/players/allowlist', () => apiClient.getAllowlist(), { enabled: activeTab === 'allowlist', refreshInterval: 30_000, initialData: [] });
   const [allowSteamId, setAllowSteamId] = useState('');
   const [allowName, setAllowName] = useState('');
   const [allowSubmitting, setAllowSubmitting] = useState(false);
@@ -68,6 +73,13 @@ export default function PlayersPage() {
     return () => window.clearTimeout(timeoutId);
   }, [kickStatus]);
 
+  // Invalidate inactive lists as well, without fetching them behind the current view.
+  const refreshRoster = (bansChanged: boolean) => Promise.all([
+    mutate('api/players'),
+    mutate('api/players/positions', undefined),
+    ...(bansChanged ? [mutate('api/players/bans', undefined)] : []),
+  ]);
+
   const handleBan = async () => {
     if (!selectedPlayer) {
       return;
@@ -76,7 +88,7 @@ export default function PlayersPage() {
     try {
       await apiClient.banPlayer(selectedPlayer.steamId, reason, duration ? Number(duration) : undefined);
       setSelectedPlayer(null);
-      await Promise.all([players.refetch(), playerPositions.refetch(), bans.refetch()]);
+      await refreshRoster(true);
       toast(`Banned ${selectedPlayer.name}.`, 'success');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to ban player.';
@@ -88,7 +100,7 @@ export default function PlayersPage() {
     try {
       const response = await apiClient.kickPlayer(player.steamId);
       setKickStatus({ tone: response.status === 'ok' ? 'success' : 'error', message: response.message });
-      await Promise.all([players.refetch(), playerPositions.refetch()]);
+      await refreshRoster(false);
       toast(response.message, response.status === 'ok' ? 'success' : 'error');
     } catch (error) {
       const message = error instanceof Error ? error.message : `Failed to kick ${player.steamId}`;
@@ -157,7 +169,7 @@ export default function PlayersPage() {
     }
     setSelectedSteamIds(new Set());
     setBulkBanning(false);
-    await Promise.all([players.refetch(), bans.refetch()]);
+    await refreshRoster(true);
     toast(`Banned ${successCount} of ${selectedSteamIds.size} players.`, successCount > 0 ? 'success' : 'error');
   };
 
@@ -195,17 +207,19 @@ export default function PlayersPage() {
     });
   };
 
-  const activeList = { online: players, banned: bans, history: connections, allowlist }[activeTab];
-  const isLoading = activeTab === 'online' && players.loading;
-
-  if (isLoading) {
-    return <PlayersPageSkeleton />;
-  }
+  const activeList = { online: players, map: playerPositions, banned: bans, history: connections, allowlist }[activeTab];
 
   return (
     <div className="space-y-section">
-      <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Players</h2>
-      <div className="flex flex-wrap justify-between gap-x-2 border-b border-th-border sm:justify-start sm:gap-x-4" role="group" aria-label="Player lists">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Players</h2>
+        <button type="button" className="dune-button-muted gap-2 text-sm"
+          disabled={activeList.refreshing} onClick={() => void activeList.refetch()}>
+          <RefreshCw aria-hidden className={cn('size-4', activeList.refreshing && 'motion-safe:animate-spin')} />
+          Refresh
+        </button>
+      </div>
+      <div className="flex flex-wrap justify-between border-b border-th-border sm:justify-start sm:gap-x-4" role="group" aria-label="Player lists">
         {tabs.map((tab) => (
           <button
             key={tab}
@@ -213,7 +227,7 @@ export default function PlayersPage() {
             aria-pressed={activeTab === tab}
             onClick={() => setActiveTab(tab)}
             className={cn(
-              'inline-flex min-h-11 items-center border-b-2 px-1 text-sm font-medium capitalize transition-colors dune-focus',
+              'inline-flex min-h-11 items-center border-b-2 px-1 text-sm max-[360px]:text-xs font-medium capitalize transition-colors dune-focus',
               activeTab === tab ? 'border-th-accent text-th-accent' : 'border-transparent text-th-text-s hover:text-th-text',
             )}
           >
@@ -235,9 +249,11 @@ export default function PlayersPage() {
         </div>
       ) : null}
 
-      {activeList.loading && <p role="status">Loading {activeTab}…</p>}
+      {activeList.loading && <div role="status" aria-label={activeTab === 'online' ? 'Loading players' : 'Loading ' + activeTab}>
+        <TableSkeleton rows={6} />
+      </div>}
       <ApiError title={`Couldn’t refresh ${activeTab} records`} error={activeList.error} onRetry={activeList.refetch} />
-      {activeTab === 'online' ? (
+      {activeTab === 'online' && !players.loading ? (
         <>
           {!players.error && selectedSteamIds.size > 0 && (
             <div className="glass-panel flex flex-wrap items-center gap-3 p-4">
@@ -254,8 +270,12 @@ export default function PlayersPage() {
               <button type="button" onClick={() => setSelectedSteamIds(new Set())} className="dune-button-muted text-sm">Clear</button>
             </div>
           )}
-          {!players.error && <PlayerTable positions={playerPositions.data} players={players.data ?? []} onBan={setSelectedPlayer} onKick={setPendingKick} selectedSteamIds={selectedSteamIds} onToggleSelect={togglePlayerSelection} />}
-          <ApiError title="Couldn’t refresh player positions" error={playerPositions.error} onRetry={playerPositions.refetch} />
+          {!players.error && <PlayerTable players={players.data ?? []} onBan={setSelectedPlayer} onKick={setPendingKick} selectedSteamIds={selectedSteamIds} onToggleSelect={togglePlayerSelection} />}
+        </>
+      ) : null}
+
+      {activeTab === 'map' && !playerPositions.loading && !playerPositions.error ? (
+        <>
           <HaggaBasinMap players={playerPositions.data ?? []} refreshIntervalMs={0} />
           <PlayerHeatmap players={playerPositions.data ?? []} refreshIntervalMs={0} />
         </>
@@ -477,36 +497,6 @@ export default function PlayersPage() {
           void handleBulkBan();
         }}
       />
-    </div>
-  );
-}
-
-function PlayersPageSkeleton() {
-  return (
-    <div role="status" aria-label="Loading players" className="space-y-section">
-      <div className="flex flex-wrap gap-2">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <Skeleton key={index} className="h-10 w-24 rounded-full" />
-        ))}
-      </div>
-      <TableSkeleton rows={6} />
-      <div className="glass-panel overflow-hidden">
-        <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-panel lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-8 w-72" />
-            <Skeleton className="h-4 w-full max-w-2xl" />
-          </div>
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-9 w-28 rounded-full" />
-            <Skeleton className="h-10 w-10 rounded-xl" />
-          </div>
-        </div>
-        <div className="space-y-5 p-2 sm:p-5">
-          <Skeleton className="h-72 w-full rounded-3xl" />
-          <Skeleton className="h-64 w-full rounded-3xl" />
-        </div>
-      </div>
     </div>
   );
 }

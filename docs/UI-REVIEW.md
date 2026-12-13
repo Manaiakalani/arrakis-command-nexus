@@ -1,8 +1,30 @@
 # Arrakis Command Nexus release review
 
-12 December 2026 · Original baseline `01606ee` · Latest pass against `12fe252`
+12 December 2026 · Original baseline `01606ee` · Latest pass against `1e51786`
 
 **Release recommendation — hold public rollout.** The most consequential defect is a successful-looking dashboard after a failed read. An operator deciding whether to restart, restore or moderate needs the source and freshness of the evidence. The first changes address that problem, mobile navigation, keyboard access and recovery. Staging verification is still required.
+
+## Player roster latency and data freshness
+
+[Before · phone](screenshots/surfaces/players-latency-before.png) · [After · phone](screenshots/surfaces/players-latency-after.png)
+
+The Players page starts its roster request alongside page scripts. The Map tab opens the interactive map and heatmap. History, Banned and Allowlist fetch when selected. The refresh control updates the active list. The drawer follows the selected Steam ID across roster refreshes and closes on disconnect. Coordinate lookups match both the account and map. The shared polling hook uses a shorter deduplication window for fast polls so the initial response does not routinely suppress the first scheduled update.
+
+Characters no longer requests the same record again just because it arrived. The inventory panel distinguishes an empty save from an unavailable response and flags cached data after a refresh failure.
+
+| Local cold visit to Players | Before | After |
+|---|---:|---:|
+| Desktop time until the fixture player was visible, median | 333 ms | 266 ms |
+| Desktop samples | 333, 348, 330 ms | 266, 296, 242 ms |
+| Phone time, single observation | 436 ms | 332 ms |
+| Initial API requests including shell | 13 | 6 |
+| Decoded JavaScript, desktop median | 1,465,763 bytes | 978,359 bytes |
+| DOM elements, desktop median | 883 | 521 |
+| Map images on the roster | 1 | 0 |
+
+Run `node e2e/measure-roster.mjs` from `dashboard/frontend` with Chrome and the read-only populated production preview. Each run uses a fresh context, adds a 120 ms delay per API call and times navigation until Nara's button is visible. Request and size measurements include the next 1.5 seconds. These small samples are sensitive to machine load. They measure browser behavior under a simulated delay, not real server response times or production percentiles.
+
+The preview regression suite checks a single roster read with no speculative map, character or other list requests, fewer than 700 elements and less than 1.25 MB of decoded scripts for Players. Local validation passed all 168 Chrome cases, 15 screenshot comparisons, the production build, TypeScript, ESLint and Impeccable checks. The workflow checks exercise delayed reads, independent list refresh, a location change, disconnect, inventory failure and recovery.
 
 ## Grant selection follow-up
 

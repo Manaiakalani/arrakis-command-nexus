@@ -6,14 +6,13 @@ import { usePreference } from '@/hooks/usePreference';
 import { ArrowDown, ArrowUp, ArrowUpDown, Ban, Search, ShieldX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import type { Player, PlayerPosition } from '@/lib/types';
+import type { Player } from '@/lib/types';
 
 
 type SortKey = 'name' | 'steamId' | 'map' | 'sessionSeconds';
 
 interface PlayerTableProps {
   players: Player[];
-  positions?: PlayerPosition[];
   onBan?: (player: Player) => void;
   onKick?: (player: Player) => void;
   selectedSteamIds?: Set<string>;
@@ -26,10 +25,13 @@ function formatSession(seconds: number) {
   return `${hours}h ${minutes}m`;
 }
 
-export function PlayerTable({ players, positions, onBan, onKick, selectedSteamIds, onToggleSelect }: PlayerTableProps) {
+export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggleSelect }: PlayerTableProps) {
   const { edit } = useAccess();
   const [query, setQuery] = usePreference<string>('players-filter', '', 'q');
-  const [selected, select] = useState<Player | null>(null);
+  const [selectedId, select] = useState<string | null>(null);
+  const selected = players.find(player => player.steamId === selectedId);
+  const disconnected = selectedId !== null && !selected;
+  if (disconnected) select(null);
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [ascending, setAscending] = useState(true);
 
@@ -64,13 +66,14 @@ export function PlayerTable({ players, positions, onBan, onKick, selectedSteamId
   return (
     <div className="glass-panel overflow-hidden">
       {selected && <PlayerDetails player={selected} duration={formatSession(selected.sessionSeconds)}
-        position={positions?.find(p => p.steamId === selected.steamId)} close={() => select(null)}
+        close={() => select(null)}
         kick={onKick && (() => { select(null); onKick(selected); })}
         ban={onBan && (() => { select(null); onBan(selected); })} />}
-      <div className="border-b border-th-border-m/80 p-panel">
-        <div className="relative max-w-md">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-th-border-m/80 p-panel">
+        <div className="relative min-w-[min(100%,13rem)] flex-1 sm:max-w-md">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-th-text-m" />
           <input
+            type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="dune-input pl-11"
@@ -81,6 +84,9 @@ export function PlayerTable({ players, positions, onBan, onKick, selectedSteamId
             spellCheck={false}
           />
         </div>
+        <span role="status" className="ml-auto shrink-0 text-sm tabular-nums text-th-text-s">
+          {query.trim() ? filtered.length + ' of ' + players.length : players.length + ' online'}
+        </span>
       </div>
       {filtered.length > 0 && <div className="min-w-0 max-h-[70dvh] overflow-auto">
         <table className="roster-table min-w-full divide-y divide-th-border-m text-left text-sm">
@@ -121,7 +127,7 @@ export function PlayerTable({ players, positions, onBan, onKick, selectedSteamId
                       /></label>
                     </td>
                   )}
-                  <td className="roster-name px-panel py-3 font-medium text-th-text"><button className="min-h-11 min-w-11 text-left text-th-accent hover:underline wrap-anywhere" onClick={() => select(player)}>{player.name}</button></td>
+                  <td className="roster-name px-panel py-3 font-medium text-th-text"><button className="min-h-11 min-w-11 text-left text-th-accent hover:underline wrap-anywhere" onClick={() => select(player.steamId)}>{player.name}</button></td>
                   <td className="roster-id px-panel py-3 text-th-text-s">{player.steamId}</td>
                   <td className="px-panel py-3 text-th-text-s">{player.map}</td>
                   <td className="px-panel py-3 tabular-nums text-th-text-s">{formatSession(player.sessionSeconds)}</td>

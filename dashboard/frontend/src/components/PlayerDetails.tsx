@@ -4,21 +4,23 @@ import Link from 'next/link';
 import useSWR from 'swr';
 import { Ban, MapPin, ShieldX, X } from 'lucide-react';
 
+import { useApiSWR } from '@/hooks/useApiSWR';
 import { apiClient } from '@/lib/api';
-import type { Player, PlayerPosition } from '@/lib/types';
+import type { Player } from '@/lib/types';
 import { Modal } from './Modal';
 import { ApiError } from './ApiError';
 import { useAccess } from './RoleAccess';
 
-export function PlayerDetails({ player, position, duration, close, kick, ban }: {
+export function PlayerDetails({ player, duration, close, kick, ban }: {
   player: Player;
-  position?: PlayerPosition;
   duration: string;
   close: () => void;
   kick?: () => void;
   ban?: () => void;
 }) {
   const { edit } = useAccess();
+  const positions = useApiSWR('api/players/positions', () => apiClient.getPlayerPositions(), { refreshInterval: 10_000 });
+  const position = positions.data?.find(p => p.steamId === player.steamId && p.map === player.map);
   const roster = useSWR('api/characters', () => apiClient.getCharacters());
   // Names can collide. Only fetch inventory for one unambiguous account match.
   const matches = roster.data?.filter(c =>
@@ -27,7 +29,7 @@ export function PlayerDetails({ player, position, duration, close, kick, ban }: 
   const inventory = useSWR(character ? ['character-inventory', character.id] as const : null,
     async ([, id]) => (await apiClient.getCharacterInventory(id)).inventories);
   const items = Object.values(inventory.data ?? {}).flat();
-  const location = position ?? player.position ?? player;
+  const location = (!positions.error && position) || player.position || player;
   const coords = [location.x, location.y, location.z];
   const query = encodeURIComponent(character?.id ?? player.name);
   return <Modal drawer labelledBy="player-details" onCancel={close}>

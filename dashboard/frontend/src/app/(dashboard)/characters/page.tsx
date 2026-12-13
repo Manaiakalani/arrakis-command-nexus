@@ -29,6 +29,7 @@ import {
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import useSWR from 'swr';
 
+import { ApiError } from '@/components/ApiError';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useAccess } from '@/components/RoleAccess';
 import { CharacterContext } from '@/components/CharacterContext';
@@ -140,7 +141,7 @@ export default function CharactersPage() {
   const [granting, setGranting] = useState(false);
   const [grantingLabel, setGrantingLabel] = useState<string | null>(null);
   const [grantConfirm, setGrantConfirm] = useState<{ title: string; message: string; items?: GrantItemRef[]; run: () => Promise<void> } | null>(null);
-  const { data: inventoryData = null, isLoading: loadingInventory, mutate: loadInventory } = useSWR(
+  const { data: inventoryData = null, isLoading: loadingInventory, isValidating: refreshingInventory, error: inventoryError, mutate: loadInventory } = useSWR(
     selectedId ? (['character-inventory', selectedId] as const) : null,
     async ([, id]) => {
       const result = await apiClient.getCharacterInventory(id);
@@ -229,8 +230,10 @@ export default function CharactersPage() {
     setCharacterError(null);
   }
 
+  // Receiving the selected record must not itself start a second detail request.
+  const editingSelection = dirty && selectedCharacter?.id === selectedId;
   useEffect(() => {
-    if (!selectedId || (dirty && selectedCharacter?.id === selectedId)) return;
+    if (!selectedId || editingSelection) return;
 
     let cancelled = false;
     void apiClient
@@ -258,7 +261,7 @@ export default function CharactersPage() {
     return () => {
       cancelled = true;
     };
-  }, [characters.data, schema.data?.stats, selectedId, dirty, selectedCharacter?.id]);
+  }, [characters.data, schema.data?.stats, selectedId, editingSelection]);
 
   const loadingCharacter = Boolean(selectedId) && loadedId !== selectedId;
   const activeFields = fieldsByCategory[activeCategory] ?? [];
@@ -842,14 +845,18 @@ export default function CharactersPage() {
                       <p className="text-xs text-th-text-m">{selectedCharacter.name}&apos;s items</p>
                     </div>
                   </div>
-                  <button type="button" className="dune-button-muted text-xs" onClick={() => void loadInventory()} disabled={loadingInventory}>
-                    <RefreshCcw className={cn('mr-1.5 h-3.5 w-3.5', loadingInventory && 'animate-spin')} /> Refresh
+                  <button type="button" className="dune-button-muted text-xs" onClick={() => void loadInventory()} disabled={refreshingInventory}>
+                    <RefreshCcw className={cn('mr-1.5 h-3.5 w-3.5', refreshingInventory && 'motion-safe:animate-spin')} /> Refresh
                   </button>
                 </div>
                 <p className="mt-2 text-xs text-th-text-m italic">
                   Reads from the last database save. Items consumed, dropped, or moved in-game may still appear until the game server saves again (on logout or periodic save).
                 </p>
-                {inventoryData ? (
+                <ApiError compact className="mt-3" error={inventoryError}
+                  title={inventoryData ? 'Refresh failed. Showing the last saved inventory' : 'Inventory unavailable'} />
+                {inventoryData && !Object.values(inventoryData).some(items => items.length) ? (
+                  <p role="status" className="mt-4 text-sm text-th-text-s">No saved items.</p>
+                ) : inventoryData ? (
                   <div className="mt-4 space-y-4">
                     {Object.entries(inventoryData)
                       .filter(([invName]) => ['backpack', 'equipment', 'hotbar'].includes(invName))
