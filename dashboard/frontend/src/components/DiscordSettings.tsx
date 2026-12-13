@@ -79,8 +79,8 @@ export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, o
   };
 
   return (
-    <div className="space-y-6">
-      <div className="glass-panel p-5">
+    <div className="space-y-section">
+      <div className="glass-panel p-panel">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <label className="flex-1">
             <span className="mb-2 block text-sm font-medium text-th-text">Webhook name</span>
@@ -88,7 +88,7 @@ export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, o
           </label>
           <label className="flex-[2]">
             <span className="mb-2 block text-sm font-medium text-th-text">Webhook URL</span>
-            <input className="dune-input" disabled={!edit || pending} name="webhook-url" type="url" autoComplete="off" spellCheck={false} value={newWebhook.url} onChange={(event) => setNewWebhook((current) => ({ ...current, url: event.target.value }))} placeholder="https://discord.com/api/webhooks/&#x2026;" />
+            <input className="dune-input" disabled={!edit || pending} name="webhook-url" type="url" autoComplete="off" spellCheck={false} value={newWebhook.url} onChange={(event) => setNewWebhook((current) => ({ ...current, url: event.target.value }))} placeholder="Paste webhook URL" />
           </label>
           <button
             type="button"
@@ -106,14 +106,14 @@ export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, o
       </div>
 
       {notice && <p role="status" className="text-sm text-th-text">{notice}</p>}
-      <div className="grid items-start gap-5 xl:grid-cols-[1.4fr_0.8fr]">
+      <div className="grid items-start gap-section xl:grid-cols-[1.4fr_0.8fr]">
         <div className="space-y-4">
-          {!drafts.length && <div className="glass-panel p-5">
+          {!drafts.length && <div className="glass-panel p-panel">
             <h3 className="font-semibold">No channels connected</h3>
             <p className="mt-2 text-sm text-th-text-m">In Discord, open the channel settings, choose Integrations and create a webhook. Copy its URL into the form above.</p>
           </div>}
           {drafts.map((webhook) => (
-            <div key={webhook.id} className="glass-panel p-5">
+            <div key={webhook.id} className="glass-panel p-panel">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="flex items-start gap-3">
                   <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3 text-amber-600 dark:text-amber-300">
@@ -171,7 +171,7 @@ export function DiscordSettings({ webhooks, onAdd, onUpdate, onDelete, onTest, o
           ))}
         </div>
 
-        <div className="glass-panel p-5">
+        <div className="glass-panel p-panel">
           <p className="section-title">Manual broadcast</p>
           <h3 className="mt-1 text-lg font-semibold text-th-text">Send announcement</h3>
           <textarea aria-label="Announcement message" disabled={!edit || pending} className="dune-input mt-4 min-h-[200px]" value={announcement} onChange={(event) => setAnnouncement(event.target.value)} placeholder="Attention, sleepers. Maintenance begins at sunset…" />

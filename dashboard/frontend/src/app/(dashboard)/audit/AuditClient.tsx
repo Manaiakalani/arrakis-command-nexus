@@ -151,7 +151,7 @@ export default function AuditClient({
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Audit Trail" hint="Trace administrator actions, configuration changes and player events.">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button"

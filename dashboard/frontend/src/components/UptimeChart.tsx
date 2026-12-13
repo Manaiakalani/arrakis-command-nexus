@@ -71,7 +71,7 @@ export const UptimeChart = memo(function UptimeChart() {
   );
 
   return (
-    <div className="glass-panel p-5">
+    <div className="glass-panel p-panel">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <p className="section-title">Availability</p>

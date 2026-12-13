@@ -214,7 +214,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, clo
         </div>
 
         {!compact && (
-          <div className="relative mx-4 mt-4">
+          <div className="relative mx-4 mt-3">
             <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-th-text-m" aria-hidden="true" />
             <input
               ref={search}
@@ -272,7 +272,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, clo
                   target={href === '/public' ? '_blank' : undefined}
                   rel={href === '/public' ? 'noreferrer' : undefined}
                   className={cn(
-                    'flex min-h-11 items-center rounded-lg text-sm font-medium transition-colors lg:min-h-10',
+                    'flex min-h-11 items-center rounded-lg text-sm font-medium transition-colors lg:pointer-fine:min-h-9',
                     compact ? 'justify-center' : 'gap-3 px-3',
                     pathname === href ? 'bg-amber-500/15 text-th-accent shadow-[inset_3px_0_currentColor]' : 'text-th-text-s hover:bg-th-surface-s hover:text-th-text',
                   )}

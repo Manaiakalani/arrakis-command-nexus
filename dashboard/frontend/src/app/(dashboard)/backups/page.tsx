@@ -46,7 +46,7 @@ export default function BackupsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Backups" hint="Create a snapshot before maintenance or restore an earlier server state." />
       {backups.error ? (
         <ApiError title="Couldn’t refresh backup history" error={backups.error} onRetry={backups.refetch} />
@@ -91,7 +91,7 @@ export default function BackupsPage() {
       />
       {scheduleApi.error ? (
         <ApiError title="Couldn’t load the backup schedule" error={scheduleApi.error} onRetry={scheduleApi.refetch} />
-      ) : <div className="glass-panel p-5">
+      ) : <div className="glass-panel p-panel">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <p className="section-title">Schedule configuration</p>
@@ -193,13 +193,13 @@ export default function BackupsPage() {
 
 function BackupsPageSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="glass-panel p-5 space-y-2">
+    <div className="space-y-section">
+      <div className="glass-panel p-panel space-y-2">
         <Skeleton className="h-3 w-28" />
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-4 w-80" />
       </div>
-      <div className="glass-panel p-5 space-y-5">
+      <div className="glass-panel p-panel space-y-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2">
             <Skeleton className="h-3 w-32" />

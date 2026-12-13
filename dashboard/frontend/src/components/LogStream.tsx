@@ -189,7 +189,7 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
     <div className="glass-panel overflow-hidden">
       {selectedEntry && (
         <Modal labelledBy="log-entry-title" onCancel={() => inspect(null)}>
-          <div className="glass-panel w-full max-w-2xl p-5 [overflow-wrap:anywhere]">
+          <div className="glass-panel w-full max-w-2xl p-panel [overflow-wrap:anywhere]">
             <h3 id="log-entry-title" className="text-lg font-semibold">{selectedEntry.service}</h3>
             <p className="mt-1 text-sm text-th-text-m">{selectedEntry.level} · {new Date(selectedEntry.timestamp).toLocaleString()}</p>
             <pre className="my-5 max-h-[50dvh] overflow-y-auto whitespace-pre-wrap rounded-lg bg-th-bg p-3 text-sm">{selectedEntry.message}</pre>
@@ -197,7 +197,7 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
           </div>
         </Modal>
       )}
-      <div className="border-b border-th-border-m/80 p-4 sm:p-5">
+      <div className="border-b border-th-border-m/80 p-panel">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2">
             {availableServices.map((service) => (
@@ -246,7 +246,7 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
             overscanCount={20}
           />
         ) : (
-          <div className="flex min-h-[320px] items-center justify-center p-5 text-center text-th-text-m">
+          <div className="flex min-h-[320px] items-center justify-center p-panel text-center text-th-text-m">
             <span role="status">
               {allMessages.length ? 'No matching log events.'
                 : historyStatus === 'loading' ? 'Loading initial logs…'

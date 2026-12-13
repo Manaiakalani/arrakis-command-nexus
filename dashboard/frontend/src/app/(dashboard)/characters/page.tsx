@@ -492,7 +492,7 @@ export default function CharactersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Characters" hint="Choose a character to inspect stats, manage inventory or grant items." />
       <Readings items={[
         ['Roster', characters.data?.length],
@@ -501,7 +501,7 @@ export default function CharactersPage() {
         ['Selected source', selectedCharacter ? selectedSource : '—'],
       ]} />
       {!mutationsEnabled ? (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm text-amber-800 dark:text-amber-100">
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-panel py-4 text-sm text-amber-800 dark:text-amber-100">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
             <div>
@@ -512,9 +512,9 @@ export default function CharactersPage() {
         </div>
       ) : null}
 
-      <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <section className="grid grid-cols-1 items-start gap-section xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="glass-panel overflow-hidden">
-          <div className="border-b border-th-border-m/80 p-5">
+          <div className="border-b border-th-border-m/80 p-panel">
             <h2 id="choose-recipient" className="scroll-mt-40 text-xl font-semibold">
               {choosingRecipient ? 'Choose a grant recipient' : 'Character roster'}
             </h2>
@@ -525,16 +525,18 @@ export default function CharactersPage() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 aria-label="Filter characters"
-                placeholder="Filter by name, clan, house, or ID"
+                placeholder="Search roster"
+                aria-describedby="roster-search-hint"
               />
             </label>
+            <p id="roster-search-hint" className="mt-2 text-xs text-th-text-m">Search by name, clan, house or ID.</p>
           </div>
 
-          {characters.error ? <p className="px-5 pt-5 text-sm text-red-800 dark:text-red-300">{characters.error.message}</p> : null}
+          {characters.error ? <p className="px-panel pt-panel text-sm text-red-800 dark:text-red-300">{characters.error.message}</p> : null}
 
-          <div className="max-h-[45vh] xl:max-h-[720px] space-y-4 overflow-y-auto p-5">
+          <div className="max-h-[45vh] xl:max-h-[720px] space-y-3 overflow-y-auto p-panel">
             {characters.loading && (characters.data ?? []).length === 0 ? (
-              <div className="flex items-center justify-center gap-3 rounded-xl border border-th-border-m/80 bg-th-bg/30 px-4 py-12 text-th-text-m">
+              <div className="flex items-center justify-center gap-3 rounded-xl border border-th-border-m/80 bg-th-bg/30 px-panel py-7 sm:py-9 text-th-text-m">
                 <Loader2 className="h-5 w-5 animate-spin" /> Loading characters…
               </div>
             ) : null}
@@ -550,7 +552,7 @@ export default function CharactersPage() {
             ) : null}
 
             {!isEmpty && filteredCharacters.length === 0 ? (
-              <div className="rounded-xl border border-th-border-m/80 bg-th-bg/30 px-4 py-12 text-center text-th-text-m">No characters matched your filter.</div>
+              <div className="rounded-xl border border-th-border-m/80 bg-th-bg/30 px-panel py-7 sm:py-9 text-center text-th-text-m">No characters matched your filter.</div>
             ) : null}
 
             {filteredCharacters.map((character) => {
@@ -601,8 +603,8 @@ export default function CharactersPage() {
           </div>
         </div>
 
-        <div className="min-w-0 space-y-6">
-          <div hidden={isEmpty && !selectedId} className="glass-panel p-5">
+        <div className="min-w-0 space-y-section">
+          <div hidden={isEmpty && !selectedId} className="glass-panel p-panel">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
                 <p className="section-title">Character editor</p>
@@ -675,7 +677,7 @@ export default function CharactersPage() {
                   })}
                 </div>
 
-                <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
+                <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-panel">
                   <div className="flex items-center gap-3">
                     {(() => {
                       const Icon = categoryMeta[activeCategory].icon;
@@ -707,7 +709,7 @@ export default function CharactersPage() {
             )}
           </div>
 
-          <details className="glass-panel p-5">
+          <details className="glass-panel p-panel">
             <summary className="dune-focus cursor-pointer font-semibold">Editable stats by category</summary>
             <div className="mt-5 grid gap-3 md:grid-cols-2">
               {availableCategories.map((category) => {
@@ -804,7 +806,7 @@ export default function CharactersPage() {
                 onSetHealth={(hp) => void handleSetHealth(hp)}
               />
 
-              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
+              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-panel">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <Backpack className="h-5 w-5 text-amber-600 dark:text-amber-300" />
@@ -871,7 +873,7 @@ export default function CharactersPage() {
                 ) : null}
               </div>
 
-              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-5">
+              <div className="mt-6 rounded-xl border border-th-border-m/80 bg-th-bg/30 p-panel">
                 <div className="flex items-center gap-3">
                   <MapPin className="h-5 w-5 text-amber-600 dark:text-amber-300" />
                   <div>

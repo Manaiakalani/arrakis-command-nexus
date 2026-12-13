@@ -40,7 +40,7 @@ export function MapCard({ map, busy, onAction, onBackup }: MapCardProps) {
   }, [map.memoryLimitMb, map.memoryUsedMb]);
 
   return (
-    <div className="glass-panel min-w-0 p-5 wrap-anywhere">
+    <div className="glass-panel min-w-0 p-panel wrap-anywhere">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-3">
@@ -77,7 +77,7 @@ export function MapCard({ map, busy, onAction, onBackup }: MapCardProps) {
         </div>
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-2 border-t border-th-border-m pt-4 [&>button]:px-3 [&>button]:disabled:opacity-50">
+      <div className="mt-5 flex flex-wrap gap-2 border-t border-th-border-m pt-4 [&>button]:grow [&>button]:px-3 [&>button]:disabled:opacity-50">
         {map.status === 'stopped' || map.status === 'error' ? (
           <button type="button" disabled={busy} onClick={() => void onAction(map.name, 'start')} className="dune-button">
             <Play className="mr-2 h-4 w-4" /> Start

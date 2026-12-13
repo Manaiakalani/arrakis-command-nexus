@@ -96,17 +96,17 @@ export default function MapsPage() {
   if (error && !maps.length) return <ApiError title="Couldn’t load maps" error={error} onRetry={refetch} />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <ApiError title="Couldn’t refresh maps" error={error} onRetry={refetch} />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-semibold tracking-tight">Map fleet</h2>
-          <p className="mt-2 text-sm text-th-text-s">
+          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Map fleet</h2>
+          <p className="mt-1 text-sm text-th-text-s">
             {loading ? 'Checking maps…' : `${running.length} of ${maps.length} running`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a className="dune-button gap-2" href="#basin"><MapPin aria-hidden="true" className="size-4" />Hagga Basin</a>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <a className="dune-button col-span-2 gap-2" href="#basin"><MapPin aria-hidden="true" className="size-4" />Hagga Basin</a>
           <button type="button" disabled={!operate || busy || !running.length} onClick={() => setPendingBulk('restart')} className="dune-button-muted gap-2">
             <RefreshCcw aria-hidden="true" className="size-4" /> Restart all
           </button>
@@ -116,7 +116,7 @@ export default function MapsPage() {
         </div>
       </div>
       {maps.length > 0 && (
-        <div className="glass-panel p-5 text-sm">
+        <div className="glass-panel p-panel text-sm">
           <div className="flex flex-wrap justify-between gap-2">
             <span className="font-medium">Fleet memory</span>
             <span className="tabular-nums text-th-text-s">{Math.round(totals.used)} / {Math.round(totals.limit)} MB ({totals.percent}%)</span>
@@ -127,7 +127,7 @@ export default function MapsPage() {
         </div>
       )}
       {!loading && !maps.length && <p role="status">No maps configured. See Adding maps below.</p>}
-      <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+      <div className="grid gap-section md:grid-cols-2 2xl:grid-cols-3">
         {loading && maps.length === 0 ? (
           <>
             <MapCardSkeleton />
@@ -142,7 +142,7 @@ export default function MapsPage() {
       </div>
 
       {/* Map Intelligence */}
-      <section className="glass-panel p-5">
+      <section className="glass-panel p-panel">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">Map activity</h2>
           <span className="inline-flex items-center gap-2 text-sm text-th-text-s">
@@ -208,7 +208,7 @@ export default function MapsPage() {
         </div>
       </section>
 
-      <div className="glass-panel p-5">
+      <div className="glass-panel p-panel">
         <div className="flex items-start gap-3">
           <Info aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
           <div>

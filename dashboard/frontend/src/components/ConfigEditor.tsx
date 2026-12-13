@@ -254,7 +254,7 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
   return (
     <div className="glass-panel overflow-hidden">
       {/* File tabs */}
-      <div className="border-b border-th-border-m/80 p-4 sm:p-5">
+      <div className="border-b border-th-border-m/80 p-panel">
         <div className="flex flex-wrap gap-2">
           {files.map((file) => {
             const drifted = file.drift?.drifted;
@@ -265,14 +265,14 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
                 type="button"
                 onClick={() => { setSelected(file.filename); setQuery(''); }}
                 className={cn(
-                  'inline-flex flex-col items-start gap-0.5 rounded-2xl border px-4 py-2.5 text-left transition-[color,background-color,border-color]',
+                  'inline-flex min-h-11 min-w-0 flex-col items-start justify-center gap-0.5 rounded-xl border px-3 py-2 max-sm:grow sm:px-4 text-left transition-[color,background-color,border-color]',
                   selected === file.filename
                     ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
                     : 'border-th-border bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',
                   drifted && selected !== file.filename && 'border-amber-500/30 bg-amber-500/5',
                 )}
               >
-                <span className="flex items-center gap-2 text-sm font-medium">
+                <span className="flex flex-wrap items-center gap-2 text-sm font-medium wrap-anywhere">
                   <FileText className="h-3.5 w-3.5" />
                   {file.title || file.filename}
                   {changesByFile[file.filename] > 0 && <span className="text-xs">{changesByFile[file.filename]} unsaved</span>}
@@ -324,14 +324,14 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
       </div>
 
       {/* Settings */}
-      <div className="space-y-6 p-4 sm:p-5">
+      <div className="space-y-section p-panel">
         <input type="search" className="dune-input max-w-md" aria-label="Find a setting in this file" placeholder="Search settings across files" value={query} onChange={e => setQuery(e.target.value)} />
         {query.trim() && <div className="flex flex-wrap gap-2">{files.filter(file => file !== activeFile && file.fields.some(field => [field.label, field.key, field.section].join(' ').toLowerCase().includes(query.trim().toLowerCase()))).map(file =>
           <button key={file.filename} className="dune-button-muted" onClick={() => setSelected(file.filename)}>Matches in {file.filename}</button>)}</div>}
         <p className="text-sm text-th-text-m">Changes require a service restart. Use the server default when unsure.</p>
         {!sections.length && <p role="status">{query ? 'No matching settings.' : 'No settings available in this file.'}</p>}
         {sections.map(([section, fields]) => (
-          <div key={section} className="rounded-3xl border border-th-border-m/80 bg-th-bg-s/40 p-5">
+          <div key={section} className="rounded-3xl border border-th-border-m/80 bg-th-bg-s/40 p-panel">
             <div className="mb-5">
               <p className="section-title">Section</p>
               <h3 className="mt-1 text-lg font-semibold text-th-text">{friendlySection(section)}</h3>
@@ -350,7 +350,7 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
       </div>
 
       {/* Save bar */}
-      <div className="border-t border-th-border-m/80 p-4 sm:p-5 flex flex-wrap items-center gap-4">
+      <div className="border-t border-th-border-m/80 p-panel flex flex-wrap items-center gap-4">
         <button type="button" onClick={() => void handleSave()} disabled={!edit || saving || !activeChanges} className="dune-button">
           <Save className="mr-2 h-4 w-4" /> {saving ? 'Saving…' : 'Save configuration'}
         </button>

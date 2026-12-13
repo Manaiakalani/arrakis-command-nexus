@@ -64,7 +64,7 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
   return (
     <div className="glass-panel overflow-hidden">
       {selected && <Modal labelledBy="player-details" onCancel={() => select(null)}>
-        <div className="w-[min(25rem,calc(100vw-2rem))] space-y-4 p-5 wrap-anywhere">
+        <div className="w-[min(25rem,calc(100vw-2rem))] space-y-4 p-panel wrap-anywhere">
           <h2 id="player-details" className="text-xl font-semibold">{selected.name}</h2>
           <p>{selected.map} · {formatSession(selected.sessionSeconds)}</p>
           <p>Steam ID · {selected.steamId}</p>
@@ -76,14 +76,14 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
           <button className="dune-button" onClick={() => select(null)}>Close</button>
         </div>
       </Modal>}
-      <div className="border-b border-th-border-m/80 p-4 sm:p-5">
+      <div className="border-b border-th-border-m/80 p-panel">
         <div className="relative max-w-md">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-th-text-m" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="dune-input pl-11"
-            placeholder="Search players, Steam IDs, or maps&#x2026;"
+            placeholder="Name, ID or map"
             aria-label="Search players"
             name="player-search"
             autoComplete="off"
@@ -96,7 +96,7 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
           <thead className="bg-th-surface-s/50 text-xs text-th-text-m">
             <tr>
               {onToggleSelect && (
-                <th className="w-10 px-3 py-4 font-medium">
+                <th className="w-10 px-3 py-3 font-medium">
                   <span className="sr-only">Select</span>
                 </th>
               )}
@@ -106,21 +106,21 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
                 ['map', 'Map'],
                 ['sessionSeconds', 'Session Time'],
               ].map(([key, label]) => (
-                <th key={key} className="px-3 py-2 font-medium" aria-sort={sortKey === key ? (ascending ? 'ascending' : 'descending') : 'none'}>
-                  <button type="button" onClick={() => toggleSort(key as SortKey)} className="inline-flex min-h-11 items-center gap-2 px-2 transition-colors hover:text-th-text-s">
+                <th key={key} className="px-panel py-1 font-medium" aria-sort={sortKey === key ? (ascending ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" onClick={() => toggleSort(key as SortKey)} className="inline-flex min-h-11 items-center gap-2 transition-colors hover:text-th-text-s">
                     {label}
                     <span className={cn('text-[10px]', sortKey === key ? 'text-amber-600 dark:text-amber-300' : 'text-th-border')}>{sortKey === key ? (ascending ? '▲' : '▼') : '•'}</span>
                   </button>
                 </th>
               ))}
-              <th className="px-5 py-4 font-medium">Actions</th>
+              <th className="px-panel py-3 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-th-border-m/80">
             {filtered.map((player) => (
                 <tr key={player.steamId} className="transition-colors hover:bg-th-surface-s/50">
                   {onToggleSelect && (
-                    <td className="w-10 px-3 py-4">
+                    <td className="w-10 px-3 py-3">
                       <input
                         type="checkbox"
                         checked={selectedSteamIds?.has(player.steamId) ?? false}
@@ -130,11 +130,11 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
                       />
                     </td>
                   )}
-                  <td className="px-5 py-4 font-medium text-th-text"><button className="py-2 text-th-accent hover:underline" onClick={() => select(player)}>{player.name}</button></td>
-                  <td className="px-5 py-4 text-th-text-s">{player.steamId}</td>
-                  <td className="px-5 py-4 text-th-text-s">{player.map}</td>
-                  <td className="px-5 py-4 tabular-nums text-th-text-s">{formatSession(player.sessionSeconds)}</td>
-                  <td className="px-5 py-4">
+                  <td className="px-panel py-3 font-medium text-th-text"><button className="py-2 text-th-accent hover:underline" onClick={() => select(player)}>{player.name}</button></td>
+                  <td className="px-panel py-3 text-th-text-s">{player.steamId}</td>
+                  <td className="px-panel py-3 text-th-text-s">{player.map}</td>
+                  <td className="px-panel py-3 tabular-nums text-th-text-s">{formatSession(player.sessionSeconds)}</td>
+                  <td className="px-panel py-3">
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
@@ -155,7 +155,7 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
         </table>
       </div>}
       {filtered.length === 0 ? (
-        <p className="px-5 py-12 text-center text-th-text-m" role="status">
+        <p className="px-panel py-7 text-center text-sm leading-6 text-th-text-m sm:py-9" role="status">
           {query.trim() ? (
             <>No matching players. <button type="button" className="min-h-11 text-th-accent underline" onClick={() => setQuery('')}>Clear search</button></>
           ) : 'No players online. New connections will appear here automatically.'}

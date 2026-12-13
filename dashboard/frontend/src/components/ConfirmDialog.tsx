@@ -27,7 +27,7 @@ export function ConfirmDialog({ open, onConfirm, onCancel, title, message, confi
       describedBy="confirm-dialog-message"
       onCancel={onCancel}
     >
-      <div className="glass-panel w-full max-w-md wrap-anywhere p-5 sm:p-6">
+      <div className="glass-panel w-full max-w-md wrap-anywhere p-panel sm:p-6">
         <div className="flex items-center gap-3">
           <div
             className={cn(
@@ -45,7 +45,7 @@ export function ConfirmDialog({ open, onConfirm, onCancel, title, message, confi
         </div>
         <p className="mt-4 text-sm leading-relaxed text-th-text-m" id="confirm-dialog-message">{message}</p>
         {children ? <div className="mt-4">{children}</div> : null}
-        <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <div className="mt-5 flex flex-wrap justify-end gap-2 max-sm:[&>button]:flex-auto">
           <button type="button" className="dune-button-muted" onClick={onCancel}>
             Cancel
           </button>

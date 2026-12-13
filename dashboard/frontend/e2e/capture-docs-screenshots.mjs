@@ -102,6 +102,8 @@ function json(res, body, status = 200) {
 function previewData(url) {
   const path = url.split('?')[0].replace(/^\/api\/(v1\/)?/, '/');
   switch (path) {
+    case '/settings/appearance':
+      return { compactMode: false };
     case '/auth/status':
       return { authEnabled: true, setupRequired: false, mfaRequired: false };
     case '/status':

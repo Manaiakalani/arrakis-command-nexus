@@ -36,6 +36,20 @@ for (const path of pageRoutes(join(__dirname, '../src/app'))) {
           node.getBoundingClientRect().right > window.innerWidth + 0.5)
           .map(node => node.textContent?.slice(0, 60) || node.tagName));
       expect(clipped).toEqual([]);
+      // A field can fit the page while its hint is cut off by padding or a search icon.
+      const croppedHints = await main.locator('input[placeholder]:visible').evaluateAll(async fields => {
+        await document.fonts.ready;
+        const context = document.createElement('canvas').getContext('2d')!;
+        return fields.flatMap(field => {
+          const style = getComputedStyle(field);
+          const hint = getComputedStyle(field, '::placeholder');
+          context.font = [hint.fontWeight, hint.fontSize, hint.fontFamily].join(' ');
+          const available = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          const text = field.getAttribute('placeholder') ?? '';
+          return context.measureText(text).width > available + 1 ? [text] : [];
+        });
+      });
+      expect(croppedHints).toEqual([]);
     };
     await checkBounds();
     for (const option of await main.getByRole('group', { name: 'Page sections' }).getByRole('button').all()) {
@@ -325,4 +339,28 @@ test.describe('rendered route checks', () => {
     }
   }
 
+});
+
+test('compact mode updates panel spacing without shrinking phone controls', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  let compactMode = false;
+  await page.route('**/api/v1/settings', route => route.fulfill({ json: { appearance: { compactMode } } }));
+  await page.route('**/api/v1/settings/appearance', route => {
+    if (route.request().method() === 'PUT') compactMode = route.request().postDataJSON().compactMode;
+    return route.fulfill({ json: { compactMode } });
+  });
+  await page.goto('/settings');
+  const save = page.getByRole('button', { name: 'Save appearance' });
+  const panel = page.locator('section').filter({ has: save }).last();
+  const compact = page.getByLabel('Compact mode');
+  await expect(panel).toHaveCSS('padding-left', '14px');
+  await compact.check();
+  await save.click();
+  await expect(panel).toHaveCSS('padding-left', '12px');
+  await expect(save).toHaveCSS('min-height', '44px');
+  await page.reload();
+  await expect(panel).toHaveCSS('padding-left', '12px');
+  await compact.uncheck();
+  await save.click();
+  await expect(panel).toHaveCSS('padding-left', '14px');
 });

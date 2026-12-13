@@ -72,7 +72,7 @@ export function ShutdownPanel() {
   const isRunning = polling || (phase !== 'idle' && phase !== 'ready_for_host_shutdown' && phase !== 'error');
 
   return (
-    <section className="glass-panel p-5 sm:p-6 space-y-4">
+    <section className="glass-panel p-panel sm:p-6 space-y-4">
       <div className="flex items-start gap-3">
         <Power className="h-5 w-5 text-rose-400 mt-0.5" aria-hidden />
         <div className="space-y-1">

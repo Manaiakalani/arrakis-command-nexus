@@ -59,7 +59,7 @@ export function ActivityCenter({ stale, retry }: { stale: boolean; retry: () => 
     <span role="status" className="sr-only">{pending.length ? 'Pending requests ' + pending.join(', ') : ''}</span>
     {!open && <div hidden>{shortcuts}</div>}
     {open && <Modal labelledBy="notifications" onCancel={() => setOpen(false)}>
-      <div className="w-[min(30rem,calc(100vw-2rem))] space-y-4 p-5 text-sm">
+      <div className="w-[min(30rem,calc(100vw-2rem))] space-y-4 p-panel text-sm">
         <div className="flex items-center justify-between"><h2 className="text-lg font-semibold" id="notifications">Notifications</h2>
           <button className="dune-button-muted" aria-label="Close notifications" onClick={() => setOpen(false)}><X className="size-4" /></button></div>
         {(offline || stale) && <p role="alert">Data may be stale. {offline ? 'Offline. Waiting for connection…' : <button className="underline" onClick={retry}>Retry refresh</button>}</p>}

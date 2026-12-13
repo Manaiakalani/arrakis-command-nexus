@@ -2,6 +2,37 @@
 @config "../../tailwind.config.js";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The same inset aligns panel headings, rows and footers across breakpoints. */
+@theme inline {
+  --spacing-panel: var(--panel-inset);
+  --spacing-section: var(--section-gap);
+  --spacing-gutter: var(--page-gutter);
+}
+
+:root {
+  --page-gutter: 1rem;
+  --section-gap: 1rem;
+  --panel-inset: 0.875rem;
+}
+@media (min-width: 40rem) {
+  :root {
+    --page-gutter: 1.5rem;
+    --panel-inset: 1rem;
+    --section-gap: 1.25rem;
+  }
+}
+@media (min-width: 64rem) {
+  :root {
+    --page-gutter: 2rem;
+    --panel-inset: 1.25rem;
+  }
+}
+
+[data-shell-main][data-compact="true"] {
+  --panel-inset: 0.75rem;
+  --section-gap: 0.75rem;
+}
+
 /* ── Light mode tokens ── */
 :root {
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -173,7 +204,7 @@ body {
   }
 
   .metric-card {
-    @apply rounded-2xl border border-th-border/70 bg-th-surface/[0.78] p-5 backdrop-blur-xl;
+    @apply rounded-2xl border border-th-border/70 bg-th-surface/[0.78] p-panel backdrop-blur-xl;
     box-shadow: var(--glass-shadow);
   }
 

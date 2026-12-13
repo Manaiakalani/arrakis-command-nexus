@@ -476,12 +476,12 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
   return (
     <section className="glass-panel overflow-hidden fullscreen:overflow-y-auto fullscreen:bg-th-bg">
       {group.length > 0 && <Modal labelledBy="marker-title" onCancel={() => selectGroup([])}>
-        <div className="space-y-3 p-5"><h2 id="marker-title">Players at this location</h2>
+        <div className="space-y-3 p-panel"><h2 id="marker-title">Players at this location</h2>
           {group.map((name, i) => <Link className="block text-th-accent underline" key={i} href={'/players?q=' + encodeURIComponent(name)}>{name}</Link>)}
           <button className="dune-button-muted" onClick={() => selectGroup([])}>Close</button>
         </div>
       </Modal>}
-      <div className="flex flex-wrap gap-2 px-5 pt-5">
+      <div className="flex flex-wrap gap-2 px-panel pt-panel">
         <input className="dune-input min-w-0 flex-1 basis-40" type="search" aria-label="Find landmark" placeholder="Find landmark" value={landmark} onChange={e => { search(e.target.value); setShowPois(true); }} />
         <button className="dune-button-muted gap-2" onClick={e => {
           const section = e.currentTarget.closest('section')!;
@@ -490,7 +490,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
           else section.classList.toggle('map-expanded');
         }}><Maximize className="size-4" />Toggle full screen</button>
       </div>
-      {bookmarks.length > 0 && <div className="flex flex-wrap gap-2 px-5 pt-3">
+      {bookmarks.length > 0 && <div className="flex flex-wrap gap-2 px-panel pt-3">
         {bookmarks.map(raw => {
           let pin: TeleportTarget;
           try {
@@ -508,8 +508,8 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
           </div>;
         })}
       </div>}
-      {landmark && <p role="status" className="px-5 pt-2 text-sm">{plottedPois.filter(p => p.name.toLowerCase().includes(landmark.toLowerCase())).length} matching landmarks</p>}
-      <div className="border-b border-th-border-m/80 p-5">
+      {landmark && <p role="status" className="px-panel pt-2 text-sm">{plottedPois.filter(p => p.name.toLowerCase().includes(landmark.toLowerCase())).length} matching landmarks</p>}
+      <div className="border-b border-th-border-m/80 p-panel">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div>
             <h2 className="mt-1 text-xl font-semibold text-th-text">Hagga Basin</h2>
@@ -543,7 +543,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
       </div>
 
       {/* Teleport toolbar */}
-      <div className="border-b border-th-border-m/60 px-5 py-3">
+      <div className="border-b border-th-border-m/60 px-panel py-3">
         <div className="relative flex flex-wrap items-center gap-2">
           <Navigation className="h-4 w-4 text-cyan-400" />
           <span className="text-xs font-semibold uppercase tracking-[0.15em] text-th-text-m">Teleport controls</span>
@@ -1033,7 +1033,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
 
       {/* Player coordinate cards with teleport-to-player buttons */}
       {normalizedPlayers.length > 0 ? (
-        <div className="border-t border-th-border-m/80 p-5">
+        <div className="border-t border-th-border-m/80 p-panel">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-th-text-m">Player Coordinates</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {normalizedPlayers.map((player) => (

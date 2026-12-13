@@ -14,7 +14,7 @@ const LogStream = dynamic(
   {
     loading: () => (
       <div className="glass-panel overflow-hidden">
-        <div className="border-b border-th-border-m/80 p-4 sm:p-5">
+        <div className="border-b border-th-border-m/80 p-panel">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2">
               {Array.from({ length: 5 }).map((_, index) => (
@@ -68,7 +68,7 @@ export default function LogsPage() {
   const downloadHref = `/api/logs/download?${params.toString()}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Service Logs" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex flex-wrap items-center gap-3 text-sm font-medium">Service
@@ -103,7 +103,7 @@ export default function LogsPage() {
       </div>
 
       {/* Search + time-range filters */}
-      <div className="glass-panel p-4">
+      <div className="glass-panel p-panel">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-th-text-m" />
@@ -111,7 +111,7 @@ export default function LogsPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="dune-input w-full pl-11"
-              placeholder="Search log messages…"
+              placeholder="Search logs…"
               aria-label="Search log messages"
               autoComplete="off"
               spellCheck={false}

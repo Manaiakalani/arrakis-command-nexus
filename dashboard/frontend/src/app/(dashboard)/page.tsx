@@ -37,9 +37,9 @@ export default function OverviewPage() {
 
   if (!data) {
     return error ? <ApiError title="Couldn’t load server overview" error={error} onRetry={() => void mutate()} /> : (
-      <div role="status" className="space-y-5">
+      <div role="status" className="space-y-section">
         <div className="glass-panel flex min-h-44 items-center p-6">Loading server overview…</div>
-        <div className="grid gap-5 md:grid-cols-2" aria-hidden="true">
+        <div className="grid gap-section md:grid-cols-2" aria-hidden="true">
           <div className="glass-panel h-80 animate-pulse" />
           <div className="glass-panel h-80 animate-pulse" />
         </div>
@@ -125,21 +125,21 @@ export default function OverviewPage() {
   const checkLabels = { ok: 'Passed', warn: 'Warning', fail: 'Failed' };
   const impacted = uptime?.events?.length ? uptime.events.filter(event => event.status !== 'up').length : null;
   return (
-    <div className="space-y-5">
+    <div className="space-y-section">
       <ApiError error={error ?? null} title="Refresh failed. Showing the last available overview." onRetry={() => void mutate()} />
 
       {readiness?.status === 'ok' && <OverviewSummary data={data} />}
       {!status?.status && <p role="alert" className="text-th-accent">Server status unavailable. <button className="underline" type="button" onClick={() => void mutate()}>Retry</button></p>}
       {readiness?.checks?.length ? (
         <details className="group glass-panel" open={readiness.status !== 'ok'}>
-          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 text-sm [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-panel py-3 text-sm [&::-webkit-details-marker]:hidden">
             <ShieldCheck className={cn('size-5 shrink-0', readiness.status === 'ok' ? 'text-th-accent-success' : 'text-th-accent')} aria-hidden="true" />
             <span className="flex-1 font-medium">{readiness.status === 'ok' ? 'Server checks passed' : 'Server checks need attention'}</span>
             <span className="text-th-text-m">{readiness.checks.length} {readiness.checks.length === 1 ? 'check' : 'checks'}</span>
             <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
           </summary>
           {readiness.checks.map(check => (
-            <div key={check.name} className="flex flex-wrap items-baseline gap-2 border-t border-th-border-m px-5 py-3 text-sm">
+            <div key={check.name} className="flex flex-wrap items-baseline gap-2 border-t border-th-border-m px-panel py-3 text-sm">
               <span className="font-medium capitalize">{check.name}</span>
               <span className="min-w-0 flex-1 wrap-anywhere text-th-text-s">{check.message}</span>
               <span className={check.status === 'ok' ? 'text-th-accent-success' : 'text-th-accent'}>{checkLabels[check.status]}</span>
@@ -150,8 +150,8 @@ export default function OverviewPage() {
 
       {readiness?.status !== 'ok' && <OverviewSummary data={data} />}
       <Operations />
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="contents xl:block xl:space-y-5">
+      <div className="grid items-start gap-section xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="contents xl:block xl:space-y-section">
           <ServiceList services={services} busy={busyService} controls={operate ? controls : () => null} />
           <div className="order-3">
             <MapPanel maps={maps} busy={restarting || !!busyService} canOperate={operate} restart={() => setPending({
@@ -163,10 +163,10 @@ export default function OverviewPage() {
             })} />
           </div>
         </div>
-        <div className="contents xl:block xl:space-y-5">
+        <div className="contents xl:block xl:space-y-section">
           <HostPanel data={data} />
           <BackupPanel backups={backups} now={now} saving={saving} canOperate={operate} onBackup={backupNow} />
-          <section className="glass-panel order-4 px-5 pb-5 pt-3">
+          <section className="glass-panel order-4 px-panel pb-panel pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">Diagnostics</h2>
               <Shortcut href="/watchdog">Watchdog</Shortcut>

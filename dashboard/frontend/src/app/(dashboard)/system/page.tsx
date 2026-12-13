@@ -166,11 +166,11 @@ export default function SystemPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="System" />
       <ViewPicker options={['Monitoring', 'Power & maintenance', 'Restart schedule']} value={view} onChange={setView} />
       <div hidden={view !== 'Monitoring'}>
-        <div className="space-y-6">
+        <div className="space-y-section">
           <ApiError title="Current readings unavailable" error={metrics.error} onRetry={metrics.refetch} />
           <Readings items={[
             ['CPU load', formatPercent(metrics.data?.cpuPercent)],
@@ -212,7 +212,7 @@ export default function SystemPage() {
               <Download aria-hidden="true" className="mr-2 h-4 w-4" /> Export metrics
             </a>
           </div>
-        <section className="grid gap-6 xl:grid-cols-2">
+        <section className="grid gap-section xl:grid-cols-2">
           <MetricsChart
             title="CPU load"
             description="Real-time compute pressure across the host."
@@ -256,8 +256,8 @@ export default function SystemPage() {
         </div>
       </div>
       <div hidden={view !== 'Power & maintenance'}>
-        <div className="space-y-6">
-          <section className="glass-panel p-5">
+        <div className="space-y-section">
+          <section className="glass-panel p-panel">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="section-title">Server control</p>
@@ -353,7 +353,7 @@ export default function SystemPage() {
           </section>
 
           {/* Maintenance mode */}
-          <section className="glass-panel p-5">
+          <section className="glass-panel p-panel">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="section-title">Access control</p>
@@ -448,8 +448,8 @@ export default function SystemPage() {
       </div>
       <div hidden={view !== 'Restart schedule'}>
         <ApiError title="Couldn’t refresh restart schedule" error={restartScheduleApi.error} onRetry={restartScheduleApi.refetch} />
-        <div className="space-y-6">
-          <section className="glass-panel p-5">
+        <div className="space-y-section">
+          <section className="glass-panel p-panel">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
                 <p className="section-title">Restart orchestration</p>
@@ -689,7 +689,7 @@ export default function SystemPage() {
 
 function SystemPageSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-2">
           <Skeleton className="h-3 w-24" />
@@ -704,7 +704,7 @@ function SystemPageSkeleton() {
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className="glass-panel p-5 space-y-4">
+          <div key={index} className="glass-panel p-panel space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-2">
                 <Skeleton className="h-3 w-20" />
@@ -724,7 +724,7 @@ function SystemPageSkeleton() {
         ))}
       </section>
 
-      <div className="glass-panel p-5 space-y-4">
+      <div className="glass-panel p-panel space-y-4">
         <div className="space-y-2">
           <Skeleton className="h-3 w-24" />
           <Skeleton className="h-8 w-40" />
@@ -732,9 +732,9 @@ function SystemPageSkeleton() {
         <Skeleton className="h-72 w-full rounded-xl" />
       </div>
 
-      <section className="grid gap-6 xl:grid-cols-2">
+      <section className="grid gap-section xl:grid-cols-2">
         {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className="glass-panel p-5 space-y-4">
+          <div key={index} className="glass-panel p-panel space-y-4">
             <div className="space-y-2">
               <Skeleton className="h-6 w-32" />
               <Skeleton className="h-4 w-56" />

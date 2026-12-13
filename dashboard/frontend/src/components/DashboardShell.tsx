@@ -62,6 +62,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     },
   );
   const { data: version } = useApiSWR('api/version', () => apiClient.getVersion(), { refreshInterval: 60_000 });
+  const { data: appearance } = useSWR('api/settings/appearance', () => apiClient.getSettingsSection('appearance'));
   const mainRef = useRef<HTMLDivElement>(null);
 
   const handleSSEUpdate = useCallback(
@@ -177,8 +178,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           version={version}
           closeRef={sidebarCloseRef}
         />
-        <div ref={mainRef} data-shell-main="" className={cn('flex min-h-screen min-w-0 max-w-full flex-1 flex-col overflow-x-clip', collapsed ? 'lg:ml-[4.5rem]' : 'lg:ml-[17rem]')}>
-          <header className="sticky top-0 z-30 max-w-full border-b border-th-border-m bg-th-bg px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 sm:px-6 sm:pb-3 lg:px-8 xl:flex xl:items-center xl:gap-6">
+        <div ref={mainRef} data-shell-main="" data-compact={appearance?.compactMode === true} className={cn('flex min-h-screen min-w-0 max-w-full flex-1 flex-col overflow-x-clip', collapsed ? 'lg:ml-[4.5rem]' : 'lg:ml-[17rem]')}>
+          <header className="sticky top-0 z-30 max-w-full border-b border-th-border-m bg-th-bg px-gutter pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:py-3 sm:pt-[max(0.75rem,env(safe-area-inset-top))] xl:flex xl:items-center xl:gap-5">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3 xl:contents">
               <button
                 ref={menuButtonRef}
@@ -204,7 +205,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               role="region"
               aria-label="Cluster status"
               tabIndex={0}
-              className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto overscroll-x-contain sm:gap-4 sm:flex-wrap sm:overflow-visible xl:flex-nowrap xl:overflow-x-auto"
+              className="mt-1 flex min-w-0 max-w-full items-center gap-2 overflow-x-auto xl:mt-0 overscroll-x-contain sm:gap-4 sm:flex-wrap sm:overflow-visible xl:flex-nowrap xl:overflow-x-auto"
             >
               <div className="flex shrink-0 items-center gap-1.5" data-testid="header-cluster">
                 <div className="header-chip">
@@ -249,7 +250,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           </header>
-          <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 scroll-mt-36 px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8"><Role.Provider value={role}>
+          <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 scroll-mt-36 px-gutter pt-section pb-[max(2rem,env(safe-area-inset-bottom))]"><Role.Provider value={role}>
             {(role === 'viewer' || role === 'editor') && <p className="mb-4 rounded-xl border border-th-border-m p-3 text-sm">{role === 'viewer' ? 'Viewer · Read-only access' : 'Editor · Service controls and access management require an operator.'}</p>}
             {overviewError && <p className="mb-4 text-sm" role="status">Connection interrupted. {lastSync ? <time dateTime={lastSync.toISOString()}>Last refreshed at {lastSync.toLocaleTimeString()}.</time> : 'Waiting for the first successful refresh.'} <button className="underline" onClick={() => void overviewMutate()} disabled={isValidating}>{isValidating ? 'Reconnecting…' : 'Reconnect'}</button></p>}
             {children}</Role.Provider></main>

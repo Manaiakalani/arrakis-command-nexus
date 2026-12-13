@@ -5,10 +5,10 @@ import { apiClient } from '@/lib/api';
 import { usePreference } from '@/hooks/usePreference';
 
 const tasks = {
-  Players: { label: 'Manage players', icon: Users },
+  Players: { label: 'Players', icon: Users },
   Characters: { label: 'Grant items', icon: Boxes },
   Maps: { label: 'View maps', icon: Map },
-  Backups: { label: 'Manage backups', icon: Archive },
+  Backups: { label: 'Backups', icon: Archive },
   Logs: { label: 'View logs', icon: FileText },
   Config: { label: 'Edit config', icon: Settings },
   Updates: { label: 'Check updates', icon: Wrench },
@@ -40,7 +40,7 @@ export function Operations() {
   ];
   return (
     <section aria-label="Quick actions and schedule" className="glass-panel text-sm">
-      <div className="grid grid-cols-2 items-stretch gap-2 p-3 sm:flex sm:flex-wrap sm:items-center sm:px-5">
+      <div className="grid grid-cols-2 items-stretch gap-2 px-panel py-3 sm:flex sm:flex-wrap sm:items-center">
         {pages.filter(name => links.includes(name)).map(name => {
           const { label, icon: Icon } = tasks[name];
           return (
@@ -65,7 +65,7 @@ export function Operations() {
       </div>
       <div className="grid divide-y divide-th-border-m border-t border-th-border-m sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {events.map(({ label, href, icon: Icon, value }) => (
-          <Link key={href} className="group flex min-w-0 items-center gap-3 px-4 py-3 hover:bg-th-surface-s sm:px-5" href={href}>
+          <Link key={href} className="group flex min-w-0 items-center gap-3 px-panel py-3 hover:bg-th-surface-s" href={href}>
             <Icon className="size-4 shrink-0 text-th-text-m" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-xs text-th-text-m">{label}</span>

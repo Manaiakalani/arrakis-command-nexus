@@ -95,7 +95,7 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
 
   return (
     <section className="glass-panel overflow-hidden">
-      <div className="border-b border-th-border-m/80 p-5">
+      <div className="border-b border-th-border-m/80 p-panel">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="section-title">Density analysis</p>
@@ -110,7 +110,7 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
         </div>
       </div>
 
-      <div className="p-5">
+      <div className="p-panel">
         <div
           className="relative mx-auto overflow-hidden rounded-3xl border border-amber-500/15 sand-glow"
           {...zoom.containerProps}

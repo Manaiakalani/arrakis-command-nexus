@@ -1,5 +1,6 @@
 'use client';
 
+import { mutate } from 'swr';
 import { PageTitle, ViewPicker } from '@/components/Workspace';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -69,7 +70,8 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
   const saveSection = useCallback(async (section: string, data: Record<string, unknown>) => {
     setSaving(section);
     try {
-      await apiClient.updateSettingsSection(section, data);
+      const saved = await apiClient.updateSettingsSection(section, data);
+      if (section === 'appearance') await mutate('api/settings/appearance', saved, { revalidate: false });
       await settings.refetch();
       toast(`${section.charAt(0).toUpperCase()}${section.slice(1)} settings saved.`, 'success');
     } catch (error) {
@@ -104,6 +106,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
     try {
       const payload = JSON.parse(text);
       await apiClient.importSettings(payload);
+      await mutate('api/settings/appearance');
       await settings.refetch();
       toast('Settings imported.', 'success');
     } catch (error) {
@@ -233,30 +236,30 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Dashboard settings">
-        <div className="flex flex-wrap gap-3">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
           <button type="button" className="dune-button-muted" onClick={handleExport}>
             <Download className="mr-2 h-4 w-4" aria-hidden="true" />
-            Export Settings
+            <span>Export<span className="max-sm:sr-only"> Settings</span></span>
           </button>
           <button type="button" className="dune-button-muted" disabled={!operate} onClick={() => fileInputRef.current?.click()}>
             <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
-            Import Settings
+            <span>Import<span className="max-sm:sr-only"> Settings</span></span>
           </button>
           <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={handleImport} aria-label="Import settings file" />
         </div>
       </PageTitle>
       <ViewPicker options={['Preferences', 'Server access', 'Security', 'Integrations']} value={view} onChange={setView} />
       <div hidden={view !== 'Preferences'}>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="glass-panel p-5">
+        <div className="grid gap-section lg:grid-cols-2">
+          <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-amber-800 dark:text-amber-400">
               <Server className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">General</h3>
             </div>
             <p className="mb-4 text-xs text-th-text-m">
-              The in-game server name is managed under Server identity above. These fields are dashboard-only labels.
+              These labels appear only on the dashboard. To rename the game server, open Server access and edit Server identity.
             </p>
             <form
               className="space-y-4"
@@ -288,7 +291,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
             </form>
           </section>
 
-          <section className="glass-panel p-5">
+          <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-purple-400">
               <Palette className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">Appearance</h3>
@@ -331,9 +334,9 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
         </div>
       </div>
       <div hidden={view !== 'Server access'}>
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-section lg:grid-cols-2">
           {/* Server access — password toggle */}
-          <div className="glass-panel p-5">
+          <div className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2">
               {effectivePasswordEnabled
                 ? <Lock className="h-5 w-5 text-amber-800 dark:text-amber-400" aria-hidden="true" />
@@ -398,7 +401,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
           </div>
 
           {/* Server identity — in-game name + broadcast address */}
-          <div className="glass-panel p-5">
+          <div className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2">
               <Globe className="h-5 w-5 text-amber-800 dark:text-amber-400" aria-hidden="true" />
               <h2 className="text-xl font-semibold text-th-text">Server identity</h2>
@@ -458,8 +461,8 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
         </div>
       </div>
       <div hidden={view !== 'Security'}>
-        <div className="space-y-6">
-          <section className="glass-panel p-5">
+        <div className="space-y-section">
+          <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-red-600 dark:text-red-400">
               <Shield className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">Security</h3>
@@ -486,7 +489,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
               </div>
               <div>
                 <label htmlFor="ipAllowlist" className="block text-sm font-medium text-th-text-s">IP allowlist (comma-separated)</label>
-                <input id="ipAllowlist" name="ipAllowlist" className="dune-input mt-1 w-full" placeholder="Leave empty for unrestricted access" defaultValue={Array.isArray(security.ipAllowlist) ? (security.ipAllowlist as string[]).join(', ') : ''} key={`ip-${JSON.stringify(security.ipAllowlist)}`} />
+                <input id="ipAllowlist" name="ipAllowlist" className="dune-input mt-1 w-full" placeholder="Blank allows all IPs" defaultValue={Array.isArray(security.ipAllowlist) ? (security.ipAllowlist as string[]).join(', ') : ''} key={`ip-${JSON.stringify(security.ipAllowlist)}`} />
               </div>
               <button type="submit" className="dune-button" disabled={!operate || saving === 'security'}>
                 <Save className="mr-2 h-4 w-4" aria-hidden="true" /> {saving === 'security' ? 'Saving\u2026' : 'Save security'}
@@ -497,7 +500,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
 
         {/* Admin management */}
         <div className="glass-panel overflow-hidden">
-          <div className="border-b border-th-border-m/80 p-5">
+          <div className="border-b border-th-border-m/80 p-panel">
             <div className="flex items-center gap-2 text-amber-800 dark:text-amber-400">
               <Key className="h-5 w-5" aria-hidden="true" />
               <div>
@@ -519,7 +522,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                   ? 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
                   : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300';
               return (
-                <div key={admin.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
+                <div key={admin.id} className="flex flex-wrap items-center justify-between gap-4 p-panel">
                   <div className="flex items-center gap-3">
                     <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-400">
                       <UserPlus className="h-4 w-4" aria-hidden="true" />
@@ -580,13 +583,13 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
               );
             })}
             {(admins.data ?? []).length === 0 ? (
-              <div className="p-10 text-center text-th-text-m">
+              <div className="px-panel py-7 sm:py-9 text-center text-th-text-m">
                 No administrators registered. Use the form below to track team members with dashboard access.
               </div>
             ) : null}
           </fieldset>
 
-          <div className="border-t border-th-border-m/80 p-5">
+          <div className="border-t border-th-border-m/80 p-panel">
             <form
               className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
               onSubmit={(e) => {
@@ -611,7 +614,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                   type="password"
                   autoComplete="new-password"
                   className="dune-input mt-1 w-full"
-                  placeholder="Leave blank to create without sign-in"
+                  placeholder="Blank disables sign-in"
                   value={newAdminPassword}
                   onChange={(e) => setNewAdminPassword(e.target.value)}
                 />
@@ -645,8 +648,8 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
         </div>
       </div>
       <div hidden={view !== 'Integrations'}>
-        <div className="space-y-6">
-          <section className="glass-panel p-5">
+        <div className="space-y-section">
+          <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-blue-400">
               <Link2 className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">Integrations</h3>
@@ -666,18 +669,18 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
             >
              <div>
                <label htmlFor="grafanaUrl" className="block text-sm font-medium text-th-text-s">Grafana URL</label>
-               <input id="grafanaUrl" name="grafanaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://grafana.example.com" defaultValue={integrations.grafanaUrl as string ?? ''} key={`gf-${integrations.grafanaUrl}`} />
+               <input id="grafanaUrl" name="grafanaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://grafana.test" defaultValue={integrations.grafanaUrl as string ?? ''} key={`gf-${integrations.grafanaUrl}`} />
              </div>
              <div>
                <label htmlFor="prometheusUrl" className="block text-sm font-medium text-th-text-s">Prometheus URL</label>
-               <input id="prometheusUrl" name="prometheusUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://prometheus.example.com" defaultValue={integrations.prometheusUrl as string ?? ''} key={`pm-${integrations.prometheusUrl}`} />
+               <input id="prometheusUrl" name="prometheusUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://metrics.test" defaultValue={integrations.prometheusUrl as string ?? ''} key={`pm-${integrations.prometheusUrl}`} />
              </div>
              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
                <p className="mb-3 text-sm font-medium text-emerald-800 dark:text-emerald-300">Uptime Kuma</p>
                <div className="space-y-3">
                  <div>
                    <label htmlFor="uptimeKumaUrl" className="block text-sm font-medium text-th-text-s">Instance URL</label>
-                   <input id="uptimeKumaUrl" name="uptimeKumaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://uptime.example.com" defaultValue={integrations.uptimeKumaUrl as string ?? ''} key={`uk-${integrations.uptimeKumaUrl}`} />
+                   <input id="uptimeKumaUrl" name="uptimeKumaUrl" type="url" className="dune-input mt-1 w-full" placeholder="https://status.test" defaultValue={integrations.uptimeKumaUrl as string ?? ''} key={`uk-${integrations.uptimeKumaUrl}`} />
                  </div>
                  <div>
                    <label htmlFor="uptimeKumaPushToken" className="block text-sm font-medium text-th-text-s">Push monitor token</label>
@@ -739,13 +742,13 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
 
 function SettingsPageSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="glass-panel border-amber-500/20 bg-amber-500/10 p-5 space-y-2">
+    <div className="space-y-section">
+      <div className="glass-panel border-amber-500/20 bg-amber-500/10 p-panel space-y-2">
         <Skeleton className="h-3 w-28 bg-amber-500/20" />
         <Skeleton className="h-8 w-56 bg-amber-500/20" />
         <Skeleton className="h-4 w-full max-w-3xl bg-amber-500/20" />
       </div>
-      <div className="glass-panel p-5 space-y-3">
+      <div className="glass-panel p-panel space-y-3">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-4 w-72" />
@@ -754,9 +757,9 @@ function SettingsPageSkeleton() {
           <Skeleton className="h-11 w-40 rounded-xl" />
         </div>
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-section lg:grid-cols-2">
         {Array.from({ length: 4 }).map((_, index) => (
-          <section key={index} className="glass-panel p-5 space-y-4">
+          <section key={index} className="glass-panel p-panel space-y-4">
             <div className="flex items-center gap-2">
               <Skeleton className="h-5 w-5 rounded" />
               <Skeleton className="h-7 w-28" />
@@ -772,14 +775,14 @@ function SettingsPageSkeleton() {
         ))}
       </div>
       <div className="glass-panel overflow-hidden">
-        <div className="border-b border-th-border-m/80 p-5 space-y-2">
+        <div className="border-b border-th-border-m/80 p-panel space-y-2">
           <Skeleton className="h-3 w-24" />
           <Skeleton className="h-8 w-40" />
           <Skeleton className="h-4 w-full max-w-2xl" />
         </div>
         <div className="divide-y divide-th-border-m/80">
           {Array.from({ length: 3 }).map((_, index) => (
-            <div key={index} className="flex items-center justify-between p-5">
+            <div key={index} className="flex items-center justify-between p-panel">
               <div className="flex items-center gap-3">
                 <Skeleton className="h-9 w-9 rounded-full" />
                 <div className="space-y-2">
@@ -794,7 +797,7 @@ function SettingsPageSkeleton() {
             </div>
           ))}
         </div>
-        <div className="border-t border-th-border-m/80 p-5">
+        <div className="border-t border-th-border-m/80 p-panel">
           <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
             <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-28" />

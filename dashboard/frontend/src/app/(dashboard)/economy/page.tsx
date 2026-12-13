@@ -90,7 +90,7 @@ export default function EconomyPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageTitle title="Economy" hint="Review unusual activity and record incidents reported by players." />
       <ApiError title="Couldn’t refresh economy totals" error={summary.error} onRetry={summary.refetch} />
       {summary.data && <Readings items={[
@@ -99,17 +99,17 @@ export default function EconomyPage() {
         ['Monitoring', summary.data.enabled ? 'Enabled' : 'Disabled'],
         ['Check interval', summary.data.checkIntervalSeconds + 's'],
       ]} />}
-      <section className="grid items-start gap-6 xl:grid-cols-[1.2fr_1fr]">
+      <section className="grid items-start gap-section xl:grid-cols-[1.2fr_1fr]">
         <div className="glass-panel overflow-hidden">
-          <div className="border-b border-th-border-m/80 p-5">
+          <div className="border-b border-th-border-m/80 p-panel">
             <p className="section-title">Anomaly feed</p>
             <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><BadgeAlert aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Economy alerts</h2>
           </div>
           <div className="divide-y divide-th-border-m/80">
             <ApiError title="Couldn’t refresh alerts" error={alerts.error} onRetry={alerts.refetch} />
-            {alerts.loading && <p role="status" className="p-5">Loading alerts…</p>}
+            {alerts.loading && <p role="status" className="p-panel">Loading alerts…</p>}
             {(alerts.data ?? []).map((alert) => (
-              <div key={alert.id} className="flex flex-col gap-4 p-5 lg:flex-row lg:items-start lg:justify-between">
+              <div key={alert.id} className="flex flex-col gap-4 p-panel lg:flex-row lg:items-start lg:justify-between">
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={cn('rounded-full border px-3 py-1 text-xs font-medium uppercase tracking-[0.18em]', severityClasses[alert.severity])}>
@@ -149,7 +149,7 @@ export default function EconomyPage() {
             ) : null}
           </div>
         </div>
-        <div className="glass-panel p-5">
+        <div className="glass-panel p-panel">
           <p className="section-title">Manual reporting</p>
           <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Coins aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Create economy alert</h2>
           <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -167,7 +167,7 @@ export default function EconomyPage() {
             </label>
             <label className="block md:col-span-2">
               <span className="mb-2 block text-sm font-medium text-th-text">Message</span>
-              <input className="dune-input" name="alert-message" autoComplete="off" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Flag suspicious market behavior&#x2026;" />
+              <input className="dune-input" name="alert-message" autoComplete="off" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Suspicious market activity" />
             </label>
             <label className="block md:col-span-2">
               <span className="mb-2 block text-sm font-medium text-th-text">Details (JSON)</span>
@@ -189,10 +189,10 @@ export default function EconomyPage() {
 
 function EconomyPageSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 3 }).map((_, index) => (
-          <div key={index} className="glass-panel p-5 space-y-3">
+          <div key={index} className="glass-panel p-panel space-y-3">
             <div className="flex items-center gap-3">
               <Skeleton className="h-12 w-12 rounded-2xl" />
               <div className="space-y-2">
@@ -205,8 +205,8 @@ function EconomyPageSkeleton() {
         ))}
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-        <div className="glass-panel p-5 space-y-4">
+      <section className="grid gap-section xl:grid-cols-[0.9fr_1.1fr]">
+        <div className="glass-panel p-panel space-y-4">
           <div className="space-y-2">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-8 w-48" />

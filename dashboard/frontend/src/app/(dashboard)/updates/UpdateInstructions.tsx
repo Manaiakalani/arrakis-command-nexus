@@ -4,7 +4,7 @@ export function UpdateInstructions({ hostInfo }: {
   hostInfo: { ssh_user: string; ssh_host: string; server_dir: string } | null;
 }) {
   return (
-      <details className="glass-panel p-5">
+      <details className="glass-panel p-panel">
         <summary className="dune-focus cursor-pointer text-lg font-semibold">Manual update instructions</summary>
         <p className="mt-2 text-sm text-th-text-m">
           Use <strong>Apply Update</strong> above for one-click updates, or run these steps manually on the host:
