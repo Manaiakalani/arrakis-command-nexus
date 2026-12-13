@@ -341,17 +341,27 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
     }));
   }, [mapBounds, normalizedPlayers]);
 
-  /* Convert base positions to map percentages */
+  // Measure the square map before its zoom transform. A percentage grid
+  // can split two nearly coincident markers across a cell boundary.
+  const [mapWidth, setMapWidth] = useState(0);
+  const measureMap = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    setMapWidth(node.clientWidth);
+    const observer = new ResizeObserver(([entry]) => setMapWidth(entry.contentRect.width));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const clusters = useMemo(() => {
-    const cells = new Map<string, typeof plottedPlayers>();
+    const groups: (typeof plottedPlayers)[] = [];
+    const pixelsPerPercent = mapWidth * zoom.scale / 100;
     for (const player of plottedPlayers) {
-      const key = Math.round(player.left * zoom.scale / 4) + ',' + Math.round(player.top * zoom.scale / 4);
-      const cell = cells.get(key);
-      if (cell) cell.push(player);
-      else cells.set(key, [player]);
+      const nearby = groups.find(([anchor]) =>
+        Math.max(Math.abs(anchor.left - player.left), Math.abs(anchor.top - player.top)) * pixelsPerPercent < 48);
+      if (nearby) nearby.push(player);
+      else groups.push([player]);
     }
-    return Array.from(cells.values());
-  }, [plottedPlayers, zoom.scale]);
+    return groups;
+  }, [plottedPlayers, mapWidth, zoom.scale]);
 
   const plottedBases = useMemo(() => {
     if (!bases) return [];
@@ -389,6 +399,43 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
       top: clamp(100 - ((poi.y - b.minY) / spanY) * 100, 1, 99),
     }));
   }, [mapBounds]);
+
+  const visiblePois = useMemo(() => showPois
+    ? plottedPois.filter(p => p.name.toLowerCase().includes(landmark.toLowerCase()))
+    : [], [showPois, plottedPois, landmark]);
+
+  // Keep landmarks geographically fixed. Move only the clickable badge,
+  // connecting it back to its anchor when a nearby target would cover it.
+  const badges = useMemo(() => {
+    const size = mapWidth * zoom.scale;
+    if (!size) return [];
+    const occupied = visiblePois.map(p => ({ x: p.left * size / 100, y: p.top * size / 100 }));
+    return clusters.map(players => {
+      const x = players[0].left * size / 100;
+      const y = players[0].top * size / 100;
+      const fits = (cx: number, cy: number) => cx >= 22 && cy >= 22 && cx <= size - 22 && cy <= size - 22 &&
+        occupied.every(p => Math.max(Math.abs(p.x - cx), Math.abs(p.y - cy)) >= 46);
+      let dx = 0, dy = 0;
+      if (!fits(x, y)) {
+        // Search outward from the nearest in-bounds point, including corners.
+        const originX = clamp(x, 22, size - 22);
+        const originY = clamp(y, 22, size - 22);
+        search: for (let r = 0; r <= 120; r += 12) {
+          for (let offset = -r; offset <= r; offset += 12) {
+            for (const [u, v] of [[r, offset], [-r, offset], [offset, r], [offset, -r]]) {
+              if (fits(originX + u, originY + v)) {
+                dx = originX + u - x;
+                dy = originY + v - y;
+                break search;
+              }
+            }
+          }
+        }
+      }
+      occupied.push({ x: x + dx, y: y + dy });
+      return { players, dx, dy };
+    });
+  }, [clusters, mapWidth, visiblePois, zoom.scale]);
 
   /* Convert a teleport target to percent position on the map (same bounds as dots) */
   const targetPosition = useMemo(() => {
@@ -512,9 +559,9 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
       <div className="border-b border-th-border-m/80 p-panel">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div>
-            <h2 className="mt-1 text-xl font-semibold text-th-text">Hagga Basin</h2>
+            <h2 className="text-xl font-semibold text-th-text">Hagga Basin</h2>
             <p className="mt-2 max-w-3xl text-sm text-th-text-m">
-              Choose a preset or place a pin, then select a character. The player must log out for the move to take effect.
+              Select a landmark or place a pin. Only offline characters can be moved.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-sm text-th-text-m">
@@ -531,7 +578,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                   onClick={() => setViewMode(mode)}
                   className={cn(
                     'inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium capitalize transition-colors',
-                    viewMode === mode ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200' : 'text-th-text-m hover:text-th-text-s',
+                    viewMode === mode ? 'bg-th-accent/10 text-th-accent' : 'text-th-text-m hover:text-th-text-s',
                   )}
                 >
                   {mode === 'tactical' ? 'Tactical' : 'Chart'}
@@ -543,11 +590,11 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
       </div>
 
       {/* Teleport toolbar */}
-      <div className="border-b border-th-border-m/60 px-panel py-3">
-        <div className="relative flex flex-wrap items-center gap-2">
-          <Navigation className="h-4 w-4 text-cyan-400" />
-          <span className="text-xs font-semibold uppercase tracking-[0.15em] text-th-text-m">Teleport controls</span>
-          <div className="mx-2 h-4 w-px bg-th-border-m/60" />
+      <details className="border-b border-th-border-m/60 px-panel">
+        <summary className="text-sm font-medium text-th-accent">
+          <Navigation aria-hidden className="mx-1 inline size-4" />Map layers and teleport controls
+        </summary>
+        <div className="relative flex flex-wrap items-center gap-2 pb-3">
 
           {/* Preset locations dropdown */}
           <div className="sm:relative">
@@ -558,7 +605,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
               className={cn(
                 'min-h-11 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
                 showPresets
-                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+                  ? 'border-th-accent/50 bg-th-accent/10 text-th-accent'
                   : 'border-th-border-m/60 text-th-text-m hover:border-amber-500/30 hover:text-th-text',
               )}
             >
@@ -624,7 +671,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
             className={cn(
               'min-h-11 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
               showManualInput
-                ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+                ? 'border-th-accent/50 bg-th-accent/10 text-th-accent'
                 : 'border-th-border-m/60 text-th-text-m hover:border-amber-500/30 hover:text-th-text',
             )}
           >
@@ -671,7 +718,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
             className={cn(
               'min-h-11 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
               showPois
-                ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+                ? 'border-th-accent/50 bg-th-accent/10 text-th-accent'
                 : 'border-th-border-m/60 text-th-text-m hover:border-amber-500/30 hover:text-th-text',
             )}
           >
@@ -720,9 +767,9 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
             />
           </div>
         ) : null}
-      </div>
+      </details>
 
-      <div className="p-0 min-[360px]:p-2 sm:p-5">
+      <div className="p-0 min-[360px]:p-2 sm:p-panel">
         {viewMode === 'tactical' ? (
           <div
             className={cn(
@@ -746,7 +793,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                 X {hoverCoord.x.toLocaleString()} &bull; Y {hoverCoord.y.toLocaleString()}
               </div>
             ) : null}
-            <div style={zoom.transformStyle} className="absolute inset-0">
+            <div ref={measureMap} style={zoom.transformStyle} className="absolute inset-0">
               <div
                 className="absolute inset-0"
                 style={{
@@ -768,15 +815,18 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
 
 
               {/* Player dots */}
-              {clusters.map(([player, ...others], index) => (
+              {badges.map(({ players: [player, ...others], dx, dy }, index) => (
                 <button
                   key={`${player.steamId}-${index}`}
                   type="button"
-                  className="group absolute -translate-x-1/2 -translate-y-1/2"
-                  style={{ left: `${player.left}%`, top: `${player.top}%` }}
+                  className="group absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center"
+                  style={{ left: `calc(${player.left}% + ${dx / zoom.scale}px)`,
+                    top: `calc(${player.top}% + ${dy / zoom.scale}px)`, scale: 1 / zoom.scale }}
                   aria-label={others.length ? (others.length + 1) + ' players' : player.name + ' on ' + player.mapLabel}
                   onClick={e => { e.stopPropagation(); selectGroup([player, ...others].map(p => p.name)); }}
                 >
+                  {(dx !== 0 || dy !== 0) && <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-px origin-left bg-amber-300"
+                    style={{ width: Math.hypot(dx, dy), transform: `rotate(${Math.atan2(-dy, -dx)}rad)` }} />}
                   {others.length > 0 && <span className="absolute left-1/2 top-1/2 z-10 grid size-8 -translate-1/2 place-items-center rounded-full bg-amber-300 font-bold text-black">{others.length + 1}</span>}
                   <span className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/20 blur-md" />
                   <span className="relative block h-3.5 w-3.5 rounded-full border-2 border-amber-100 bg-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.75)] transition-transform duration-150 ease-[var(--ease-out-expo)] group-hover:scale-125" />
@@ -891,14 +941,14 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
               })}
 
               {/* POI markers */}
-              {showPois && plottedPois.filter(p => p.name.toLowerCase().includes(landmark.toLowerCase())).map((poi) => {
+              {visiblePois.map((poi) => {
                 const styles = POI_CATEGORY_STYLES[poi.category];
                 return (
                   <button
                     key={`poi-${poi.name}`}
                     type="button"
                     className="group absolute flex size-11 max-[360px]:size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
-                    style={{ left: `${poi.left}%`, top: `${poi.top}%` }}
+                    style={{ left: `${poi.left}%`, top: `${poi.top}%`, scale: 1 / zoom.scale }}
                     aria-label={poi.name}
                     onClick={(e) => {
                       e.stopPropagation();

@@ -145,7 +145,7 @@ export default function WatchdogClient({
                     <td className="px-4 py-4 font-medium text-th-text">{event.service}</td>
                     <td className="px-4 py-4 text-th-text-s">{event.exitCode ?? '—'}</td>
                     <td className="px-4 py-4">
-                      <span className={`rounded-full px-3 py-1 text-xs uppercase tracking-[0.18em] ${event.restarted ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' : 'border border-th-border bg-th-surface-s/60 text-th-text-s'}`}>
+                      <span className={`rounded-full px-3 py-1 text-xs tracking-wide ${event.restarted ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' : 'border border-th-border bg-th-surface-s/60 text-th-text-s'}`}>
                         {event.restarted ? 'Yes' : 'No'}
                       </span>
                     </td>

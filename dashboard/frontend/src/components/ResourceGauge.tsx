@@ -83,7 +83,7 @@ export const ResourceGauge = memo(function ResourceGauge({ label, value, color, 
           </span>
         </div>
       </div>
-      <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-th-text-m">
+      <span className="text-xs font-medium tracking-wide text-th-text-m">
         {label}
       </span>
     </div>

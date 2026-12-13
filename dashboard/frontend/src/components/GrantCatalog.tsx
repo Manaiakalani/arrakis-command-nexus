@@ -1,13 +1,16 @@
 'use client';
 
-import { Boxes, Coins, Heart, Package, Star, Plus, Shirt, Wrench, Shield, Car, Gem, Tent, Palette, X } from 'lucide-react';
+import { Boxes, Coins, Heart, Package, Star, Check, Plus, Shirt, Wrench, Shield, Car, Gem, Tent, Palette } from 'lucide-react';
 
+import { GrantSelection } from './GrantSelection';
 import { GRANT_GROUPS, type GrantItemRef } from '@/lib/grant-catalog';
 
 interface GrantCatalogProps {
   category: string;
   categories: ReactNode;
   granting: boolean;
+  queue: GrantItemRef[];
+  update: Dispatch<SetStateAction<GrantItemRef[]>>;
   onGrantItem: (templateId: string, quantity: number) => void;
   onGrantBatch: (items: GrantItemRef[], onComplete?: (remaining: GrantItemRef[]) => void) => void;
   onGrantSolari: (amount: number) => void;
@@ -16,7 +19,7 @@ interface GrantCatalogProps {
 
 import { apiClient } from '@/lib/api';
 import useSWR from 'swr';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type Dispatch, type SetStateAction, type ReactNode, useEffect, useState } from 'react';
 import { usePreference } from '@/hooks/usePreference';
 
 const icons = { combat: Shield, tools: Wrench, vehicles: Car, apparel: Shirt, cosmetics: Palette, materials: Gem, survival: Tent };
@@ -24,12 +27,11 @@ const groups = GRANT_GROUPS.map(group => ({ ...group, entries: group.entries.map
   entry, id: [group.catId, group.title, i, entry.label].join('/'),
 })) }));
 
-export function GrantCatalog({ categories, category, granting, onGrantBatch, onGrantItem, onGrantSolari, onSetHealth }: GrantCatalogProps) {
+export function GrantCatalog({ categories, category, granting, queue, update, onGrantBatch, onGrantItem, onGrantSolari, onSetHealth }: GrantCatalogProps) {
   const [query, search] = useState('');
   const [mode, filter] = useState('category');
   const [stars, star] = usePreference<string[]>('grant-stars', []);
   const [recent, remember] = usePreference<string[]>('grant-recent', []);
-  const [queue, update] = useState<GrantItemRef[]>([]);
   const [amounts, change] = useState<Record<string, string>>({});
   const [lastCategory, switchCategory] = useState(category);
   if (category !== lastCategory) {
@@ -64,6 +66,15 @@ export function GrantCatalog({ categories, category, granting, onGrantBatch, onG
       return terms.length && terms.every(word => text.includes(word));
     }),
   })).filter(group => group.entries.length);
+  if (!term && (mode === 'favorites' || mode === 'recent')) {
+    const entries = (mode === 'favorites' ? stars : recent)
+      .filter(id => id.startsWith('template/') || id.startsWith('custom/'))
+      .map(id => {
+        const templateId = id.slice(id.indexOf('/') + 1);
+        return { id, entry: { kind: 'item' as const, templateId, quantity: 1, label: templateId } };
+      });
+    if (entries.length) visible.unshift({ catId: 'templates', title: 'Item templates', entries });
+  }
   const shown = new Set(visible.flatMap(group => group.entries.map(({ entry }) =>
     entry.kind === 'item' ? entry.templateId.toLowerCase() : '')));
   const matches = (data?.templates ?? []).filter(item => !shown.has(item.id.toLowerCase()));
@@ -88,7 +99,7 @@ export function GrantCatalog({ categories, category, granting, onGrantBatch, onG
       !matches.some(item => item.id.toLowerCase() === term.toLowerCase())) {
     visible.push({
       catId: 'templates', title: 'Use exact template ID',
-      entries: [{ id: 'custom/' + term, entry: { kind: 'item', templateId: term, quantity: 1, label: term } }],
+      entries: [{ id: 'template/' + term, entry: { kind: 'item', templateId: term, quantity: 1, label: term } }],
     });
   }
   return <div id="grant-presets" className="mt-4 space-y-3">
@@ -109,17 +120,9 @@ export function GrantCatalog({ categories, category, granting, onGrantBatch, onG
         onClick={() => { search(''); filter('category'); }}>Back to categories</button>
     )}
     {(pending || isLoading) && <p role="status" className="text-sm">Searching templates…</p>}
-    {!pending && error && <p role="alert">Template search unavailable. <button className="underline" onClick={() => void mutate()}>Retry</button></p>}
-    {queue.length > 0 && <section className="rounded-xl border border-th-border-m p-3 text-sm">
-      <h3 className="font-semibold">Pending selection · {queue.length}</h3>
-      {queue.map((item, i) => <div key={i} className="flex items-center justify-between gap-2 py-1 wrap-anywhere"><input type="number" min={1} max={10000} aria-label={'Selected quantity for ' + item.templateId}
-          className="dune-input w-20" disabled={granting || !!item.requestId} value={item.quantity || ''}
-          onChange={event => update(list => list.map((row, index) => index === i ? { ...row, quantity: Number(event.target.value) } : row))} />
-        <span className="min-w-0 flex-1">{item.templateId}</span>
-        <button type="button" className="dune-button-muted" disabled={granting} aria-label={'Remove ' + item.templateId} onClick={() => update(list => list.filter((_, j) => i !== j))}><X className="size-4" /></button></div>)}
-      <button type="button" disabled={granting || queue.some(item => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10000)} className="dune-button mt-2" onClick={() => onGrantBatch(queue, update)}>Review selection</button>
-    </section>}
-    {!visible.length && !pending && !isLoading && !error && <p role="status">No matching items.</p>}
+    {!pending && error && <p role="alert">Template search unavailable. <button className="min-h-11 underline" onClick={() => void mutate()}>Retry</button></p>}
+    <GrantSelection queue={queue} update={update} granting={granting} review={onGrantBatch} />
+    {!visible.length && !pending && !isLoading && !error && <p role="status">{mode === 'favorites' && !term ? 'Star an item to keep it here.' : mode === 'recent' && !term ? 'Items you add or review will appear here.' : 'No matching items.'}</p>}
     {visible.map(group => <section key={group.catId + group.title} className="border-t border-th-border-m pt-3">
       <h3 className={group.catId === 'quick' ? 'sr-only' : 'text-sm font-semibold'}>{group.title}</h3>
       {group.catId === 'quick' && <p className="text-xs text-th-text-m">Select an item to review the grant.</p>}
@@ -129,6 +132,7 @@ export function GrantCatalog({ categories, category, granting, onGrantBatch, onG
           const Icon = entry.kind === 'solari' ? Coins : entry.kind === 'health' ? Heart : entry.kind === 'batch' ? Boxes : icons[group.catId as keyof typeof icons] ?? Package;
           const amount = amounts[id] ?? (entry.kind === 'item' ? String(entry.quantity) : '1');
           const qty = Number(amount);
+          const selected = entry.kind === 'item' && queue.some(item => item.templateId === entry.templateId);
           const disabled = granting || !Number.isInteger(qty) || qty < 1 || qty > 10000;
           const touch = () => remember(list => [id, ...list.filter(v => v !== id)].slice(0, 12));
           const run = () => {
@@ -145,9 +149,17 @@ export function GrantCatalog({ categories, category, granting, onGrantBatch, onG
             </button>
             {entry.kind === 'item' && <>
               <input type="number" min={1} max={10000} aria-label={'Quantity for ' + entry.label} required title="Whole number from 1 to 10,000" className="dune-input min-w-0 max-w-[4.25rem] px-1 sm:max-w-20 sm:px-2 invalid:border-red-500" value={amount} onChange={e => change({ ...amounts, [id]: e.target.value })} />
-              <button type="button" className="dune-button-muted size-11 shrink-0 p-0" aria-label={'Add ' + entry.label + ' to selection'} disabled={disabled || queue.some(item => item.templateId === entry.templateId)} onClick={() => { touch(); update(current => current.some(item => item.templateId === entry.templateId) ? current : [...current, { templateId: entry.templateId, quantity: qty }]); }}><Plus className="size-4" /></button>
+              <button type="button" className="dune-button-muted size-11 shrink-0 p-0"
+                aria-label={selected ? entry.label + ' selected' : 'Add ' + entry.label + ' to selection'}
+                disabled={disabled || selected} onClick={() => {
+                  touch();
+                  update(current => current.some(item => item.templateId === entry.templateId)
+                    ? current : [...current, { templateId: entry.templateId, quantity: qty }]);
+                }}>
+                {selected ? <Check className="size-4 text-th-accent" /> : <Plus className="size-4" />}
+              </button>
             </>}
-            {group.catId !== 'templates' && <button type="button" className="dune-button-muted size-11 shrink-0 p-0 aria-pressed:text-th-accent" aria-label={'Favorite ' + entry.label} aria-pressed={stars.includes(id)} onClick={() => star(stars.includes(id) ? stars.filter(v => v !== id) : [...stars, id])}><Star className="size-4" fill={stars.includes(id) ? 'currentColor' : 'none'} /></button>}
+            <button type="button" className="dune-button-muted size-11 shrink-0 p-0 aria-pressed:text-th-accent" aria-label={'Favorite ' + entry.label} aria-pressed={stars.includes(id)} onClick={() => star(stars.includes(id) ? stars.filter(v => v !== id) : [...stars, id])}><Star className="size-4" fill={stars.includes(id) ? 'currentColor' : 'none'} /></button>
           </div>;
         })}
       </div>

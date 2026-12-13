@@ -1,19 +1,19 @@
 'use client';
 
-import Link from 'next/link';
-import { Modal } from './Modal';
+import { PlayerDetails } from './PlayerDetails';
 import { useAccess } from './RoleAccess';
 import { usePreference } from '@/hooks/usePreference';
-import { Ban, Search, ShieldX } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Ban, Search, ShieldX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import type { Player } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import type { Player, PlayerPosition } from '@/lib/types';
+
 
 type SortKey = 'name' | 'steamId' | 'map' | 'sessionSeconds';
 
 interface PlayerTableProps {
   players: Player[];
+  positions?: PlayerPosition[];
   onBan?: (player: Player) => void;
   onKick?: (player: Player) => void;
   selectedSteamIds?: Set<string>;
@@ -26,7 +26,7 @@ function formatSession(seconds: number) {
   return `${hours}h ${minutes}m`;
 }
 
-export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggleSelect }: PlayerTableProps) {
+export function PlayerTable({ players, positions, onBan, onKick, selectedSteamIds, onToggleSelect }: PlayerTableProps) {
   const { edit } = useAccess();
   const [query, setQuery] = usePreference<string>('players-filter', '', 'q');
   const [selected, select] = useState<Player | null>(null);
@@ -63,19 +63,10 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
 
   return (
     <div className="glass-panel overflow-hidden">
-      {selected && <Modal labelledBy="player-details" onCancel={() => select(null)}>
-        <div className="w-[min(25rem,calc(100vw-2rem))] space-y-4 p-panel wrap-anywhere">
-          <h2 id="player-details" className="text-xl font-semibold">{selected.name}</h2>
-          <p>{selected.map} · {formatSession(selected.sessionSeconds)}</p>
-          <p>Steam ID · {selected.steamId}</p>
-          <nav className="flex flex-wrap gap-2">
-            <Link className="dune-button-muted" href={'/characters?q=' + encodeURIComponent(selected.name)}>Character</Link>
-            <Link className="dune-button-muted" href="/moderation">Moderation</Link>
-            <Link className="dune-button-muted" href="/maps">Maps</Link>
-          </nav>
-          <button className="dune-button" onClick={() => select(null)}>Close</button>
-        </div>
-      </Modal>}
+      {selected && <PlayerDetails player={selected} duration={formatSession(selected.sessionSeconds)}
+        position={positions?.find(p => p.steamId === selected.steamId)} close={() => select(null)}
+        kick={onKick && (() => { select(null); onKick(selected); })}
+        ban={onBan && (() => { select(null); onBan(selected); })} />}
       <div className="border-b border-th-border-m/80 p-panel">
         <div className="relative max-w-md">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-th-text-m" />
@@ -91,9 +82,9 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
           />
         </div>
       </div>
-      {filtered.length > 0 && <div className="min-w-0 overflow-x-auto">
-        <table className="min-w-full divide-y divide-th-border-m text-left text-sm">
-          <thead className="bg-th-surface-s/50 text-xs text-th-text-m">
+      {filtered.length > 0 && <div className="min-w-0 max-h-[70dvh] overflow-auto">
+        <table className="roster-table min-w-full divide-y divide-th-border-m text-left text-sm">
+          <thead className="sticky top-0 z-10 bg-th-surface-s text-xs text-th-text-m">
             <tr>
               {onToggleSelect && (
                 <th className="w-10 px-3 py-3 font-medium">
@@ -109,7 +100,7 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
                 <th key={key} className="px-panel py-1 font-medium" aria-sort={sortKey === key ? (ascending ? 'ascending' : 'descending') : 'none'}>
                   <button type="button" onClick={() => toggleSort(key as SortKey)} className="inline-flex min-h-11 items-center gap-2 transition-colors hover:text-th-text-s">
                     {label}
-                    <span className={cn('text-[10px]', sortKey === key ? 'text-amber-600 dark:text-amber-300' : 'text-th-border')}>{sortKey === key ? (ascending ? '▲' : '▼') : '•'}</span>
+                    {sortKey !== key ? <ArrowUpDown className="size-4" /> : ascending ? <ArrowUp className="size-4 text-th-accent" /> : <ArrowDown className="size-4 text-th-accent" />}
                   </button>
                 </th>
               ))}
@@ -120,21 +111,21 @@ export function PlayerTable({ players, onBan, onKick, selectedSteamIds, onToggle
             {filtered.map((player) => (
                 <tr key={player.steamId} className="transition-colors hover:bg-th-surface-s/50">
                   {onToggleSelect && (
-                    <td className="w-10 px-3 py-3">
-                      <input
+                    <td className="roster-select w-10 px-3 py-3">
+                      <label className="grid size-11 place-items-center"><input
                         type="checkbox"
                         checked={selectedSteamIds?.has(player.steamId) ?? false}
                         onChange={() => onToggleSelect(player.steamId)}
-                        className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500"
+                        className="h-4 w-4 rounded border-th-border bg-th-surface accent-th-accent"
                         aria-label={`Select ${player.name}`}
-                      />
+                      /></label>
                     </td>
                   )}
-                  <td className="px-panel py-3 font-medium text-th-text"><button className="py-2 text-th-accent hover:underline" onClick={() => select(player)}>{player.name}</button></td>
-                  <td className="px-panel py-3 text-th-text-s">{player.steamId}</td>
+                  <td className="roster-name px-panel py-3 font-medium text-th-text"><button className="min-h-11 min-w-11 text-left text-th-accent hover:underline wrap-anywhere" onClick={() => select(player)}>{player.name}</button></td>
+                  <td className="roster-id px-panel py-3 text-th-text-s">{player.steamId}</td>
                   <td className="px-panel py-3 text-th-text-s">{player.map}</td>
                   <td className="px-panel py-3 tabular-nums text-th-text-s">{formatSession(player.sessionSeconds)}</td>
-                  <td className="px-panel py-3">
+                  <td className="roster-actions px-panel py-3">
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"

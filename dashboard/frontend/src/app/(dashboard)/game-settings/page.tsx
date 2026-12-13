@@ -376,7 +376,7 @@ export default function GameSettingsPage() {
               className={cn(
                 'inline-flex min-h-11 min-w-0 flex-wrap items-center gap-1 rounded-xl border px-2 py-1 text-left text-sm font-medium transition-colors dune-focus sm:gap-2 sm:px-3',
                 selected
-                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                  ? 'border-th-accent/50 bg-th-accent/10 text-th-accent'
                   : 'border-transparent text-th-text-m hover:border-th-border hover:bg-th-surface-s/70 hover:text-th-text',
               )}
             >

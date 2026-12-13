@@ -119,7 +119,7 @@ export default function LogsPage() {
           </div>
           <div className="flex items-center gap-2">
             <Clock aria-hidden="true" className="hidden h-4 w-4 text-th-text-m sm:block" />
-            <span className="text-xs uppercase tracking-[0.18em] text-th-text-m">Range</span>
+            <span className="text-xs tracking-wide text-th-text-m">Range</span>
             <div className="inline-flex overflow-hidden rounded-lg border border-th-border">
               {timeRanges.map((range) => (
                 <button
@@ -130,7 +130,7 @@ export default function LogsPage() {
                   className={cn(
                     'inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-xs font-semibold uppercase tracking-wider transition-colors dune-focus',
                     timeRange === range.ms
-                      ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                      ? 'bg-th-accent/10 text-th-accent'
                       : 'bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',
                   )}
                 >

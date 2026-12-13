@@ -323,6 +323,10 @@ test.describe('rendered route checks', () => {
         const main = page.getByRole('main');
         await expect(main).toContainText(/\S/, { timeout: 15000 });
         await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+        if (path === '/maps' && process.env.DASHBOARD_PREVIEW === '1') {
+          // The interactive map loads separately from its heading and fleet skeleton.
+          await expect(page.getByRole('button', { name: '7 players', exact: true })).toBeVisible();
+        }
         await page.evaluate(() => document.fonts.ready);
         const issues = await main.evaluate(root => {
           const errors: string[] = [];
@@ -343,7 +347,7 @@ test.describe('rendered route checks', () => {
         const accessibility = await page.evaluate(async () => {
           const axe = (window as Window & { axe?: typeof import('axe-core') }).axe;
           if (!axe) throw new Error('Accessibility scanner unavailable');
-          return (await axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations
+          return (await axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations
             .map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }));
         });
         expect(accessibility).toEqual([]);

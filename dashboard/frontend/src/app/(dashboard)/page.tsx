@@ -14,7 +14,7 @@ import { useNow } from '@/lib/now';
 import type { ServiceStatus } from '@/lib/types';
 import { cn, friendlyServiceName } from '@/lib/utils';
 
-import { BackupPanel, HostPanel, MapPanel, OverviewSummary, ServiceList, Shortcut } from './OverviewPanels';
+import { needsAttention, BackupPanel, HostPanel, MapPanel, OverviewSummary, ServiceList, Shortcut } from './OverviewPanels';
 
 interface Decision {
   title: string;
@@ -123,11 +123,24 @@ export default function OverviewPage() {
   }
 
   const checkLabels = { ok: 'Passed', warn: 'Warning', fail: 'Failed' };
+  const affected = services.filter(needsAttention);
+  const stopped = maps.filter(map => map.status !== 'running');
   const impacted = uptime?.events?.length ? uptime.events.filter(event => event.status !== 'up').length : null;
   return (
     <div className="space-y-section">
       <ApiError error={error ?? null} title="Refresh failed. Showing the last available overview." onRetry={() => void mutate()} />
 
+      {(affected.length > 0 || stopped.length > 0) && (
+        <section aria-label="Needs attention" className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-th-accent/40 bg-th-accent/5 px-panel py-2 text-sm">
+          <h2 className="font-semibold">Needs attention</h2>
+          {affected.length > 0 && <a className="inline-flex min-h-11 items-center text-th-accent underline underline-offset-4 wrap-anywhere" href="#services">
+            Review services · {affected.map(service => friendlyServiceName(service.name)).join(', ')}
+          </a>}
+          {stopped.length > 0 && <a className="inline-flex min-h-11 items-center text-th-accent underline underline-offset-4 wrap-anywhere" href="/maps#fleet">
+            Maps not running · {stopped.map(map => map.name).join(', ')}
+          </a>}
+        </section>
+      )}
       {readiness?.status === 'ok' && <OverviewSummary data={data} />}
       {!status?.status && <p role="alert" className="text-th-accent">Server status unavailable. <button className="underline" type="button" onClick={() => void mutate()}>Retry</button></p>}
       {readiness?.checks?.length ? (

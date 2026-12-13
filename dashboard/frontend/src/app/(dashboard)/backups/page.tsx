@@ -94,7 +94,7 @@ export default function BackupsPage() {
       ) : <div className="glass-panel p-panel">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Database aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Automated backups</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Database aria-hidden="true" className="h-5 w-5 text-th-accent" /> Automated backups</h2>
             <p className="mt-2 text-sm text-th-text-m">Create scheduled recovery points and prune snapshots older than your retention window.</p>
           </div>
           <button
@@ -110,19 +110,19 @@ export default function BackupsPage() {
         </div>
         <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-th-border/70 bg-th-surface-s/60 p-4 text-sm text-th-text-s">
-            <p className="text-xs uppercase tracking-[0.2em] text-th-text-m">Status</p>
+            <p className="text-xs tracking-wide text-th-text-m">Status</p>
             <p className="mt-2 text-lg font-semibold text-th-text">{schedule.enabled ? 'Enabled' : 'Disabled'}</p>
           </div>
           <div className="rounded-2xl border border-th-border/70 bg-th-surface-s/60 p-4 text-sm text-th-text-s">
-            <p className="text-xs uppercase tracking-[0.2em] text-th-text-m">Interval</p>
+            <p className="text-xs tracking-wide text-th-text-m">Interval</p>
             <p className="mt-2 text-lg font-semibold text-th-text">Every {schedule.intervalHours} hour{schedule.intervalHours === 1 ? '' : 's'}</p>
           </div>
           <div className="rounded-2xl border border-th-border/70 bg-th-surface-s/60 p-4 text-sm text-th-text-s">
-            <p className="text-xs uppercase tracking-[0.2em] text-th-text-m">Last run</p>
+            <p className="text-xs tracking-wide text-th-text-m">Last run</p>
             <p className="mt-2 text-sm font-medium text-th-text">{formatDate(schedule.lastRunAt)}</p>
           </div>
           <div className="rounded-2xl border border-th-border/70 bg-th-surface-s/60 p-4 text-sm text-th-text-s">
-            <p className="text-xs uppercase tracking-[0.2em] text-th-text-m">Next run</p>
+            <p className="text-xs tracking-wide text-th-text-m">Next run</p>
             <p className="mt-2 text-sm font-medium text-th-text">{formatDate(schedule.nextRunAt, 'Not scheduled')}</p>
           </div>
         </div>

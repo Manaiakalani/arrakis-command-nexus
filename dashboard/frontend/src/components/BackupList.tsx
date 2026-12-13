@@ -56,7 +56,7 @@ export function BackupList({ backups, historyUnavailable, onCreate, onRestore, o
       )}
       {!historyUnavailable && backups.length > 0 && <div role="region" aria-label="Backup snapshots" tabIndex={0} className="min-w-0 overflow-x-auto">
         <table className="min-w-full divide-y divide-th-border-m text-left text-sm">
-          <thead className="bg-th-surface-s/50 text-xs uppercase tracking-[0.2em] text-th-text-m">
+          <thead className="bg-th-surface-s/50 text-xs tracking-wide text-th-text-m">
             <tr>
               <th className="px-panel py-3 font-medium">Name</th>
               <th className="px-panel py-3 font-medium">Date</th>

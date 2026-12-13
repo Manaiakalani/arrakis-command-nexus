@@ -209,7 +209,7 @@ export default function SystemPage() {
                   className={cn(
                     'min-h-11 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors dune-focus',
                     exportFormat === fmt
-                      ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                      ? 'bg-th-accent/10 text-th-accent'
                       : 'bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',
                   )}
                 >
@@ -265,7 +265,7 @@ export default function SystemPage() {
           <section className="glass-panel p-panel">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Power aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Power management</h2>
+                <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Power aria-hidden="true" className="h-5 w-5 text-th-accent" /> Power management</h2>
                 <p className="mt-2 text-sm text-th-text-m">Stop or start all game server containers (maps and infrastructure). The dashboard remains accessible.</p>
               </div>
             </div>
@@ -360,7 +360,7 @@ export default function SystemPage() {
           <section className="glass-panel p-panel">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Wrench aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Maintenance mode</h2>
+                <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Wrench aria-hidden="true" className="h-5 w-5 text-th-accent" /> Maintenance mode</h2>
                 <p className="mt-2 text-sm text-th-text-m">
                   Send a warning announcement to all players, then stop the game and leave the machine on.
                   For several days away, use Taking a break.
@@ -455,7 +455,7 @@ export default function SystemPage() {
           <section className="glass-panel p-panel">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
-                <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><AlarmClock aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Server restart schedule</h2>
+                <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><AlarmClock aria-hidden="true" className="h-5 w-5 text-th-accent" /> Server restart schedule</h2>
                 <p className="mt-2 text-sm text-th-text-m">Schedule automatic shard restarts, send player warnings, and capture a backup before services recycle.</p>
               </div>
               <label className="flex items-center gap-3 rounded-2xl border border-th-border/70 bg-th-surface-s/60 px-4 py-3 text-sm text-th-text-s">
@@ -474,21 +474,21 @@ export default function SystemPage() {
 
             <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-2xl border border-th-border/70 bg-th-surface-s/60 p-4 text-sm text-th-text-s">
-                <p className="text-xs uppercase tracking-[0.2em] text-th-text-m">Status</p>
+                <p className="text-xs tracking-wide text-th-text-m">Status</p>
                 <p className="mt-2 text-lg font-semibold text-th-text">{schedule.enabled ? 'Enabled' : 'Disabled'}</p>
               </div>
               <div className="rounded-2xl border border-th-border/70 bg-th-surface-s/60 p-4 text-sm text-th-text-s">
-                <p className="text-xs uppercase tracking-[0.2em] text-th-text-m">{schedule.restartTimeUtc ? 'Daily time' : 'Interval'}</p>
+                <p className="text-xs tracking-wide text-th-text-m">{schedule.restartTimeUtc ? 'Daily time' : 'Interval'}</p>
                 <p className="mt-2 text-lg font-semibold text-th-text">
                   {schedule.restartTimeUtc ? `${schedule.restartTimeUtc} UTC` : `Every ${schedule.intervalHours}h`}
                 </p>
               </div>
               <div className="rounded-2xl border border-th-border/70 bg-th-surface-s/60 p-4 text-sm text-th-text-s">
-                <p className="text-xs uppercase tracking-[0.2em] text-th-text-m">Warnings</p>
+                <p className="text-xs tracking-wide text-th-text-m">Warnings</p>
                 <p className="mt-2 text-lg font-semibold text-th-text">{warningSummary}</p>
               </div>
               <div className="rounded-2xl border border-th-border/70 bg-th-surface-s/60 p-4 text-sm text-th-text-s">
-                <p className="text-xs uppercase tracking-[0.2em] text-th-text-m">Countdown</p>
+                <p className="text-xs tracking-wide text-th-text-m">Countdown</p>
                 <RestartCountdown targetTime={schedule.nextRestartAt} />
               </div>
             </div>

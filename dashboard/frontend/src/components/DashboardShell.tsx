@@ -94,6 +94,17 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
+        event.preventDefault();
+        if (window.matchMedia('(min-width: 64rem)').matches) writeSidebarCollapsed(false);
+        else setMobileOpen(true);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const field = document.getElementById('page-finder') as HTMLInputElement | null;
+          field?.focus();
+          field?.select();
+        }));
+        return;
+      }
       if (event.key !== '[' || document.querySelector('dialog[open]') || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;

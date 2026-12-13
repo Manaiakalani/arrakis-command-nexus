@@ -306,7 +306,7 @@ export default function AnnouncementsPage() {
       <div className="glass-panel overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-panel lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><CalendarClock aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Scheduled announcements</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><CalendarClock aria-hidden="true" className="h-5 w-5 text-th-accent" /> Scheduled announcements</h2>
             <p className="mt-2 text-sm text-th-text-m">Create one-time or recurring in-game announcements for maintenance windows, events, and reminders.</p>
           </div>
           <button type="button" className="dune-button-muted" onClick={() => void refreshScheduled()} disabled={scheduled.loading}>
@@ -419,7 +419,7 @@ export default function AnnouncementsPage() {
                     </td>
                     <td className="px-panel py-3 text-th-text-m">{formatDateTime(entry.next_run_at, entry.one_shot && !entry.enabled ? 'Completed' : 'Not scheduled')}</td>
                     <td className="px-panel py-3">
-                      <span className="inline-flex rounded-full border border-th-border bg-th-surface-s px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-th-text">
+                      <span className="inline-flex rounded-full border border-th-border bg-th-surface-s px-3 py-1 text-xs font-semibold tracking-wide text-th-text">
                         {entry.enabled ? 'Enabled' : entry.one_shot && !entry.next_run_at ? 'Completed' : 'Disabled'}
                       </span>
                     </td>
@@ -488,7 +488,7 @@ export default function AnnouncementsPage() {
                   <td className="px-panel py-3 text-th-text-s">{entry.sender}</td>
                   <td className="px-panel py-3 text-th-text-m">{formatDateTime(entry.timestamp, 'Unknown')}</td>
                   <td className="px-panel py-3">
-                    <span className="inline-flex rounded-full border border-th-border bg-th-surface-s px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-th-text">
+                    <span className="inline-flex rounded-full border border-th-border bg-th-surface-s px-3 py-1 text-xs font-semibold tracking-wide text-th-text">
                       {entry.status}
                     </span>
                   </td>

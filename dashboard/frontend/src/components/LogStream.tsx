@@ -209,7 +209,7 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
                 className={cn(
                   'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-3 text-xs font-semibold transition-[color,background-color,border-color] dune-focus',
                   selectedService === service
-                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                    ? 'border-th-accent/50 bg-th-accent/10 text-th-accent'
                     : 'border-th-border bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',
                 )}
               >
@@ -225,7 +225,7 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
             </div>
             ) : null}
             <label className="inline-flex items-center gap-2 rounded-full border border-th-border bg-th-surface-s/70 px-3 py-2 text-xs text-th-text-s">
-              <input type="checkbox" checked={autoScroll} onChange={(event) => setAutoScroll(event.target.checked)} className="accent-amber-400" />
+              <input type="checkbox" checked={autoScroll} onChange={(event) => setAutoScroll(event.target.checked)} className="accent-th-accent" />
               Auto-scroll
             </label>
             <div className="inline-flex items-center gap-2 rounded-full border border-th-border bg-th-surface-s/70 px-3 py-2 text-xs text-th-text-s" role="status" aria-label={`Stream ${status}`}>

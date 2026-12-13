@@ -275,3 +275,15 @@ Give each scrollable table wrapper a keyboard stop, region role and task-specifi
 - Color is never the only indicator of state (always paired with text or icons)
 - Form inputs have associated labels
 - Error boundaries catch and display render failures gracefully
+
+## 11. Dashboard interaction and regression checks
+
+Use Ctrl+K or ⌘K to open page search. Up and Down move between results, and Enter opens the focused link. Keep destructive actions in their own confirmation dialogs. Keep the recipient visible when reviewing a grant. Saved presets may contain a name, template IDs and quantities. Never include account or delivery identifiers.
+
+Keep the header and main content aligned. Default gutter, panel inset and top spacing measure 16/14/16px at 320px, 24/16/20px at 768px and 32/20/20px at 1440px. Use the existing CSS tokens in compact mode. Table headers stay visible within their scroll area. Preserve the semantic table when adapting rows for phones.
+
+From `dashboard/frontend`, use the populated read-only preview described in [UI-REVIEW.md](UI-REVIEW.md). Point `PLAYWRIGHT_BASE_URL` at its production build.
+
+- Run `DASHBOARD_PREVIEW=1 npx playwright test --project=chromium --workers=2` for route checks, workflows and performance. Inspect the render-budget attachment for the longest main-thread task. Time varies with machine load, so it is diagnostic only.
+- Run `npm run test:visual` with Chrome on macOS for the committed reference images. The preview defaults to port 18082. Each component is captured at 375px and 1440px in dark mode and 820px in light mode, at device scale 1. Each comparison allows 0.1% differing pixels at a per-pixel threshold of 0.12. Rendering varies across platforms, so these comparisons are separate from Linux CI.
+- Inspect failures in `test-results/visual`. After approving an intentional change, regenerate just the relevant examples with a command such as `npm run test:visual -- --grep 'quick grants' --update-snapshots`. Review the PNG changes before committing them.

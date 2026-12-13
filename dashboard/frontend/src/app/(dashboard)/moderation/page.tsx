@@ -87,7 +87,7 @@ export default function ModerationPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-th-border-m/80 text-sm">
-              <thead className="bg-th-bg/50 text-left text-xs uppercase tracking-[0.18em] text-th-text-m">
+              <thead className="bg-th-bg/50 text-left text-xs tracking-wide text-th-text-m">
                 <tr>
                   <th className="px-panel py-3 font-medium">Player</th>
                   <th className="px-panel py-3 font-medium">Type</th>

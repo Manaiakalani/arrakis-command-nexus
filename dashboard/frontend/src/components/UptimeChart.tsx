@@ -141,7 +141,7 @@ export const UptimeChart = memo(function UptimeChart() {
                       <p className="font-medium text-th-text">{statusMeta[event.status].label} event</p>
                       <p className="mt-1 text-th-text-m">{new Date(event.timestamp).toLocaleString()}</p>
                     </div>
-                    <span className="rounded-full border border-th-border/40 dark:border-white/10 px-3 py-1 text-xs uppercase tracking-[0.22em] text-th-text-s">{formatDuration(event.durationSeconds)}</span>
+                    <span className="rounded-full border border-th-border/40 dark:border-white/10 px-3 py-1 text-xs tracking-wide text-th-text-s">{formatDuration(event.durationSeconds)}</span>
                   </div>
                 ))
               ) : (

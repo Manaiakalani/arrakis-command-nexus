@@ -54,17 +54,20 @@ export function OverviewSummary({ data }: { data: DashboardOverview }) {
   );
 }
 
+export function needsAttention(service: ServiceStatus) {
+  return service.status !== 'healthy' && !(service.status === 'completed' && service.isInit);
+}
+
 export function ServiceList({ services, busy, controls }: {
   services: ServiceStatus[];
   busy: string | null;
   controls: (service: ServiceStatus) => ReactNode;
 }) {
-  const needsAttention = (service: ServiceStatus) =>
-    service.status !== 'healthy' && !(service.status === 'completed' && service.isInit);
+
   const sorted = [...services].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)));
   const count = services.filter(needsAttention).length;
   return (
-    <section aria-label="Services" className="glass-panel min-w-0">
+    <section id="services" aria-label="Services" className="scroll-mt-36 glass-panel min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-panel py-3">
         <h2 className="text-lg font-semibold">Services</h2>
         <Shortcut href="/logs">View logs</Shortcut>
@@ -175,7 +178,7 @@ export function MapPanel({ maps, busy, canOperate, restart }: {
   restart: () => void;
 }) {
   return (
-    <section aria-label="Services" className="glass-panel min-w-0">
+    <section id="services" aria-label="Services" className="scroll-mt-36 glass-panel min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-panel py-3">
         <h2 className="text-lg font-semibold">Map servers</h2>
         <Shortcut href="/maps">Manage maps</Shortcut>

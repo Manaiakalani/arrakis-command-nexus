@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Archive, ArrowUpRight, Bell, Boxes, CalendarClock, Cpu, FileText, History, Map, RotateCcw, Settings, Users, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import useSWR from 'swr';
@@ -28,6 +29,7 @@ export function Operations() {
   const backup = useSWR('api/backups/schedule', () => apiClient.getBackupSchedule(), options);
   const restart = useSWR('api/system/restart-schedule', () => apiClient.getRestartSchedule(), options);
   const audit = useSWR('recent-audit', () => apiClient.recentActivity(), options);
+  const [expanded, expand] = useState(false);
   const event = audit.data?.entries?.[0];
   const events = [
     { label: 'Next backup', href: '/backups', icon: CalendarClock,
@@ -75,6 +77,19 @@ export function Operations() {
           </Link>
         ))}
       </div>
+      {(audit.data?.entries.length ?? 0) > 1 && (
+        <div className="border-t border-th-border-m px-panel">
+          <button type="button" className="min-h-11 text-th-accent" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+            {expanded ? 'Hide recent changes' : 'Show recent changes'}
+          </button>
+          {expanded && <ol className="divide-y divide-th-border-m">
+            {audit.data?.entries.slice(0, 5).map(item => <li key={item.id} className="flex flex-wrap justify-between gap-2 py-3 wrap-anywhere">
+              <span>{item.action.replaceAll('_', ' ')} · {item.performed_by}</span>
+              {item.created_at && <time className="text-th-text-m" dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time>}
+            </li>)}
+          </ol>}
+        </div>
+      )}
     </section>
   );
 }

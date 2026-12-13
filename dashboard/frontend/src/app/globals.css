@@ -335,3 +335,45 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Keep the sticky shell clear of the current keyboard target. */
+[data-shell-main] main :is(button, input, select, textarea, summary, a) {
+  scroll-margin-block: 8.5rem 6rem;
+}
+[data-shell-main] main :is(button, a) > svg { flex-shrink: 0; }
+[data-shell-main] main :is(button, input, select):disabled { cursor: not-allowed; }
+[data-shell-main] main :is(button, a)[aria-pressed="true"] { font-weight: 600; }
+[data-shell-main] main :is(button, a, summary) { touch-action: manipulation; }
+[data-shell-main] main :is(input, select, textarea) { caret-color: rgb(var(--th-accent)); }
+[data-shell-main] main ::selection { background: rgb(var(--th-accent) / 20%); }
+[data-shell-main] main div:has(> table) { max-height: 70dvh; overflow: auto; }
+[data-shell-main] main table thead { position: sticky; top: 0; z-index: 1; background: rgb(var(--th-surface-s)); }
+.roster-table .roster-select input { width: 1.125rem; height: 1.125rem; }
+.roster-table .roster-select { vertical-align: middle; }
+@media (width < 48rem) {
+  .roster-table, .roster-table tbody { display: block; width: 100%; }
+  .roster-table thead { display: block; }
+  .roster-table thead tr { display: flex; flex-wrap: wrap; justify-content: space-between; padding-inline: .5rem; }
+  .roster-table thead th { padding: 0 .25rem; font-size: .75rem; }
+  .roster-table thead th:first-child:has(.sr-only), .roster-table thead th:last-child { display: none; }
+  .roster-table thead button { gap: .25rem; }
+  .roster-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: .5rem var(--panel-inset) var(--panel-inset);
+    gap: .25rem .75rem;
+    align-items: center;
+    font-size: .875rem;
+  }
+  .roster-table tbody td { display: block; padding: 0; overflow-wrap: anywhere; }
+  .roster-table .roster-select { grid-column: 2; grid-row: 1; justify-self: end; }
+  .roster-table .roster-name { grid-area: 1 / 1; }
+  .roster-table .roster-id, .roster-table .roster-actions { grid-column: 1 / -1; }
+  .roster-table .roster-actions { margin-top: .5rem; }
+  .roster-actions button { flex: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nexus-drawer[open] { animation: reveal-panel 180ms var(--ease-out-expo); }
+  @keyframes reveal-panel { from { opacity: 0; transform: translateY(12px); } }
+  [data-shell-main] main summary > svg { transition: transform 150ms var(--ease-out-expo); }
+}

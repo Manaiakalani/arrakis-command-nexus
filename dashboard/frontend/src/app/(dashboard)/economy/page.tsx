@@ -111,13 +111,13 @@ export default function EconomyPage() {
               <div key={alert.id} className="flex flex-col gap-4 p-panel lg:flex-row lg:items-start lg:justify-between">
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={cn('rounded-full border px-3 py-1 text-xs font-medium uppercase tracking-[0.18em]', severityClasses[alert.severity])}>
+                    <span className={cn('rounded-full border px-3 py-1 text-xs font-medium tracking-wide', severityClasses[alert.severity])}>
                       {alert.severity}
                     </span>
-                    <span className="rounded-full border border-th-border px-3 py-1 text-xs uppercase tracking-[0.18em] text-th-text-s">
+                    <span className="rounded-full border border-th-border px-3 py-1 text-xs tracking-wide text-th-text-s">
                       {alert.type}
                     </span>
-                    {alert.acknowledged ? <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-200">Acknowledged</span> : null}
+                    {alert.acknowledged ? <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs tracking-wide text-emerald-700 dark:text-emerald-200">Acknowledged</span> : null}
                   </div>
                   <div>
                     <p className="font-semibold text-th-text">{alert.message}</p>
@@ -139,7 +139,7 @@ export default function EconomyPage() {
             ))}
             {!alerts.loading && !alerts.error && (alerts.data ?? []).length === 0 ? (
               <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 p-8 text-center">
-                <Coins aria-hidden="true" className="h-10 w-10 text-amber-600 dark:text-amber-300" />
+                <Coins aria-hidden="true" className="h-10 w-10 text-th-accent" />
                 <div>
                   <h3 className="text-xl font-semibold text-th-text">No economy alerts</h3>
                   <p className="mt-2 max-w-xl text-th-text-m">{summary.data?.enabled ? 'Monitoring is active. New anomalies will appear here.' : 'No alerts have been recorded.'}</p>
@@ -149,7 +149,7 @@ export default function EconomyPage() {
           </div>
         </div>
         <div className="glass-panel p-panel">
-          <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Coins aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Create economy alert</h2>
+          <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Coins aria-hidden="true" className="h-5 w-5 text-th-accent" /> Create economy alert</h2>
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-th-text">Type</span>

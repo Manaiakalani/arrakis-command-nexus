@@ -1,8 +1,28 @@
 # Arrakis Command Nexus release review
 
-12 December 2026 · Baseline `01606ee` · Local working tree
+12 December 2026 · Original baseline `01606ee` · Latest pass against `3568f08`
 
 **Release recommendation — hold public rollout.** The most consequential defect is a successful-looking dashboard after a failed read. An operator deciding whether to restart, restore or moderate needs the source and freshness of the evidence. The first changes address that problem, mobile navigation, keyboard access and recovery. Staging verification is still required.
+
+## Operator workflows and engineering checks · 12 December 2026
+
+| Priority | Operator problem | Changes under `dashboard/frontend/src` |
+|---|---|---|
+| P1 | A roster filter could move the current grant to a different recipient. | `app/(dashboard)/characters/page.tsx` owns the selection, keeps its recipient stable, asks before discarding and shows quantities in preview. `GrantSelection` saves reusable item lists without account or request IDs. |
+| P1 | A matching display name can belong to another account. | `PlayerDetails` requests inventory only for a unique ID match. It offers location, session and character links, then hands moderation back to the existing confirmations. |
+| P1 | An administrator could miss pending edits or restart a server while changing its identity. | `SettingsClient` tracks changes across sections, offers review and discard, and requires confirmation before submitting identity changes. `SettingsFinder` indexes field labels without reading saved values. |
+| P1 | Nearby player targets overlapped in both themes. | `HaggaBasinMap` measures the map and groups player markers by screen distance. Offset badges retain a line to their anchor. Resize and zoom tests check all seven fixture players and detect intersections with landmarks. |
+| P2 | Finding items and switching between the map and fleet took repeated navigation. | `GrantCatalog` provides wrapping categories, exact template favorites, recent items and selected feedback. Maps pairs the fleet with the map on wide screens and remembers the user's preferred order on smaller screens. |
+| P2 | Operational exceptions and recent actions were hard to locate. | `OverviewPanels`, the Overview page and `Operations` surface affected services and stopped maps, with links and expandable activity. `PlayerTable` adapts its rows for phones. |
+| P3 | Inconsistent spacing, icon sizing and keyboard behavior added friction. | `globals.css`, `Sidebar`, `DashboardShell` and `ActivityCenter` align panels, protect icons from shrinking, provide sticky table headers and add keyboard search and help. |
+
+### Verification scope
+
+**Final local run** — 164 of 164 Chrome regression cases and 15 of 15 pixel comparisons passed on macOS. The production build, ESLint, TypeScript and diff checks passed. Impeccable reported no findings on the changed UI source. The highest observed CLS was 0.0464 on Characters. The largest decoded script total was 1,438,074 bytes, and the largest DOM contained 882 elements. These are fixture measurements. Live grant delivery, destructive operations, manual assistive technology testing and physical device coverage remain outside this run.
+
+The Chrome suite exercises the production build with a read-only fixture. The route checks include axe rules tagged WCAG 2.0 and 2.1 A/AA and 2.2 AA, plus overflow and icon checks in both themes. Workflow tests cover empty and delayed responses, offline and recovery, permission checks, keyboard navigation and draft handling. The five render budgets enforce CLS at most 0.10, fewer than 3,000 DOM nodes and less than 2.5 MB of decoded JavaScript per initial load. Measurements cover an initial interaction-ready state plus 1.2 seconds. They cannot predict live performance with larger datasets.
+
+The [visual reference set](../dashboard/frontend/visual/baselines) covers Overview, player details, quick grants, map controls and general settings. See [the design guide](DESIGN.md#11-dashboard-interaction-and-regression-checks) for comparison instructions. Earlier sections below retain their original test counts and screenshots for historical context.
 
 ## Populated preview · 12 December 2026
 

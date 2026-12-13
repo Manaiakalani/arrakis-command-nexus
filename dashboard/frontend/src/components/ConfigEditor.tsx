@@ -267,7 +267,7 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
                 className={cn(
                   'inline-flex min-h-11 min-w-0 flex-col items-start justify-center gap-0.5 rounded-xl border px-3 py-2 max-sm:grow sm:px-4 text-left transition-[color,background-color,border-color]',
                   selected === file.filename
-                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                    ? 'border-th-accent/50 bg-th-accent/10 text-th-accent'
                     : 'border-th-border bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',
                   drifted && selected !== file.filename && 'border-amber-500/30 bg-amber-500/5',
                 )}

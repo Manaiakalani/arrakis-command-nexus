@@ -1,5 +1,7 @@
 'use client';
 
+import { SettingsFinder } from './SettingsFinder';
+import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { mutate } from 'swr';
 import { PageTitle, ViewPicker } from '@/components/Workspace';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -40,6 +42,29 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
   const { toast } = useToast();
   const [view, setView] = useState('Preferences');
   const { operate, edit } = useAccess();
+  const [changes, setChanges] = useState<string[]>([]);
+  const [identityDraft, confirmIdentity] = useState<{worldName: string; externalAddress: string} | null>(null);
+  useNavigationGuard(changes.length > 0);
+  const clearChange = useCallback((key: string) => {
+    setChanges(current => current.filter(name => name !== key));
+  }, []);
+  const sectionViews: Record<string, string> = {
+    general: 'Preferences', appearance: 'Preferences', identity: 'Server access', security: 'Security', integrations: 'Integrations',
+  };
+  function trackChanges(form: HTMLFormElement) {
+    const key = form.id.slice('settings-'.length);
+    const changed = Array.from(form.elements).some(field => {
+      if (field instanceof HTMLSelectElement) {
+        const initial = Array.from(field.options).find(option => option.defaultSelected) ?? field.options[0];
+        return initial?.value !== field.value;
+      }
+      if (field instanceof HTMLInputElement && field.type === 'checkbox') return field.checked !== field.defaultChecked;
+      return (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.value !== field.defaultValue;
+    });
+    if (changed) setChanges(current => current.includes(key) ? current : [...current, key]);
+    else clearChange(key);
+  }
+  const pending = changes.find(key => sectionViews[key] === view) ?? changes[0];
   const [pendingRemoveAdminId, setPendingRemoveAdminId] = useState<number | null>(null);
 
   const [passwordTarget, setPasswordTarget] = useState<{ id: number; username: string } | null>(null);
@@ -71,6 +96,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
     setSaving(section);
     try {
       const saved = await apiClient.updateSettingsSection(section, data);
+      clearChange(section);
       if (section === 'appearance') await mutate('api/settings/appearance', saved, { revalidate: false });
       await settings.refetch();
       toast(`${section.charAt(0).toUpperCase()}${section.slice(1)} settings saved.`, 'success');
@@ -80,7 +106,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
     } finally {
       setSaving(null);
     }
-  }, [settings, toast]);
+  }, [clearChange, settings, toast]);
 
   const handleExport = useCallback(async () => {
     try {
@@ -218,6 +244,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
     setSavingIdentity(true);
     try {
       const result = await apiClient.updateServerIdentity(payload);
+      clearChange('identity');
       await serverIdentity.refetch();
       const restartedCount = result.restarted?.length ?? 0;
       toast(`Server identity saved. ${restartedCount} game server(s) restarted.`, 'success');
@@ -227,7 +254,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
     } finally {
       setSavingIdentity(false);
     }
-  }, [serverIdentity, toast]);
+  }, [clearChange, serverIdentity, toast]);
 
   const isLoading = settings.loading || admins.loading;
 
@@ -243,15 +270,16 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
             <Download className="mr-2 h-4 w-4" aria-hidden="true" />
             <span>Export<span className="max-sm:sr-only"> Settings</span></span>
           </button>
-          <button type="button" className="dune-button-muted" disabled={!operate} onClick={() => fileInputRef.current?.click()}>
+          <button type="button" className="dune-button-muted" disabled={!operate || !!changes.length} title={changes.length ? "Save or discard changes before importing" : undefined} onClick={() => fileInputRef.current?.click()}>
             <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
             <span>Import<span className="max-sm:sr-only"> Settings</span></span>
           </button>
           <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={handleImport} aria-label="Import settings file" />
         </div>
       </PageTitle>
+      <SettingsFinder open={setView} />
       <ViewPicker options={['Preferences', 'Server access', 'Security', 'Integrations']} value={view} onChange={setView} />
-      <div hidden={view !== 'Preferences'}>
+      <div data-settings-view="Preferences" hidden={view !== 'Preferences'}>
         <div className="grid gap-section lg:grid-cols-2">
           <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-amber-800 dark:text-amber-400">
@@ -261,7 +289,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
             <p className="mb-4 text-xs text-th-text-m">
               These labels appear only on the dashboard. To rename the game server, open Server access and edit Server identity.
             </p>
-            <form
+            <form id="settings-general" onChange={event => trackChanges(event.currentTarget)}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -296,7 +324,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
               <Palette className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">Appearance</h3>
             </div>
-            <form
+            <form id="settings-appearance" onChange={event => trackChanges(event.currentTarget)}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -319,11 +347,11 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                 </select>
               </div>
               <div className="flex items-center gap-3">
-                <input id="compactMode" name="compactMode" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={appearance.compactMode as boolean ?? false} key={`cm-${appearance.compactMode}`} />
+                <input id="compactMode" name="compactMode" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-th-accent" defaultChecked={appearance.compactMode as boolean ?? false} key={`cm-${appearance.compactMode}`} />
                 <label htmlFor="compactMode" className="text-sm font-medium text-th-text-s">Compact mode</label>
               </div>
               <div className="flex items-center gap-3">
-                <input id="showPublicStatus" name="showPublicStatus" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={appearance.showPublicStatus as boolean ?? true} key={`ps-${appearance.showPublicStatus}`} />
+                <input id="showPublicStatus" name="showPublicStatus" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-th-accent" defaultChecked={appearance.showPublicStatus as boolean ?? true} key={`ps-${appearance.showPublicStatus}`} />
                 <label htmlFor="showPublicStatus" className="text-sm font-medium text-th-text-s">Show public status page</label>
               </div>
               <button type="submit" className="dune-button" disabled={!edit || saving === 'appearance'}>
@@ -333,7 +361,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
           </section>
         </div>
       </div>
-      <div hidden={view !== 'Server access'}>
+      <div data-settings-view="Server access" hidden={view !== 'Server access'}>
         <div className="grid gap-section lg:grid-cols-2">
           {/* Server access — password toggle */}
           <div className="glass-panel p-panel">
@@ -411,12 +439,12 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
               Saving recreates the game-server containers so the new values take effect, which briefly
               interrupts active sessions.
             </p>
-            <form
+            <form id="settings-identity" onChange={event => trackChanges(event.currentTarget)}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
-                handleSaveIdentity({
+                confirmIdentity({
                   worldName: ((fd.get('worldName') as string) ?? '').trim(),
                   externalAddress: ((fd.get('externalAddress') as string) ?? '').trim() || 'auto',
                 });
@@ -460,14 +488,14 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
           </div>
         </div>
       </div>
-      <div hidden={view !== 'Security'}>
+      <div data-settings-view="Security" hidden={view !== 'Security'}>
         <div className="space-y-section">
           <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-red-600 dark:text-red-400">
               <Shield className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">Security</h3>
             </div>
-            <form
+            <form id="settings-security" onChange={event => trackChanges(event.currentTarget)}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -484,7 +512,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                 <input id="sessionTimeout" name="sessionTimeout" type="number" min={5} max={1440} className="dune-input mt-1 w-full" defaultValue={security.sessionTimeoutMinutes as number ?? 60} key={`st-${security.sessionTimeoutMinutes}`} />
               </div>
               <div className="flex items-center gap-3">
-                <input id="mfaEnabled" name="mfaEnabled" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-amber-500" defaultChecked={security.mfaEnabled as boolean ?? false} key={`mfa-${security.mfaEnabled}`} />
+                <input id="mfaEnabled" name="mfaEnabled" type="checkbox" className="h-4 w-4 rounded border-th-border bg-th-surface accent-th-accent" defaultChecked={security.mfaEnabled as boolean ?? false} key={`mfa-${security.mfaEnabled}`} />
                 <label htmlFor="mfaEnabled" className="text-sm font-medium text-th-text-s">Enable multi-factor authentication</label>
               </div>
               <div>
@@ -646,14 +674,14 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
       </div>
         </div>
       </div>
-      <div hidden={view !== 'Integrations'}>
+      <div data-settings-view="Integrations" hidden={view !== 'Integrations'}>
         <div className="space-y-section">
           <section className="glass-panel p-panel">
             <div className="mb-4 flex items-center gap-2 text-blue-400">
               <Link2 className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold text-th-text">Integrations</h3>
             </div>
-            <form
+            <form id="settings-integrations" onChange={event => trackChanges(event.currentTarget)}
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -696,6 +724,28 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
         </div>
       </div>
 
+      {pending && <div className="sticky bottom-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-th-border bg-th-surface p-3 shadow-lg" role="region" aria-label="Pending settings">
+        <span className="mr-auto text-sm font-medium" role="status">Unsaved {pending} {changes.length > 1 && '(+' + (changes.length - 1) + ')'}</span>
+        {sectionViews[pending] !== view ? (
+          <button className="dune-button-muted" onClick={() => setView(sectionViews[pending])}>Review changes</button>
+        ) : <>
+          <button className="dune-button-muted" disabled={!!saving || savingIdentity} onClick={() => {
+            (document.getElementById('settings-' + pending) as HTMLFormElement).reset();
+            clearChange(pending);
+          }}>Discard</button>
+          <button type="submit" form={'settings-' + pending} className="dune-button"
+            disabled={!!saving || savingIdentity || (['general', 'appearance'].includes(pending) ? !edit : !operate)}>
+            {pending === 'identity' ? 'Review restart' : 'Save changes'}
+          </button>
+        </>}
+      </div>}
+      <ConfirmDialog open={!!identityDraft} title="Save and restart servers?"
+        message="Changes to the server identity restart game servers and disconnect active players."
+        confirmLabel="Save and restart" variant="danger" onCancel={() => confirmIdentity(null)}
+        onConfirm={() => {
+          if (operate && identityDraft) void handleSaveIdentity(identityDraft);
+          confirmIdentity(null);
+        }} />
       <ConfirmDialog
         open={pendingRemoveAdminId !== null}
         title="Remove Administrator"

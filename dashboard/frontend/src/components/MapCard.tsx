@@ -104,7 +104,7 @@ export function MapCard({ map, busy, onAction, onBackup }: MapCardProps) {
         <div className="mt-5 grid gap-3 rounded-2xl border border-th-border/70 bg-th-surface-s/50 p-4 text-sm text-th-text-s sm:grid-cols-2">
           {Object.entries(map.settings ?? {}).map(([key, value]) => (
             <div key={key}>
-              <p className="text-xs uppercase tracking-[0.2em] text-th-text-m">{key}</p>
+              <p className="text-xs tracking-wide text-th-text-m">{key}</p>
               <p className="mt-1 text-base text-th-text">{String(value)}</p>
             </div>
           ))}

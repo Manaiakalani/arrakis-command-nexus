@@ -130,7 +130,7 @@ export function ShutdownPanel() {
       </div>
 
       {phase === 'ready_for_host_shutdown' && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100">
           <p className="font-semibold">Phase 1 complete.</p>
           <p>
             Now SSH to the host and run:{' '}

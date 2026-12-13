@@ -218,10 +218,12 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, clo
             <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-th-text-m" aria-hidden="true" />
             <input
               ref={search}
+              id="page-finder"
+              aria-keyshortcuts="Control+k Meta+k"
               aria-label="Find a page"
-              placeholder="Find a page or task…"
+              placeholder="Find a task…"
               value={query}
-              className="h-11 w-full rounded-lg border border-th-border bg-th-surface-s pl-9 pr-10 text-sm placeholder:text-th-text-m"
+              className="h-11 w-full rounded-lg border border-th-border bg-th-surface-s pl-9 pr-16 text-sm placeholder:text-th-text-m"
               onChange={(event) => {
                 setQuery(event.target.value);
                 asideRef.current?.querySelector('nav')?.scrollTo(0, 0);
@@ -240,6 +242,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, clo
                 }
               }}
             />
+            {!query && <kbd aria-hidden className="pointer-events-none absolute right-2 top-3 hidden text-xs text-th-text-m lg:block">⌘/Ctrl K</kbd>}
             {query && (
               <button type="button" aria-label="Clear search" className="absolute right-0 top-0 grid size-11 place-items-center"
                 onClick={() => { setQuery(''); search.current?.focus(); }}>
@@ -249,7 +252,16 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, clo
           </div>
         )}
 
-        <nav className="mx-2 mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3" aria-label="Dashboard">
+        <nav className="mx-2 mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3" aria-label="Dashboard"
+          onKeyDown={event => {
+            if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+            const items = Array.from(event.currentTarget.querySelectorAll('a'));
+            const index = items.indexOf(event.target as HTMLAnchorElement);
+            if (index === -1) return;
+            event.preventDefault();
+            if (index === 0 && event.key === 'ArrowUp' && search.current) search.current.focus();
+            else items[(index + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length]?.focus();
+          }}>
           {sections.length === 0 && <p role="status" className="px-2 py-5 text-sm text-th-text-m">No matching pages. Try a task like “restore” or “ban”.</p>}
           {sections.map(({ header, items }) => {
             const hidden = !compact && !term && folded.includes(header);
@@ -257,7 +269,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, clo
             <div key={header} className={compact ? 'mt-2 border-b border-th-border-m pb-2' : 'mt-1'}>
               {!compact && (term ? <p className="px-3 py-2 text-xs text-th-text-m">{header}</p> :
                 <button type="button" aria-expanded={!hidden}
-                  className="dune-focus flex min-h-9 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold text-th-text-m hover:text-th-text"
+                  className="dune-focus flex min-h-11 pointer-fine:min-h-9 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold text-th-text-m hover:text-th-text"
                   onClick={() => setFolded(hidden ? folded.filter(name => name !== header) : [...folded, header])}>
                   {header}
                   <ChevronDown aria-hidden className={cn('size-3.5', hidden && '-rotate-90')} />
@@ -265,7 +277,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, clo
               {!hidden && items.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
-                  href={href}
+                  href={href === '/characters' && /grant|spawn|give|items/.test(term) ? '/characters#choose-recipient' : href}
                   onClick={leaveNavigation}
                   title={compact ? label : undefined}
                   aria-current={pathname === href ? 'page' : undefined}
@@ -274,7 +286,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, clo
                   className={cn(
                     'flex min-h-11 items-center rounded-lg text-sm font-medium transition-colors lg:pointer-fine:min-h-9',
                     compact ? 'justify-center' : 'gap-3 px-3',
-                    pathname === href ? 'bg-th-accent/10 text-th-accent' : 'text-th-text-s hover:bg-th-surface-s hover:text-th-text',
+                    pathname === href ? 'bg-th-accent/15 text-th-accent font-semibold' : 'text-th-text-s hover:bg-th-surface-s hover:text-th-text',
                   )}
                 >
                   <Icon aria-hidden="true" className="size-[1.125rem] shrink-0" />
