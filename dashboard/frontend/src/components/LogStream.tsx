@@ -70,7 +70,7 @@ function LogRow({ index, style, messages, compact, inspect, ariaAttributes }: Ro
         className={cn('dune-focus grid h-full w-full items-center gap-x-2 border-b border-th-border-m/40 px-2 text-left hover:bg-th-surface-s',
           compact ? 'grid-cols-[auto_auto_minmax(0,1fr)] py-1' : 'grid-cols-[6.5rem_4rem_8rem_minmax(0,1fr)]')}>
         <span className="whitespace-nowrap tabular-nums text-th-text-m">{new Date(entry.timestamp).toLocaleTimeString()}</span>
-        <span className={cn('rounded border px-1 py-0.5 text-center text-[10px] font-bold uppercase', severityClasses[entry.level])}>{entry.level}</span>
+        <span className={cn('rounded border px-1 py-0.5 text-center text-xs font-bold uppercase', severityClasses[entry.level])}>{entry.level}</span>
         <span className="truncate text-th-text-m">{friendlyServiceName(entry.service)}</span>
         <span className={cn('truncate text-th-text-s', compact && 'col-span-full')}>{entry.message}</span>
       </button>

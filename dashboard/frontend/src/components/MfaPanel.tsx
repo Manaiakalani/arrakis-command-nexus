@@ -91,7 +91,7 @@ export function MfaPanel() {
 
       {me.user.mfaEnabled ? (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
             MFA active
           </span>
           <button type="button" className="dune-button-muted text-xs" onClick={() => setConfirmDisable(true)} disabled={busy}>

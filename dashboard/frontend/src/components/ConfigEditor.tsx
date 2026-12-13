@@ -277,13 +277,13 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
                   {file.title || file.filename}
                   {changesByFile[file.filename] > 0 && <span className="text-xs">{changesByFile[file.filename]} unsaved</span>}
                   {drifted ? (
-                    <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-200">
+                    <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-200">
                       Drifted
                     </span>
                   ) : null}
                 </span>
                 {file.subtitle ? (
-                  <span className="text-[11px] text-th-text-m">{file.subtitle}</span>
+                  <span className="text-xs text-th-text-m">{file.subtitle}</span>
                 ) : null}
               </button>
             );

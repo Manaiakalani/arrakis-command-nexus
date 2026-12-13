@@ -173,7 +173,7 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
                       </p>
                       <p className="mt-1 text-th-text-m">Avg. session {formatSessionDuration(cell.averageSessionSeconds)}</p>
                       <p className="mt-1 text-th-text-m">{cell.names.slice(0, 4).join(', ')}{cell.names.length > 4 ? ` +${cell.names.length - 4}` : ''}</p>
-                      <p className="mt-1 font-mono text-[10px] text-th-text-m">
+                      <p className="mt-1 font-mono text-xs text-th-text-m">
                         X: {Math.round(cell.centerX).toLocaleString()} &bull; Y: {Math.round(cell.centerY).toLocaleString()}
                       </p>
                     </div>
@@ -199,21 +199,21 @@ export function PlayerHeatmap({ players, refreshIntervalMs = 10_000 }: PlayerHea
           <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full border border-amber-400/20 bg-th-bg/95 px-3 py-1 text-xs font-medium uppercase tracking-[0.24em] text-amber-900 dark:text-amber-200">
             <Flame className="h-3.5 w-3.5" /> Weighted density
           </div>
-          <div className="pointer-events-none absolute bottom-4 left-4 hidden sm:block rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-[10px] text-th-text-m">
+          <div className="pointer-events-none absolute bottom-4 left-4 hidden sm:block rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-xs text-th-text-m">
             X: {Math.round(bounds.minX).toLocaleString()} to {Math.round(bounds.maxX).toLocaleString()} &bull; Y: {Math.round(bounds.minY).toLocaleString()} to {Math.round(bounds.maxY).toLocaleString()}
           </div>
 
           {/* Zoom controls + legend */}
           <div className="absolute bottom-4 right-4 flex items-center gap-2">
-            <span className="flex items-center gap-1.5 rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-[10px] text-th-text-m">
+            <span className="flex items-center gap-1.5 rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-xs text-th-text-m">
               <span className="h-2 w-2 rounded-full bg-amber-500/30" /> Low
             </span>
-            <span className="flex items-center gap-1.5 rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-[10px] text-th-text-m">
+            <span className="flex items-center gap-1.5 rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-xs text-th-text-m">
               <span className="h-2 w-2 rounded-full bg-amber-300" /> High
             </span>
             <span className="mx-1 h-4 w-px bg-th-border-m/40" />
             {zoom.scale > 1 ? (
-              <span className="rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-[10px] text-th-text-m">
+              <span className="rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-xs text-th-text-m">
                 {Math.round(zoom.scale * 100)}%
               </span>
             ) : null}

@@ -557,7 +557,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
                     <div>
                       <p className="font-medium text-th-text [overflow-wrap:anywhere]">{admin.username}</p>
                       <p className="text-xs text-th-text-m">
-                        <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${roleBadge}`}>{admin.role}</span>
+                        <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${roleBadge}`}>{admin.role}</span>
                         {' '}&middot; {admin.enabled ? 'Active' : 'Disabled'}
                         {admin.mfaEnabled ? ' \u00b7 MFA on' : ''}
                         {admin.lastLogin ? ` \u00b7 Last seen ${new Date(admin.lastLogin).toLocaleDateString()}` : ''}

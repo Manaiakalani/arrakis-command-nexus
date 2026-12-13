@@ -158,7 +158,7 @@ function TeleportDialog({
           <p className="mt-3 text-xs text-th-text-m">No characters available to teleport.</p>
         ) : (
           <div className="mt-3 flex flex-col gap-1.5">
-            <p className="text-xs uppercase tracking-[0.15em] text-th-text-m">
+            <p className="text-xs font-medium uppercase tracking-wide text-th-text-m">
               Select character {offlineCount === 0 ? '(all online — log out first)' : ''}
             </p>
             {candidates.map((candidate) => {
@@ -183,7 +183,7 @@ function TeleportDialog({
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-th-text">{candidate.name}</span>
                   <span
                     className={cn(
-                      'shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider',
+                      'shrink-0 rounded-full px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wider',
                       candidate.isOnline
                         ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                         : 'bg-th-surface-s/60 text-th-text-m',
@@ -234,17 +234,17 @@ function ManualTeleportInput({
   return (
     <form onSubmit={handleSubmit} className="flex items-end gap-2">
       <div className="flex-1">
-        <label htmlFor="hagga-coord-x" className="text-[10px] uppercase tracking-[0.15em] text-th-text-m">X</label>
+        <label htmlFor="hagga-coord-x" className="text-xs font-medium uppercase tracking-wide text-th-text-m">X</label>
         <input id="hagga-coord-x" type="number" value={x} onChange={(e) => setX(e.target.value)} placeholder="-50000"
           className="mt-0.5 w-full rounded-lg border border-th-border-m/60 bg-th-surface-s/30 px-2.5 py-1.5 font-mono text-xs text-th-text placeholder:text-th-text-m focus:border-amber-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60" />
       </div>
       <div className="flex-1">
-        <label htmlFor="hagga-coord-y" className="text-[10px] uppercase tracking-[0.15em] text-th-text-m">Y</label>
+        <label htmlFor="hagga-coord-y" className="text-xs font-medium uppercase tracking-wide text-th-text-m">Y</label>
         <input id="hagga-coord-y" type="number" value={y} onChange={(e) => setY(e.target.value)} placeholder="50000"
           className="mt-0.5 w-full rounded-lg border border-th-border-m/60 bg-th-surface-s/30 px-2.5 py-1.5 font-mono text-xs text-th-text placeholder:text-th-text-m focus:border-amber-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60" />
       </div>
       <div className="flex-1">
-        <label htmlFor="hagga-coord-z" className="text-[10px] uppercase tracking-[0.15em] text-th-text-m">Z</label>
+        <label htmlFor="hagga-coord-z" className="text-xs font-medium uppercase tracking-wide text-th-text-m">Z</label>
         <input id="hagga-coord-z" type="number" value={z} onChange={(e) => setZ(e.target.value)} placeholder="0"
           className="mt-0.5 w-full rounded-lg border border-th-border-m/60 bg-th-surface-s/30 px-2.5 py-1.5 font-mono text-xs text-th-text placeholder:text-th-text-m focus:border-amber-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60" />
       </div>
@@ -631,7 +631,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                 {/* Player bases from DB */}
                 {bases && bases.length > 0 ? (
                   <>
-                    <p className="px-3 py-1.5 text-[10px] uppercase tracking-[0.15em] text-th-accent-success">Player Bases</p>
+                    <p className="px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-th-accent-success">Player Bases</p>
                     {bases.map((base) => (
                       <button
                         key={`base-${base.id}`}
@@ -646,7 +646,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                         <Building2 className="h-3 w-3 shrink-0 text-emerald-400/60" />
                         <div className="min-w-0 flex-1">
                           <p className="font-medium text-th-text">Base #{base.id} <span className="text-th-text-m">({base.piece_count} pieces)</span></p>
-                          <p className="font-mono text-[10px] text-th-text-m">{Math.round(base.x).toLocaleString()}, {Math.round(base.y).toLocaleString()}, Z:{Math.round(base.z).toLocaleString()}</p>
+                          <p className="font-mono text-xs text-th-text-m">{Math.round(base.x).toLocaleString()}, {Math.round(base.y).toLocaleString()}, Z:{Math.round(base.z).toLocaleString()}</p>
                         </div>
                       </button>
                     ))}
@@ -654,7 +654,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                   </>
                 ) : null}
                 {/* Static POI presets */}
-                <p className="px-3 py-1.5 text-[10px] uppercase tracking-[0.15em] text-th-accent">Landmarks</p>
+                <p className="px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-th-accent">Landmarks</p>
                 {PRESET_LOCATIONS.map((loc) => (
                   <button
                     key={loc.name}
@@ -669,7 +669,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                     <MapPin className="h-3 w-3 shrink-0 text-amber-500/60" />
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-th-text">{loc.name}</p>
-                      <p className="font-mono text-[10px] text-th-text-m">{loc.x.toLocaleString()}, {loc.y.toLocaleString()}</p>
+                      <p className="font-mono text-xs text-th-text-m">{loc.x.toLocaleString()}, {loc.y.toLocaleString()}</p>
                     </div>
                   </button>
                 ))}
@@ -837,7 +837,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                   <span className="pointer-events-none absolute bottom-[calc(100%+0.75rem)] left-1/2 hidden min-w-max -translate-x-1/2 rounded-xl border border-amber-500/20 bg-th-bg/95 px-3 py-2 text-left text-xs text-th-text-s shadow-2xl group-hover:block">
                     <span className="block font-semibold text-amber-900 dark:text-amber-200">{player.name}</span>
                     <span className="mt-1 block text-th-text-m">{player.mapLabel}</span>
-                    <span className="mt-1 block font-mono text-[10px] text-th-text-m">
+                    <span className="mt-1 block font-mono text-xs text-th-text-m">
                       X: {Math.round(player.x).toLocaleString()} &bull; Y: {Math.round(player.y).toLocaleString()}{player.z !== null ? ` • Z: ${Math.round(player.z).toLocaleString()}` : ''}
                     </span>
                   </span>
@@ -865,7 +865,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                     <span className="block font-semibold text-emerald-400">Base #{base.id}</span>
                     {base.owner_name ? <span className="mt-1 block text-th-text-m">{base.owner_name}</span> : null}
                     <span className="mt-1 block text-th-text-m">{base.piece_count} building pieces</span>
-                    <span className="mt-1 block font-mono text-[10px] text-th-text-m">
+                    <span className="mt-1 block font-mono text-xs text-th-text-m">
                       X: {Math.round(base.x).toLocaleString()} &bull; Y: {Math.round(base.y).toLocaleString()} &bull; Z: {Math.round(base.z).toLocaleString()}
                     </span>
                     <span className="mt-1 block text-xs text-cyan-900 dark:text-cyan-300">Click to set teleport pin</span>
@@ -913,7 +913,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                       <span className="block font-semibold capitalize text-sky-300">{vehicle.vehicle_type} #{vehicle.actor_id}</span>
                       <span className="mt-1 block max-w-80 truncate text-th-text-m">{vehicle.class_name}</span>
                       {vehicle.owner_player_id_if_any ? <span className="mt-1 block text-th-text-m">Owner {vehicle.owner_player_id_if_any}</span> : null}
-                      <span className="mt-1 block font-mono text-[10px] text-th-text-m">
+                      <span className="mt-1 block font-mono text-xs text-th-text-m">
                         X: {Math.round(vehicle.x).toLocaleString()} &bull; Y: {Math.round(vehicle.y).toLocaleString()} &bull; Z: {Math.round(vehicle.z).toLocaleString()}
                       </span>
                       <span className="mt-1 block text-xs text-cyan-900 dark:text-cyan-300">Click for admin actions</span>
@@ -921,7 +921,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                     {isSelected ? (
                       <div className="absolute left-1/2 top-[calc(100%+0.75rem)] z-40 w-56 -translate-x-1/2 rounded-xl border border-sky-500/30 bg-th-bg/95 p-3 text-xs shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
                         <p className="font-semibold capitalize text-sky-300">{vehicle.vehicle_type} #{vehicle.actor_id}</p>
-                        <p className="mt-1 truncate text-[10px] text-th-text-m">{vehicle.class_name}</p>
+                        <p className="mt-1 truncate text-xs text-th-text-m">{vehicle.class_name}</p>
                         <button
                           type="button"
                           disabled={!edit || vehicleTeleporting !== null}
@@ -967,13 +967,13 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                   >
                     <span className={cn('absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full blur-sm', styles.ring)} />
                     <span className={cn('relative block h-3.5 w-3.5 rounded-full border border-white/70 shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-transform group-hover:scale-125', styles.dot)} />
-                    <span className={cn('pointer-events-none absolute left-1/2 top-[calc(100%+2px)] hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-white/10 bg-th-bg/85 px-1.5 py-0.5 text-[9px] font-medium drop-shadow-md sm:block', styles.label)}>
+                    <span className={cn('pointer-events-none absolute left-1/2 top-[calc(100%+2px)] hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-white/10 bg-th-bg/85 px-1.5 py-0.5 text-xs font-medium drop-shadow-md sm:block', styles.label)}>
                       {poi.name}
                     </span>
                     <span className="pointer-events-none absolute bottom-[calc(100%+0.5rem)] left-1/2 hidden min-w-max -translate-x-1/2 rounded-xl border border-white/10 bg-th-bg/95 px-3 py-2 text-left text-xs shadow-2xl group-hover:block">
                       <span className={cn('block font-semibold', styles.label)}>{poi.name}</span>
                       <span className="mt-1 block text-th-text-m capitalize">{poi.category} · approx</span>
-                      <span className="mt-1 block font-mono text-[10px] text-th-text-m">
+                      <span className="mt-1 block font-mono text-xs text-th-text-m">
                         X: {poi.x.toLocaleString()} &bull; Y: {poi.y.toLocaleString()}
                       </span>
                       <span className="mt-1 block text-xs text-cyan-900 dark:text-cyan-300">Click to set teleport pin</span>
@@ -991,7 +991,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                 >
                   <div className="relative">
                     <MapPin className="h-8 w-8 text-cyan-400 drop-shadow-[0_0_12px_rgba(34,211,238,0.6)]" fill="rgba(34,211,238,0.3)" />
-                    <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-lg border border-cyan-500/30 bg-th-bg/90 px-2 py-0.5 text-[10px] font-medium text-cyan-300">
+                    <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-lg border border-cyan-500/30 bg-th-bg/90 px-2 py-0.5 text-xs font-medium text-cyan-300">
                       {teleportTarget?.label ?? `${Math.round(teleportTarget?.x ?? 0)}, ${Math.round(teleportTarget?.y ?? 0)}`}
                     </span>
                   </div>
@@ -1003,7 +1003,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
             <div className="pointer-events-none absolute left-4 top-4 hidden sm:block rounded-full border border-amber-400/20 bg-th-bg/95 px-3 py-1 text-xs font-medium uppercase tracking-[0.24em] text-amber-900 dark:text-amber-200">
               Hagga Basin
             </div>
-            <div className="pointer-events-none absolute right-4 top-4 hidden sm:flex flex-col items-end gap-1 text-[10px] text-th-text-m">
+            <div className="pointer-events-none absolute right-4 top-4 hidden sm:flex flex-col items-end gap-1 text-xs text-th-text-m">
               <span className="rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-0.5">
                 X: {Math.round(mapBounds.minX).toLocaleString()} to {Math.round(mapBounds.maxX).toLocaleString()}
               </span>
@@ -1015,7 +1015,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
             {/* Zoom controls */}
             <div className="absolute bottom-4 right-4 flex items-center gap-1" onClick={event => event.stopPropagation()}>
               {zoom.scale > 1 ? (
-                <span className="mr-1 rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-[10px] text-th-text-m">
+                <span className="mr-1 rounded-full border border-th-border/80 bg-th-bg/95 px-2.5 py-1 text-xs text-th-text-m">
                   {Math.round(zoom.scale * 100)}%
                 </span>
               ) : null}
@@ -1103,7 +1103,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: player.fill }} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-th-text">{player.name}</p>
-                  <p className="mt-0.5 font-mono text-[10px] text-th-text-m">
+                  <p className="mt-0.5 font-mono text-xs text-th-text-m">
                     X: {Math.round(player.x).toLocaleString()} &bull; Y: {Math.round(player.y).toLocaleString()}{player.z !== null ? ` • Z: ${Math.round(player.z).toLocaleString()}` : ''}
                   </p>
                 </div>
@@ -1118,7 +1118,7 @@ export function HaggaBasinMap({ players, refreshIntervalMs = 10_000 }: HaggaBasi
                 >
                   <MapPin className="h-3.5 w-3.5" />
                 </button>
-                <span className="shrink-0 text-[10px] text-th-text-m">{formatSessionDuration(player.sessionSeconds)}</span>
+                <span className="shrink-0 text-xs text-th-text-m">{formatSessionDuration(player.sessionSeconds)}</span>
               </div>
             ))}
           </div>

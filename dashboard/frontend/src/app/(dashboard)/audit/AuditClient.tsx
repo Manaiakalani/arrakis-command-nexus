@@ -246,13 +246,13 @@ export default function AuditClient({
               </div>} />
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="record-table w-full text-sm">
             <thead>
               <tr className="border-b border-th-border/50 text-th-text-m">
-                <th className="px-4 py-3 text-left font-medium">Time</th>
-                <th className="px-4 py-3 text-left font-medium">Action</th>
-                <th className="px-4 py-3 text-left font-medium">Details</th>
-                <th className="px-4 py-3 text-left font-medium">By</th>
+                <th scope="col" className="px-4 py-3 text-left font-medium">Time</th>
+                <th scope="col" className="px-4 py-3 text-left font-medium">Action</th>
+                <th scope="col" className="px-4 py-3 text-left font-medium">Details</th>
+                <th scope="col" className="px-4 py-3 text-left font-medium">By</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-th-border-m/50">
@@ -262,10 +262,10 @@ export default function AuditClient({
                   onClick={() => setExpandedId(expandedId === e.id ? null : e.id)}
                   className="hover:bg-th-surface-s/50 cursor-pointer transition-colors"
                 >
-                  <td className="px-4 py-3 text-th-text-m whitespace-nowrap">
+                  <td data-field="Time" className="px-4 py-3 text-th-text-m whitespace-nowrap">
                     {formatDate(e.created_at)}
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-field="Action" className="px-4 py-3">
                     <button
                       type="button"
                       aria-expanded={expandedId === e.id}
@@ -276,7 +276,7 @@ export default function AuditClient({
                       {ACTION_LABELS[e.action] ?? e.action}
                     </button>
                   </td>
-                  <td className="px-4 py-3 text-th-text-s max-w-md">
+                  <td data-field="Details" className="px-4 py-3 text-th-text-s max-w-md">
                     {expandedId === e.id ? (
                       <pre className="whitespace-pre-wrap text-xs text-th-text-s bg-th-bg-s/60 rounded p-2 mt-1">
                         {JSON.stringify(e.details, null, 2)}
@@ -285,7 +285,7 @@ export default function AuditClient({
                       <span className="truncate block max-w-md">{formatDetails(e.details)}</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-th-text-m whitespace-nowrap">
+                  <td data-field="By" className="px-4 py-3 text-th-text-m whitespace-nowrap">
                     {e.performed_by}
                   </td>
                 </tr>

@@ -86,31 +86,31 @@ export default function ModerationPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-th-border-m/80 text-sm">
+            <table className="record-table min-w-full divide-y divide-th-border-m/80 text-sm">
               <thead className="bg-th-bg/50 text-left text-xs tracking-wide text-th-text-m">
                 <tr>
-                  <th className="px-panel py-3 font-medium">Player</th>
-                  <th className="px-panel py-3 font-medium">Type</th>
-                  <th className="px-panel py-3 font-medium">Message</th>
-                  <th className="px-panel py-3 font-medium">Action</th>
-                  <th className="px-panel py-3 font-medium">Time</th>
+                  <th scope="col" className="px-panel py-3 font-medium">Player</th>
+                  <th scope="col" className="px-panel py-3 font-medium">Type</th>
+                  <th scope="col" className="px-panel py-3 font-medium">Message</th>
+                  <th scope="col" className="px-panel py-3 font-medium">Action</th>
+                  <th scope="col" className="px-panel py-3 font-medium">Time</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-th-border-m/70 text-th-text-s">
                 {(violations.data ?? []).map((violation) => (
                   <tr key={`${violation.steamId}-${violation.timestamp}-${violation.type}`}>
-                    <td className="px-panel py-3">
+                    <td data-field="Player" className="px-panel py-3">
                       <div className="font-medium text-th-text">{violation.playerName || violation.steamId}</div>
                       <div className="mt-1 text-xs text-th-text-m">{violation.steamId}</div>
                     </td>
-                    <td className="px-panel py-3 text-th-text-s">{violationLabels[violation.type] ?? violation.type}</td>
-                    <td className="px-panel py-3 text-th-text-s">{violation.message}</td>
-                    <td className="px-panel py-3">
+                    <td data-field="Type" className="px-panel py-3 text-th-text-s">{violationLabels[violation.type] ?? violation.type}</td>
+                    <td data-field="Message" className="px-panel py-3 text-th-text-s">{violation.message}</td>
+                    <td data-field="Action" className="px-panel py-3">
                       <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-200">
                         {violation.action}
                       </span>
                     </td>
-                    <td className="px-panel py-3 text-th-text-m">{new Date(violation.timestamp).toLocaleString()}</td>
+                    <td data-field="Time" className="px-panel py-3 text-th-text-m">{new Date(violation.timestamp).toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>

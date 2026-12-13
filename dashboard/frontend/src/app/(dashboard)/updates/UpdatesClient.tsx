@@ -406,7 +406,7 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
                     )}>
                       {isDone ? <CheckCircle2 className="h-4 w-4" /> : isCurrent ? <Loader2 className="h-4 w-4 animate-spin" /> : i + 1}
                     </div>
-                    <span className={cn('text-[10px] uppercase tracking-wider', isDone ? 'text-emerald-400' : isCurrent ? 'text-blue-400' : 'text-th-text-m')}>{step.label}</span>
+                    <span className={cn('text-xs uppercase tracking-wider', isDone ? 'text-emerald-400' : isCurrent ? 'text-blue-400' : 'text-th-text-m')}>{step.label}</span>
                   </div>
                 );
               })}

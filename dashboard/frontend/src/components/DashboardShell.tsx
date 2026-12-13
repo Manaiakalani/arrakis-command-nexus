@@ -204,9 +204,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-th-text">
+              <div className="min-w-0 flex-1">
+                <h1 className="line-clamp-2 wrap-anywhere text-base leading-tight sm:text-lg font-semibold text-th-text">
                 {overview?.status.serverName?.trim() || (overview || overviewError ? 'Status unavailable' : 'Loading…')}
-              </h1>
+                </h1>
+                <p className="truncate text-xs text-th-text-m sm:hidden" title={overview?.status.region}>
+                  {overview?.status.region ?? 'Self-hosted cluster'}
+                </p>
+              </div>
               <div className="flex shrink-0 items-center gap-2 xl:order-last">
                 <ActivityCenter stale={!!overviewError} retry={() => void overviewMutate()} />
                 <SessionMenu onRole={setRole} />
@@ -217,7 +222,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               role="region"
               aria-label="Cluster status"
               tabIndex={0}
-              className="mt-1 flex min-w-0 max-w-full items-center gap-2 overflow-x-auto xl:mt-0 overscroll-x-contain sm:gap-4 sm:flex-wrap sm:overflow-visible xl:flex-nowrap xl:overflow-x-auto"
+              className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:justify-start sm:gap-x-4 xl:mt-0 xl:justify-end"
             >
               <div className="flex shrink-0 items-center gap-1.5" data-testid="header-cluster">
                 <div className="header-chip">
@@ -235,8 +240,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   <span>{overviewError ? 'Unknown' : healthLabel[clusterHealth]}</span>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5 max-sm:flex-row-reverse">
-                <div data-testid="region-chip" className="header-chip max-w-44">
+              <div className="flex min-w-0 items-center gap-1.5 max-sm:flex-row-reverse max-sm:contents">
+                <div data-testid="region-chip" className="header-chip max-sm:hidden max-w-44">
                   <Signal className="h-3.5 w-3.5 text-th-text-m" aria-hidden="true" />
                   <span className="min-w-0 truncate">{overview?.status.region ?? 'Self-hosted cluster'}</span>
                 </div>
