@@ -383,7 +383,7 @@ export default function GameSettingsPage() {
               <Icon aria-hidden="true" className="size-4 shrink-0" />
               <span className="min-w-0 flex-1 wrap-anywhere sm:flex-auto">{section.title}</span>
               {dirtyCount > 0 ? (
-                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-200">
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-200">
                   Unsaved changes
                 </span>
               ) : null}

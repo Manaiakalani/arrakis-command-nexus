@@ -127,30 +127,30 @@ export default function WatchdogClient({
             </div>
           </div>
           <div role="region" aria-label="Watchdog events" tabIndex={0} className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-th-border-m text-left text-sm">
+            <table className="record-table min-w-full divide-y divide-th-border-m text-left text-sm">
               <thead className="bg-th-bg/40 text-th-text-m">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Time</th>
-                  <th className="px-4 py-3 font-medium">Service</th>
-                  <th className="px-4 py-3 font-medium">Exit Code</th>
-                  <th className="px-4 py-3 font-medium">Restarted</th>
-                  <th className="px-4 py-3 font-medium">Message</th>
-                  <th className="px-4 py-3 font-medium text-right">Action</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Time</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Service</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Exit Code</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Restarted</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Message</th>
+                  <th scope="col" className="px-4 py-3 font-medium text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-th-border-m/80">
                 {(crashes.data ?? []).map((event) => (
                   <tr key={`${event.service}-${event.timestamp}-${event.message}`} className="bg-th-bg/10">
-                    <td className="px-4 py-4 text-th-text-s">{new Date(event.timestamp).toLocaleString()}</td>
-                    <td className="px-4 py-4 font-medium text-th-text">{event.service}</td>
-                    <td className="px-4 py-4 text-th-text-s">{event.exitCode ?? '—'}</td>
-                    <td className="px-4 py-4">
+                    <td data-field="Time" className="px-4 py-4 text-th-text-s">{new Date(event.timestamp).toLocaleString()}</td>
+                    <td data-field="Service" className="px-4 py-4 font-medium text-th-text">{event.service}</td>
+                    <td data-field="Exit Code" className="px-4 py-4 text-th-text-s">{event.exitCode ?? '—'}</td>
+                    <td data-field="Restarted" className="px-4 py-4">
                       <span className={`rounded-full px-3 py-1 text-xs tracking-wide ${event.restarted ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' : 'border border-th-border bg-th-surface-s/60 text-th-text-s'}`}>
                         {event.restarted ? 'Yes' : 'No'}
                       </span>
                     </td>
-                    <td className="px-4 py-4 text-th-text-s">{event.message}</td>
-                    <td className="px-4 py-4 text-right">
+                    <td data-field="Message" className="px-4 py-4 text-th-text-s">{event.message}</td>
+                    <td data-field="Action" className="px-4 py-4 text-right">
                       <button
                         type="button"
                         onClick={() => setTarget(event.service)}

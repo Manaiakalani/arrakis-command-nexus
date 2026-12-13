@@ -169,3 +169,25 @@ test('map performance distinguishes stale, populated and absent readings', async
   await page.getByText('Performance', {exact:true}).first().click();
   await expect(page.getByText(/Waiting for readings/)).toBeVisible();
 });
+
+test('small screens keep backup actions in view and collapse the desktop headings', async ({page}) => {
+  await page.setViewportSize({width:320, height:780});
+  await page.goto('/backups');
+  const table = page.getByRole('region', {name:'Backup snapshots'});
+  await expect(table.locator('thead')).toHaveCSS('position','absolute');
+  const row = table.locator('tbody tr').first();
+  await expect(row.getByRole('button',{name:'Restore'})).toBeVisible();
+  expect(await row.evaluate(r => r.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+  expect(await table.evaluate(t => t.scrollWidth - t.clientWidth)).toBe(0);
+});
+
+test('availability shows durations and supports keyboard inspection',async ({page})=>{
+  await page.goto('/system');
+  await expect(page.getByText('Duration of each status period')).toBeVisible();
+  const chart=page.locator('[data-slot=chart]').first();
+  const surface=chart.locator('svg.recharts-surface').first();
+  await surface.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(chart.locator('.recharts-tooltip-wrapper')).toBeVisible();
+  await expect(chart.locator('.recharts-tooltip-wrapper')).toContainText(/Up|Degraded|Down/);
+});

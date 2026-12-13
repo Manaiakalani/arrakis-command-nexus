@@ -370,14 +370,14 @@ export default function AnnouncementsPage() {
         </div>
 
         <div role="region" aria-label="Scheduled announcements" tabIndex={0} className="min-w-0 overflow-x-auto">
-          <table className="min-w-full divide-y divide-th-border-m/80 text-left text-sm">
+          <table className="record-table min-w-full divide-y divide-th-border-m/80 text-left text-sm">
             <thead className="bg-th-bg/40 text-th-text-m">
               <tr>
-                <th className="px-panel py-3 font-medium">Message</th>
-                <th className="px-panel py-3 font-medium">Schedule</th>
-                <th className="px-panel py-3 font-medium">Next run</th>
-                <th className="px-panel py-3 font-medium">Status</th>
-                <th className="px-panel py-3 font-medium text-right">Actions</th>
+                <th scope="col" className="px-panel py-3 font-medium">Message</th>
+                <th scope="col" className="px-panel py-3 font-medium">Schedule</th>
+                <th scope="col" className="px-panel py-3 font-medium">Next run</th>
+                <th scope="col" className="px-panel py-3 font-medium">Status</th>
+                <th scope="col" className="px-panel py-3 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-th-border-m/80">
@@ -386,7 +386,7 @@ export default function AnnouncementsPage() {
                 const isEditing = editingId === entry.id;
                 return (
                   <tr key={entry.id} className="align-top text-th-text-s">
-                    <td className="px-panel py-3">
+                    <td data-field="Message" className="px-panel py-3">
                       {isEditing ? (
                         <div className="space-y-2">
                           <input type="text" className="dune-input w-full text-sm" value={editMessage} onChange={(e) => setEditMessage(e.target.value)} placeholder="Message" />
@@ -399,7 +399,7 @@ export default function AnnouncementsPage() {
                         </div>
                       )}
                     </td>
-                    <td className="px-panel py-3">
+                    <td data-field="Schedule" className="px-panel py-3">
                       {isEditing ? (
                         entry.one_shot ? (
                           <input type="datetime-local" className="dune-input text-sm" value={editRunAt} onChange={(e) => setEditRunAt(e.target.value)} />
@@ -417,13 +417,13 @@ export default function AnnouncementsPage() {
                         </div>
                       )}
                     </td>
-                    <td className="px-panel py-3 text-th-text-m">{formatDateTime(entry.next_run_at, entry.one_shot && !entry.enabled ? 'Completed' : 'Not scheduled')}</td>
-                    <td className="px-panel py-3">
+                    <td data-field="Next run" className="px-panel py-3 text-th-text-m">{formatDateTime(entry.next_run_at, entry.one_shot && !entry.enabled ? 'Completed' : 'Not scheduled')}</td>
+                    <td data-field="Status" className="px-panel py-3">
                       <span className="inline-flex rounded-full border border-th-border bg-th-surface-s px-3 py-1 text-xs font-semibold tracking-wide text-th-text">
                         {entry.enabled ? 'Enabled' : entry.one_shot && !entry.next_run_at ? 'Completed' : 'Disabled'}
                       </span>
                     </td>
-                    <td className="px-panel py-3">
+                    <td data-field="Actions" className="px-panel py-3">
                       <div className="flex justify-end gap-2">
                         {isEditing ? (
                           <>
@@ -467,27 +467,27 @@ export default function AnnouncementsPage() {
         </div>
 
         <div role="region" aria-label="Announcement history" tabIndex={0} className="min-w-0 overflow-x-auto">
-          <table className="min-w-full divide-y divide-th-border-m/80 text-left text-sm">
+          <table className="record-table min-w-full divide-y divide-th-border-m/80 text-left text-sm">
             <thead className="bg-th-bg/40 text-th-text-m">
               <tr>
-                <th className="px-panel py-3 font-medium">Message</th>
-                <th className="px-panel py-3 font-medium">Sender</th>
-                <th className="px-panel py-3 font-medium">Time</th>
-                <th className="px-panel py-3 font-medium">Status</th>
+                <th scope="col" className="px-panel py-3 font-medium">Message</th>
+                <th scope="col" className="px-panel py-3 font-medium">Sender</th>
+                <th scope="col" className="px-panel py-3 font-medium">Time</th>
+                <th scope="col" className="px-panel py-3 font-medium">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-th-border-m/80">
               {(history.data ?? []).map((entry, index) => (
                 <tr key={`${entry.timestamp}-${index}`} className="align-top text-th-text-s">
-                  <td className="px-panel py-3">
+                  <td data-field="Message" className="px-panel py-3">
                     <div className="max-w-2xl">
                       <p className="text-th-text">{entry.message}</p>
                       {entry.error ? <p className="mt-1 text-xs text-th-text-m">{entry.error}</p> : null}
                     </div>
                   </td>
-                  <td className="px-panel py-3 text-th-text-s">{entry.sender}</td>
-                  <td className="px-panel py-3 text-th-text-m">{formatDateTime(entry.timestamp, 'Unknown')}</td>
-                  <td className="px-panel py-3">
+                  <td data-field="Sender" className="px-panel py-3 text-th-text-s">{entry.sender}</td>
+                  <td data-field="Time" className="px-panel py-3 text-th-text-m">{formatDateTime(entry.timestamp, 'Unknown')}</td>
+                  <td data-field="Status" className="px-panel py-3">
                     <span className="inline-flex rounded-full border border-th-border bg-th-surface-s px-3 py-1 text-xs font-semibold tracking-wide text-th-text">
                       {entry.status}
                     </span>

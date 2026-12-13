@@ -1,19 +1,10 @@
 'use client';
 
 import { memo, useId, useMemo } from 'react';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { Area, ComposedChart, CartesianGrid, Line, XAxis, YAxis } from 'recharts';
 
-import { cn, getTooltipStyles, CHART_GRID_STROKE, CHART_AXIS_STROKE } from '@/lib/utils';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from './ui/chart';
+import { CHART_GRID_STROKE, CHART_AXIS_STROKE } from '@/lib/utils';
 import type { MetricsPoint } from '@/lib/types';
 
 interface MetricsChartProps {
@@ -26,10 +17,9 @@ interface MetricsChartProps {
   yDomain?: [number, number];
 }
 
-
 function formatMetricValue(value: number, unit?: string) {
   if (!Number.isFinite(value)) {
-    return unit ? `0 ${unit}` : '0';
+    return '—';
   }
 
   const absoluteValue = Math.abs(value);
@@ -54,20 +44,6 @@ function formatTickLabel(timestamp: string, range: string) {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function formatTooltipLabel(timestamp: string) {
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) {
-    return timestamp;
-  }
-
-  return date.toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 export const MetricsChart = memo(function MetricsChart({
   title,
   description,
@@ -87,93 +63,81 @@ export const MetricsChart = memo(function MetricsChart({
     [history, selectedRange],
   );
   const primaryUnit = series[0]?.unit;
-  const tooltipStyles = getTooltipStyles();
+  const config = Object.fromEntries(
+    series.map((s) => [s.key, { ...s, format: (n: number) => formatMetricValue(n, s.unit) }]),
+  );
 
   return (
-    <div className="glass-panel p-panel" role="group" aria-label={`${title} chart: ${series.map((s) => s.label).join(', ')}`}>
+    <div
+      className="glass-panel p-panel"
+      role="group"
+      aria-label={`${title} chart: ${series.map((s) => s.label).join(', ')}`}
+    >
       <div className="mb-4">
         <h3 className="text-lg font-semibold text-th-text">{title}</h3>
         {description ? <p className="mt-1 text-sm text-th-text-m">{description}</p> : null}
       </div>
-      <div className="h-72 w-full">
-        <ResponsiveContainer>
-          {chartType === 'line' ? (
-            <LineChart data={data}>
-              <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="4 4" />
-              <XAxis dataKey="time" stroke={CHART_AXIS_STROKE} tickLine={false} axisLine={false} minTickGap={24} />
-              <YAxis
-                stroke={CHART_AXIS_STROKE}
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={(value: number) => formatMetricValue(value, primaryUnit)}
-                width={80}
-                domain={yDomain}
-              />
-              <Tooltip
-                labelFormatter={(label, payload) => formatTooltipLabel(String(payload?.[0]?.payload?.timestamp ?? label))}
-                formatter={(value, _name, item) => {
-                  const config = series.find((entry) => String(entry.key) === String(item.dataKey));
-                  return [formatMetricValue(Number(value), config?.unit), config?.label ?? String(item.dataKey)];
-                }}
-                {...tooltipStyles}
-              />
-              {series.map((line) => (
-                <Line
-                  key={String(line.key)}
-                  type="monotone"
-                  dataKey={String(line.key)}
-                  stroke={line.color}
-                  strokeWidth={2.5}
-                  dot={false}
-                  activeDot={{ r: 5, strokeWidth: 2 }}
-                />
+      {data.length ? (
+        <ChartContainer className="h-52 sm:h-60" config={config}>
+          <ComposedChart data={data} accessibilityLayer margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <defs>
+              {series.map((s) => (
+                <linearGradient key={s.key} id={gradientPrefix + s.key} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.color} stopOpacity={0.32} />
+                  <stop offset="100%" stopColor={s.color} stopOpacity={0.02} />
+                </linearGradient>
               ))}
-            </LineChart>
-          ) : (
-            <AreaChart data={data}>
-              <defs>
-                {series.map((entry) => (
-                  <linearGradient key={String(entry.key)} id={`${gradientPrefix}-${String(entry.key)}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={entry.color} stopOpacity={0.45} />
-                    <stop offset="95%" stopColor={entry.color} stopOpacity={0.04} />
-                  </linearGradient>
-                ))}
-              </defs>
-              <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="4 4" />
-              <XAxis dataKey="time" stroke={CHART_AXIS_STROKE} tickLine={false} axisLine={false} minTickGap={24} />
-              <YAxis
-                stroke={CHART_AXIS_STROKE}
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={(value: number) => formatMetricValue(value, primaryUnit)}
-                width={80}
-                domain={yDomain}
-              />
-              <Tooltip
-                labelFormatter={(label, payload) => formatTooltipLabel(String(payload?.[0]?.payload?.timestamp ?? label))}
-                formatter={(value, _name, item) => {
-                  const config = series.find((entry) => String(entry.key) === String(item.dataKey));
-                  return [formatMetricValue(Number(value), config?.unit), config?.label ?? String(item.dataKey)];
-                }}
-                {...tooltipStyles}
-              />
-              {series.map((entry) => (
-                <Area
-                  key={String(entry.key)}
-                  type="monotone"
-                  dataKey={String(entry.key)}
-                  stroke={entry.color}
-                  fill={`url(#${gradientPrefix}-${String(entry.key)})`}
-                  strokeWidth={2.5}
-                  fillOpacity={1}
-                  dot={false}
-                  activeDot={{ r: 5, strokeWidth: 2 }}
-                />
-              ))}
-            </AreaChart>
-          )}
-        </ResponsiveContainer>
-      </div>
+            </defs>
+            <CartesianGrid vertical={false} stroke={CHART_GRID_STROKE} />
+            <XAxis
+              dataKey="time"
+              stroke={CHART_AXIS_STROKE}
+              tickLine={false}
+              axisLine={false}
+              minTickGap={24}
+              tickMargin={8}
+            />
+            <YAxis
+              width="auto"
+              stroke={CHART_AXIS_STROKE}
+              tickLine={false}
+              axisLine={false}
+              tickFormatter={(value) => (primaryUnit === '%' ? value + '%' : String(value))}
+              domain={yDomain}
+            />
+            <ChartTooltip content={ChartTooltipContent} />
+            {series.map((s, index) => {
+              const props = {
+                dataKey: s.key,
+                stroke: s.color,
+                strokeWidth: 2,
+                dot: data.length === 1,
+                isAnimationActive: false,
+              };
+              return chartType === 'area' ? (
+                <Area key={s.key} {...props} fill={`url(#${gradientPrefix + s.key})`} fillOpacity={1} />
+              ) : (
+                <Line key={s.key} {...props} strokeDasharray={index ? '5 3' : undefined} />
+              );
+            })}
+          </ComposedChart>
+        </ChartContainer>
+      ) : (
+        <p className="py-6 text-sm text-th-text-m">No readings for this period.</p>
+      )}
+      {data.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-th-text-s">
+          {series.map((s) => (
+            <span key={s.key} className="inline-flex items-center gap-2">
+              <span className="size-2 rounded-full" style={{ background: s.color }} />
+              {s.label}{' '}
+              <strong className="tabular-nums text-th-text">
+                {formatMetricValue(Number(data.at(-1)?.[s.key]), s.unit)}
+              </strong>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 });

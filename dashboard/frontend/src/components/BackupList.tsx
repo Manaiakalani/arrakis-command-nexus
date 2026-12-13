@@ -55,24 +55,24 @@ export function BackupList({ backups, historyUnavailable, onCreate, onRestore, o
         <p className="px-panel py-7 text-center text-sm leading-6 sm:py-9 text-th-text-m">No backups yet. Create a snapshot before making server changes.</p>
       )}
       {!historyUnavailable && backups.length > 0 && <div role="region" aria-label="Backup snapshots" tabIndex={0} className="min-w-0 overflow-x-auto">
-        <table className="min-w-full divide-y divide-th-border-m text-left text-sm">
+        <table className="record-table min-w-full divide-y divide-th-border-m text-left text-sm">
           <thead className="bg-th-surface-s/50 text-xs tracking-wide text-th-text-m">
             <tr>
-              <th className="px-panel py-3 font-medium">Name</th>
-              <th className="px-panel py-3 font-medium">Date</th>
-              <th className="px-panel py-3 font-medium">Size</th>
-              <th className="px-panel py-3 font-medium">Scope</th>
-              <th className="px-panel py-3 font-medium">Actions</th>
+              <th scope="col" className="px-panel py-3 font-medium">Name</th>
+              <th scope="col" className="px-panel py-3 font-medium">Date</th>
+              <th scope="col" className="px-panel py-3 font-medium">Size</th>
+              <th scope="col" className="px-panel py-3 font-medium">Scope</th>
+              <th scope="col" className="px-panel py-3 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-th-border-m/80">
             {backups.map((backup) => (
               <tr key={backup.id} className="transition-colors hover:bg-th-surface-s/50">
-                <td className="px-panel py-3 text-th-text">{backup.name}</td>
-                <td className="px-panel py-3 tabular-nums text-th-text-s">{new Date(backup.createdAt).toLocaleString()}</td>
-                <td className="px-panel py-3 tabular-nums text-th-text-s">{formatBytes(backup.sizeBytes)}</td>
-                <td className="px-panel py-3 text-th-text-s capitalize">{backup.scope}</td>
-                <td className="px-panel py-3">
+                <td data-field="Name" className="px-panel py-3 text-th-text">{backup.name}</td>
+                <td data-field="Date" className="px-panel py-3 tabular-nums text-th-text-s">{new Date(backup.createdAt).toLocaleString()}</td>
+                <td data-field="Size" className="px-panel py-3 tabular-nums text-th-text-s">{formatBytes(backup.sizeBytes)}</td>
+                <td data-field="Scope" className="px-panel py-3 text-th-text-s capitalize">{backup.scope}</td>
+                <td data-field="Actions" className="px-panel py-3">
                   <div className="flex flex-wrap gap-2">
                     <button disabled={!operate} type="button" className="dune-button-muted px-3 py-2 text-xs" onClick={() => setPendingAction({ type: 'restore', id: backup.id, name: backup.name })}>
                       <ArchiveRestore className="mr-1.5 h-3.5 w-3.5" /> Restore

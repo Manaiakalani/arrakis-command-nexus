@@ -1,5 +1,4 @@
 'use client';
-import { MapPerformance } from '@/components/MapPerformance';
 
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useAccess } from '@/components/RoleAccess';
@@ -22,6 +21,8 @@ import { RestartCountdown } from './RestartCountdown';
 import type { RestartSchedule } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
+const MapPerformance = dynamic(() => import('@/components/MapPerformance').then(mod=>mod.MapPerformance), { loading: () => <p role="status">Loading map performance…</p> });
+
 const MetricsChart = dynamic(() => import('@/components/MetricsChart').then((mod) => mod.MetricsChart), {
   ssr: false,
   loading: () => <div className="h-80 animate-pulse rounded-xl bg-th-surface/50" />,
@@ -41,12 +42,12 @@ const widgetOptions = [
 ];
 
 const exportFormats = ['csv', 'json'] as const;
-const cpuSeries = [{ key: 'cpuPercent', label: 'CPU', color: '#f59e0b', unit: '%' }] as const;
-const memorySeries = [{ key: 'memoryPercent', label: 'Memory', color: '#fb923c', unit: '%' }] as const;
-const diskSeries = [{ key: 'diskPercent', label: 'Disk', color: '#fbbf24', unit: '%' }] as const;
+const cpuSeries = [{ key: 'cpuPercent', label: 'CPU', color: 'rgb(var(--th-accent))', unit: '%' }] as const;
+const memorySeries = [{ key: 'memoryPercent', label: 'Memory', color: 'rgb(var(--th-accent))', unit: '%' }] as const;
+const diskSeries = [{ key: 'diskPercent', label: 'Disk', color: 'rgb(var(--th-accent))', unit: '%' }] as const;
 const networkSeries = [
-  { key: 'networkInMbps', label: 'Inbound', color: '#f59e0b', unit: 'Mbps' },
-  { key: 'networkOutMbps', label: 'Outbound', color: '#fdba74', unit: 'Mbps' },
+  { key: 'networkInMbps', label: 'Inbound', color: 'rgb(var(--th-accent))', unit: 'Mbps' },
+  { key: 'networkOutMbps', label: 'Outbound', color: 'var(--chart-secondary)', unit: 'Mbps' },
 ] as const;
 const restartIntervals = [6, 12, 24, 48] as const;
 const manualWarningOptions = [0, 1, 5, 15] as const;
@@ -228,7 +229,7 @@ export default function SystemPage() {
         <section className="grid gap-section xl:grid-cols-2">
           <MetricsChart
             title="CPU load"
-            description="Real-time compute pressure across the host."
+            description="Share of host CPU in use."
             history={history.data?.points ?? []}
             selectedRange={range}
             chartType="area"
@@ -237,7 +238,7 @@ export default function SystemPage() {
           />
           <MetricsChart
             title="Memory pressure"
-            description="Resident memory usage of the dashboard host."
+            description="Share of host memory in use."
             history={history.data?.points ?? []}
             selectedRange={range}
             chartType="area"
@@ -246,7 +247,7 @@ export default function SystemPage() {
           />
           <MetricsChart
             title="Disk activity"
-            description="Persistent storage utilisation over the selected window."
+            description="Share of disk space in use."
             history={history.data?.points ?? []}
             selectedRange={range}
             chartType="area"
@@ -255,7 +256,7 @@ export default function SystemPage() {
           />
           <MetricsChart
             title="Network throughput"
-            description="Inbound and outbound traffic through the gateway."
+            description="Traffic in and out, in Mbps."
             history={history.data?.points ?? []}
             selectedRange={range}
             chartType="line"
