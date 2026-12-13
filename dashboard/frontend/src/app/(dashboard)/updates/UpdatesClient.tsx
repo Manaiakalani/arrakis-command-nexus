@@ -631,8 +631,9 @@ export default function UpdatesClient({ initialStatus }: UpdatesClientProps) {
               else void toggleAutoUpdate();
             }}
             disabled={!operate || loading || !status}
+            aria-pressed={!!status?.auto_update_enabled}
             className={cn(
-              'flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors',
+              'flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors',
               status?.auto_update_enabled
                 ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
                 : 'border-th-border bg-th-surface/40 text-th-text-m hover:bg-th-surface'

@@ -91,8 +91,7 @@ export default function WatchdogClient({
               <Activity aria-hidden="true" className="h-6 w-6" />
             </div>
             <div>
-              <p className="section-title">Manual recovery</p>
-              <h2 className="mt-1 text-xl font-semibold text-th-text">Restart a service</h2>
+              <h2 className="text-xl font-semibold text-th-text">Restart a service</h2>
             </div>
           </div>
           <div className="mt-5 space-y-3">
@@ -123,8 +122,7 @@ export default function WatchdogClient({
                 <TriangleAlert aria-hidden="true" className="h-6 w-6" />
               </div>
               <div>
-                <p className="section-title">Crash history</p>
-                <h2 className="mt-1 text-xl font-semibold text-th-text">Recent recovery events</h2>
+                <h2 className="text-xl font-semibold text-th-text">Recent recovery events</h2>
               </div>
             </div>
           </div>

@@ -333,8 +333,7 @@ export function ConfigEditor({ files, onSave, onAcceptDrift }: ConfigEditorProps
         {sections.map(([section, fields]) => (
           <div key={section} className="rounded-3xl border border-th-border-m/80 bg-th-bg-s/40 p-panel">
             <div className="mb-5">
-              <p className="section-title">Section</p>
-              <h3 className="mt-1 text-lg font-semibold text-th-text">{friendlySection(section)}</h3>
+              <h3 className="text-lg font-semibold text-th-text">{friendlySection(section)}</h3>
               <p className="mt-1 text-xs font-mono text-th-text-m">[{section}]</p>
             </div>
             <fieldset disabled={!edit} className="grid min-w-0 gap-4 lg:grid-cols-2">

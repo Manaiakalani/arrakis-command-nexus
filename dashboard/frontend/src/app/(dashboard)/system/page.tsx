@@ -181,6 +181,14 @@ export default function SystemPage() {
         <UptimeChart />
         <ApiError title="Metric history unavailable" error={history.error} onRetry={history.refetch} />
           <div className="flex flex-wrap items-center gap-3">
+            <label className="flex w-full items-center justify-between gap-2 text-sm font-medium sm:mr-auto sm:w-auto">
+              Charts and export
+              <select className="dune-input w-auto" aria-label="Chart and export range" value={range} onChange={event => setRange(event.target.value)}>
+                {['15m', '1h', '6h', '24h', '7d', '30d'].map(period => (
+                  <option key={period} value={period}>{period}</option>
+                ))}
+              </select>
+            </label>
             <select
               value={exportWidget}
               onChange={(e) => setExportWidget(e.target.value)}
@@ -196,9 +204,10 @@ export default function SystemPage() {
                 <button
                   key={fmt}
                   type="button"
+                  aria-pressed={exportFormat === fmt}
                   onClick={() => setExportFormat(fmt)}
                   className={cn(
-                    'px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors dune-focus',
+                    'min-h-11 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors dune-focus',
                     exportFormat === fmt
                       ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200'
                       : 'bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',
@@ -218,7 +227,6 @@ export default function SystemPage() {
             description="Real-time compute pressure across the host."
             history={history.data?.points ?? []}
             selectedRange={range}
-            onRangeChange={setRange}
             chartType="area"
             series={cpuSeries}
             yDomain={[0, 100]}
@@ -228,7 +236,6 @@ export default function SystemPage() {
             description="Resident memory usage of the dashboard host."
             history={history.data?.points ?? []}
             selectedRange={range}
-            onRangeChange={setRange}
             chartType="area"
             series={memorySeries}
             yDomain={[0, 100]}
@@ -238,7 +245,6 @@ export default function SystemPage() {
             description="Persistent storage utilisation over the selected window."
             history={history.data?.points ?? []}
             selectedRange={range}
-            onRangeChange={setRange}
             chartType="area"
             series={diskSeries}
             yDomain={[0, 100]}
@@ -248,7 +254,6 @@ export default function SystemPage() {
             description="Inbound and outbound traffic through the gateway."
             history={history.data?.points ?? []}
             selectedRange={range}
-            onRangeChange={setRange}
             chartType="line"
             series={networkSeries}
           />
@@ -260,8 +265,7 @@ export default function SystemPage() {
           <section className="glass-panel p-panel">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="section-title">Server control</p>
-                <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Power aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Power management</h2>
+                <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Power aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Power management</h2>
                 <p className="mt-2 text-sm text-th-text-m">Stop or start all game server containers (maps and infrastructure). The dashboard remains accessible.</p>
               </div>
             </div>
@@ -356,8 +360,7 @@ export default function SystemPage() {
           <section className="glass-panel p-panel">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="section-title">Access control</p>
-                <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Wrench aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Maintenance mode</h2>
+                <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Wrench aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Maintenance mode</h2>
                 <p className="mt-2 text-sm text-th-text-m">
                   Send a warning announcement to all players, then stop the game and leave the machine on.
                   For several days away, use Taking a break.
@@ -452,8 +455,7 @@ export default function SystemPage() {
           <section className="glass-panel p-panel">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
-                <p className="section-title">Restart orchestration</p>
-                <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><AlarmClock aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Server restart schedule</h2>
+                <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><AlarmClock aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Server restart schedule</h2>
                 <p className="mt-2 text-sm text-th-text-m">Schedule automatic shard restarts, send player warnings, and capture a backup before services recycle.</p>
               </div>
               <label className="flex items-center gap-3 rounded-2xl border border-th-border/70 bg-th-surface-s/60 px-4 py-3 text-sm text-th-text-s">

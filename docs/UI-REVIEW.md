@@ -4,7 +4,22 @@
 
 **Release recommendation — hold public rollout.** The most consequential defect is a successful-looking dashboard after a failed read. An operator deciding whether to restart, restore or moderate needs the source and freshness of the evidence. The first changes address that problem, mobile navigation, keyboard access and recovery. Staging verification is still required.
 
-## Repository UI coverage · latest pass
+## Dashboard follow-up · 12 December 2026
+
+The follow-up used the Impeccable polish workflow against `e73f0eb`. The local Chrome preview used read-only fixtures and simulated failures. The visual sweep covered all 21 route entries at 375, 820 and 1366 CSS pixels, including the Incidents redirect. The regression suite adds 320px coverage and both themes at 1280px.
+
+| Priority | Finding | Change and verification |
+| --- | --- | --- |
+| P1 | System showed zero availability and no incidents before the server responded. | `UptimeChart` separates pending, empty and failed requests from measured availability. A simulated 503 verifies that the chart makes neither claim. |
+| P1 | The active navigation item and selected Settings tab measured 4.32 and 4.01 against their light backgrounds. | `globals.css` and `Sidebar` increase contrast. Route tests now run axe rules tagged WCAG 2.0 and 2.1 A and AA in both themes. |
+| P2 | Four sets of time buttons controlled one history query and one download. | `system/page.tsx` owns the shared selector. A regression test checks the request and download URL while the availability window stays independent. |
+| P2 | Saved accent changes had no effect. Small zoom buttons, log rows, filters and disclosure controls were hard to tap. | `DashboardShell` applies the preference. `LogStream` and shared controls use 44px targets. Tests exercise saving, reloading and changing viewport width. |
+| P2 | Characters gave account-restricted viewers server instructions. | The page distinguishes role restrictions, failed schema checks and disabled editing. [Before](screenshots/surfaces/characters-before.png) · [After](screenshots/surfaces/characters-after.png) |
+| P3 | Redundant labels competed with headings across pages. | Removed repeated labels and aligned panel headings. [Announcements before](screenshots/surfaces/announcements-before.png) · [After](screenshots/surfaces/announcements-after.png) |
+
+The automated checks cover the rendered states they encounter. They cannot establish full accessibility conformance, actual game delivery or production availability. Verify those separately on staging.
+
+## Repository UI coverage · earlier pass
 
 I inventoried the repository for user-facing code and traced the custom browser UI to `dashboard/frontend`. The App Router contains 21 page files, four layouts, five loading files, one dashboard error route and one not-found page. There are 30 files in `src/components`. The Incidents path redirects to Watchdog. Outside that app, the repo includes command-line help and setup prompts, deployment output, generated API documentation and Discord notification payloads. This was a UI and interaction review. It does not certify the backend, database, host scripts or infrastructure.
 

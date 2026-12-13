@@ -55,8 +55,7 @@ export default function DiscordPage() {
       />
       <div className="glass-panel overflow-hidden">
         <div className="border-b border-th-border-m/80 p-panel">
-          <p className="section-title">Event history</p>
-          <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Bell aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Last 10 Notifications</h2>
+          <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Bell aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Last 10 Notifications</h2>
         </div>
         <div className="divide-y divide-th-border-m/80">
           {eventHistory.map((event) => (

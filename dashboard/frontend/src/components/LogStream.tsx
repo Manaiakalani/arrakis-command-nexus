@@ -19,7 +19,7 @@ const severityClasses: Record<Severity, string> = {
   DEBUG: 'border-th-border bg-th-surface text-th-text-s',
 };
 
-const ROW_HEIGHT = 40;
+const ROW_HEIGHT = 44;
 const MAX_BUFFER = 2000;
 
 function parseLogEvent(raw: unknown): LogEvent {
@@ -204,9 +204,10 @@ export function LogStream({ endpoint, selectedService: controlledService, onServ
               <button
                 key={service}
                 type="button"
+                aria-pressed={selectedService === service}
                 onClick={() => setService(service)}
                 className={cn(
-                  'inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-semibold transition-[color,background-color,border-color] dune-focus',
+                  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-3 text-xs font-semibold transition-[color,background-color,border-color] dune-focus',
                   selectedService === service
                     ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
                     : 'border-th-border bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',

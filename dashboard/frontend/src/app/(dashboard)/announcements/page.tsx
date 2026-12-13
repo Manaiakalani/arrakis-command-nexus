@@ -306,8 +306,7 @@ export default function AnnouncementsPage() {
       <div className="glass-panel overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-panel lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="section-title">Scheduled</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><CalendarClock aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Scheduled announcements</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><CalendarClock aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Scheduled announcements</h2>
             <p className="mt-2 text-sm text-th-text-m">Create one-time or recurring in-game announcements for maintenance windows, events, and reminders.</p>
           </div>
           <button type="button" className="dune-button-muted" onClick={() => void refreshScheduled()} disabled={scheduled.loading}>
@@ -460,8 +459,7 @@ export default function AnnouncementsPage() {
       <div className="glass-panel overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-th-border-m/80 p-panel">
           <div>
-            <p className="section-title">Recent activity</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Clock3 aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Announcement history</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Clock3 aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Announcement history</h2>
           </div>
           <button type="button" className="dune-button-muted" onClick={() => void refreshHistory()} disabled={history.loading}>
             <RotateCcw aria-hidden="true" className="mr-2 h-4 w-4" /> Refresh

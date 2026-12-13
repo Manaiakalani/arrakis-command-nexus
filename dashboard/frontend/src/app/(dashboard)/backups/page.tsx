@@ -94,8 +94,7 @@ export default function BackupsPage() {
       ) : <div className="glass-panel p-panel">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="section-title">Schedule configuration</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Database aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Automated backups</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Database aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Automated backups</h2>
             <p className="mt-2 text-sm text-th-text-m">Create scheduled recovery points and prune snapshots older than your retention window.</p>
           </div>
           <button

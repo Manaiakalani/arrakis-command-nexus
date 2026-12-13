@@ -184,7 +184,7 @@ export default function MapsPage() {
                     ) : isSelected ? (
                       <span className="font-semibold tabular-nums text-th-text">{vehicles.loading ? 'Loading…' : mapVehicles.length}</span>
                     ) : (
-                      <button type="button" onClick={() => setSelectedMapVehicles(map.name)} className="min-h-11 text-sm text-th-accent underline">
+                      <button type="button" aria-label={`Load vehicles for ${map.name}`} onClick={() => setSelectedMapVehicles(map.name)} className="min-h-11 min-w-11 text-sm text-th-accent underline">
                         Load
                       </button>
                     )}

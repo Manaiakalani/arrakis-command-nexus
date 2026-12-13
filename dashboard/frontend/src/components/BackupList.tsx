@@ -37,8 +37,7 @@ export function BackupList({ backups, historyUnavailable, onCreate, onRestore, o
     <div className="glass-panel overflow-hidden">
       <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-panel sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="section-title">Recovery vault</p>
-          <h3 className="mt-1 text-lg font-semibold text-th-text">Backup inventory</h3>
+          <h3 className="text-lg font-semibold text-th-text">Backup inventory</h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select value={scope} onChange={(event) => setScope(event.target.value)} className="dune-input w-full sm:min-w-[180px] sm:w-auto" aria-label="Backup scope">

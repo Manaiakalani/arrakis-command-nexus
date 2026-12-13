@@ -65,8 +65,7 @@ export default function ModerationPage() {
       <div className="glass-panel overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-th-border-m/80 p-panel sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="section-title">Spam enforcement</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Recent Violations</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Recent Violations</h2>
           </div>
           <button type="button" className="dune-button-muted" disabled={!edit || !!violations.error || !violations.data?.length} onClick={handleClear}>
             <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" /> Clear violations

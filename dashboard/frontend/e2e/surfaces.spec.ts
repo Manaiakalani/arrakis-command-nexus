@@ -163,6 +163,11 @@ test('narrow log rows expose the full message and preserve focus on close', asyn
   await expect(page.getByRole('dialog')).toContainText(message);
   await page.keyboard.press('Escape');
   await expect(row).toBeFocused();
+  await page.setViewportSize({ width: 820, height: 900 });
+  await expect(row).toHaveCSS('height', '44px');
+  const all = page.getByRole('button', { name: 'All', exact: true }).last();
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await expect(all).toHaveCSS('min-width', '44px');
 });
 
 test('administrator controls fit a phone and identify the affected account', async ({ page }) => {
@@ -329,7 +334,7 @@ test.describe('rendered route checks', () => {
         const accessibility = await page.evaluate(async () => {
           const axe = (window as Window & { axe?: typeof import('axe-core') }).axe;
           if (!axe) throw new Error('Accessibility scanner unavailable');
-          return (await axe.run({ runOnly: ['label', 'button-name', 'link-name', 'aria-valid-attr-value'] })).violations
+          return (await axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations
             .map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }));
         });
         expect(accessibility).toEqual([]);
@@ -344,23 +349,45 @@ test.describe('rendered route checks', () => {
 test('compact mode updates panel spacing without shrinking phone controls', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   let compactMode = false;
-  await page.route('**/api/v1/settings', route => route.fulfill({ json: { appearance: { compactMode } } }));
+  let accentColor = 'amber';
+  await page.route('**/api/v1/settings', route => route.fulfill({ json: { appearance: { compactMode, accentColor } } }));
   await page.route('**/api/v1/settings/appearance', route => {
-    if (route.request().method() === 'PUT') compactMode = route.request().postDataJSON().compactMode;
-    return route.fulfill({ json: { compactMode } });
+    if (route.request().method() === 'PUT') ({ compactMode, accentColor } = route.request().postDataJSON());
+    return route.fulfill({ json: { compactMode, accentColor } });
   });
   await page.goto('/settings');
   const save = page.getByRole('button', { name: 'Save appearance' });
   const panel = page.locator('section').filter({ has: save }).last();
   const compact = page.getByLabel('Compact mode');
   await expect(panel).toHaveCSS('padding-left', '14px');
+  const original = await save.evaluate(button => getComputedStyle(button).backgroundColor);
+  await page.getByLabel('Accent color').selectOption('violet');
   await compact.check();
   await save.click();
   await expect(panel).toHaveCSS('padding-left', '12px');
   await expect(save).toHaveCSS('min-height', '44px');
   await page.reload();
   await expect(panel).toHaveCSS('padding-left', '12px');
+  await expect(save).not.toHaveCSS('background-color', original);
   await compact.uncheck();
   await save.click();
   await expect(panel).toHaveCSS('padding-left', '14px');
+});
+
+test('metric export follows the chart range independently of availability', async ({ page }) => {
+  await page.goto('/system');
+  const history = page.waitForRequest(/system\/history\?range=7d/);
+  await page.getByRole('combobox', { name: 'Chart and export range' }).selectOption('7d');
+  await history;
+  await expect(page.getByRole('link', { name: 'Export metrics' })).toHaveAttribute('href', /range=7d/);
+  const uptime = page.getByRole('group', { name: 'Availability range' });
+  await expect(uptime.getByRole('button', { name: '24h' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('unavailable readings never imply downtime or an incident-free window', async ({ page }) => {
+  await page.route('**/api/v1/system/uptime?*', route => route.fulfill({ status: 503, json: { detail: 'Offline' } }));
+  await page.goto('/system');
+  await expect(page.getByText('Couldn’t refresh availability')).toBeVisible();
+  await expect(page.getByText('0.0% available', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/No downtime or degraded events/)).toHaveCount(0);
 });

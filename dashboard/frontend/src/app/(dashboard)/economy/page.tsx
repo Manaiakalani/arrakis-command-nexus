@@ -102,8 +102,7 @@ export default function EconomyPage() {
       <section className="grid items-start gap-section xl:grid-cols-[1.2fr_1fr]">
         <div className="glass-panel overflow-hidden">
           <div className="border-b border-th-border-m/80 p-panel">
-            <p className="section-title">Anomaly feed</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><BadgeAlert aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Economy alerts</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><BadgeAlert aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Economy alerts</h2>
           </div>
           <div className="divide-y divide-th-border-m/80">
             <ApiError title="Couldn’t refresh alerts" error={alerts.error} onRetry={alerts.refetch} />
@@ -150,8 +149,7 @@ export default function EconomyPage() {
           </div>
         </div>
         <div className="glass-panel p-panel">
-          <p className="section-title">Manual reporting</p>
-          <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Coins aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Create economy alert</h2>
+          <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Coins aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Create economy alert</h2>
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-th-text">Type</span>

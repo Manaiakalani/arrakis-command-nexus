@@ -162,7 +162,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         : 'border-th-border/80 bg-th-surface-s/70 text-th-text-s';
 
   return (
-    <div className="relative min-h-screen bg-th-bg-s text-th-text">
+    <div data-accent={String(appearance?.accentColor ?? 'amber')} className="relative min-h-screen bg-th-bg-s text-th-text">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[70] focus:rounded-xl focus:bg-th-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-th-text focus:shadow-lg"

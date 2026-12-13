@@ -51,7 +51,7 @@
   --th-text-m:    105 89 63;     /* warm muted text — AA-compliant on all light surfaces */
 
   /* Semantic accent tokens */
-  --th-accent: 180 83 9;              /* amber-700 – WCAG AA on light bg */
+  --th-accent: 146 64 14;             /* amber-800 on parchment and selected surfaces */
   --th-accent-success: 21 128 61;     /* green-700 */
   --th-accent-danger: 185 28 28;      /* red-700 */
 
@@ -151,6 +151,16 @@ html {
   }
 }
 
+/* Saved accents pair dark inks with light surfaces and pale inks with charcoal. */
+[data-accent="blue"] { --th-accent: 30 64 175; }
+[data-accent="emerald"] { --th-accent: 6 95 70; }
+[data-accent="rose"] { --th-accent: 159 18 57; }
+[data-accent="violet"] { --th-accent: 91 33 182; }
+.dark [data-accent="blue"] { --th-accent: 147 197 253; }
+.dark [data-accent="emerald"] { --th-accent: 110 231 183; }
+.dark [data-accent="rose"] { --th-accent: 253 164 175; }
+.dark [data-accent="violet"] { --th-accent: 196 181 253; }
+
 body {
   @apply min-h-screen antialiased;
   color: rgb(var(--th-text));
@@ -208,8 +218,12 @@ body {
     box-shadow: var(--glass-shadow);
   }
 
-  .section-title {
-    @apply text-sm font-semibold text-th-accent;
+  summary {
+    @apply min-h-11 content-center cursor-pointer;
+  }
+
+  .map-zoom {
+    @apply grid size-11 shrink-0 place-items-center rounded-full border border-th-border/80 bg-th-bg/95 text-th-text-m transition-colors hover:bg-th-bg hover:text-th-text;
   }
 
   .dune-button {
@@ -269,6 +283,7 @@ body {
 @layer base {
   button:not(.dune-button):not(.dune-button-secondary):not(.dune-button-muted):not(.dune-input),
   a,
+  summary,
   input:not(.dune-input),
   select,
   textarea,

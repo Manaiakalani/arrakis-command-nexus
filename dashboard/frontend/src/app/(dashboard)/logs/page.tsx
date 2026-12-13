@@ -80,9 +80,9 @@ export default function LogsPage() {
             <option value="database">Database</option>
           </select>
         </label>
-        <details className="glass-panel px-4 py-2">
+        <details className="glass-panel px-4">
           <summary className="dune-focus cursor-pointer text-sm font-medium">Download options</summary>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 pb-3">
           <select value={format} onChange={(e) => setFormat(e.target.value as 'txt' | 'json' | 'csv')} className="dune-input w-full sm:w-auto" aria-label="Export format">
             <option value="txt">Plain text (.txt)</option>
             <option value="json">JSON (.json)</option>
@@ -118,16 +118,17 @@ export default function LogsPage() {
             />
           </div>
           <div className="flex items-center gap-2">
-            <Clock aria-hidden="true" className="h-4 w-4 text-th-text-m" />
+            <Clock aria-hidden="true" className="hidden h-4 w-4 text-th-text-m sm:block" />
             <span className="text-xs uppercase tracking-[0.18em] text-th-text-m">Range</span>
             <div className="inline-flex overflow-hidden rounded-lg border border-th-border">
               {timeRanges.map((range) => (
                 <button
                   key={range.label}
                   type="button"
+                  aria-pressed={timeRange === range.ms}
                   onClick={() => setTimeRange(range.ms)}
                   className={cn(
-                    'inline-flex min-h-11 items-center px-3 text-xs font-semibold uppercase tracking-wider transition-colors dune-focus',
+                    'inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-xs font-semibold uppercase tracking-wider transition-colors dune-focus',
                     timeRange === range.ms
                       ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200'
                       : 'bg-th-surface-s/70 text-th-text-m hover:text-th-text-s',

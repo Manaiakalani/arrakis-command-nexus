@@ -274,7 +274,7 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onClose, version, clo
                   className={cn(
                     'flex min-h-11 items-center rounded-lg text-sm font-medium transition-colors lg:pointer-fine:min-h-9',
                     compact ? 'justify-center' : 'gap-3 px-3',
-                    pathname === href ? 'bg-amber-500/15 text-th-accent shadow-[inset_3px_0_currentColor]' : 'text-th-text-s hover:bg-th-surface-s hover:text-th-text',
+                    pathname === href ? 'bg-th-accent/10 text-th-accent' : 'text-th-text-s hover:bg-th-surface-s hover:text-th-text',
                   )}
                 >
                   <Icon aria-hidden="true" className="size-[1.125rem] shrink-0" />

@@ -265,8 +265,7 @@ export default function PlayersPage() {
         <div className="glass-panel overflow-hidden">
           <div className="flex flex-col gap-3 border-b border-th-border-m/80 p-panel sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="section-title">Enforcement</p>
-              <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Shield aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Banned Players</h2>
+              <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><Shield aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Banned Players</h2>
             </div>
             {selectedBanIds.size > 0 && (
               <button type="button" disabled={!edit} onClick={() => void handleBulkUnban()} className="dune-button text-sm">
@@ -305,8 +304,7 @@ export default function PlayersPage() {
         <div className="glass-panel overflow-hidden">
           <div className="flex flex-col gap-4 border-b border-th-border-m/80 p-panel lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="section-title">Intelligence</p>
-              <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><History aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Connection History</h2>
+              <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><History aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Connection History</h2>
               <p className="mt-2 text-sm text-th-text-m">A log of player connect and disconnect events on your server.</p>
             </div>
             <div className="flex items-center gap-2">
@@ -361,8 +359,7 @@ export default function PlayersPage() {
       {activeTab === 'allowlist' && !allowlist.loading && !allowlist.error ? (
         <div className="space-y-section">
           <div className="glass-panel p-panel">
-            <p className="section-title">Access control</p>
-            <h2 className="mt-1 inline-flex items-center gap-2 text-xl font-semibold text-th-text"><UserCheck aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Allowlist</h2>
+            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-th-text"><UserCheck aria-hidden="true" className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Allowlist</h2>
             <p className="mt-2 text-sm text-th-text-m">A dashboard-maintained roster of approved Steam IDs for moderation and automation. Connection enforcement is configured on the game server itself.</p>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex-1">

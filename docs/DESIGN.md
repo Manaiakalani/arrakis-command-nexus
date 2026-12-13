@@ -73,7 +73,7 @@ dune-muted:      #94a3b8     Subdued text
 
 - **Font family:** Inter (variable), system-ui fallback
 - **Headings:** `text-2xl font-semibold text-th-text` (page title). The shell already renders the server name as the document `h1`; page titles should be `h2`.
-- **Section labels:** `.section-title` uses medium-size sentence case with `text-sm font-semibold text-th-accent`. Prefer a real heading over an eyebrow when the heading can carry the meaning.
+- **Section headings** use a single descriptive heading with `text-lg` or `text-xl`. Keep supporting information below it.
 - **Body:** `text-sm text-th-text-s`
 - **Muted:** `text-sm text-th-text-m`
 
@@ -145,26 +145,22 @@ Reserve the illustrated horizon for the server summary. Keep labels and numbers 
 ### Scrollbars
 Thin overlay bars (`8px`, transparent track). Thumb is invisible until the overflowing surface is hovered or focused so Windows does not paint a 16px classic bar over the glass chrome. Do not set `scrollbar-gutter: stable` — it reserves a dead strip even when the thumb is hidden.
 
-### Page Structure
+### Page structure
+
+Use `px-gutter` on the shell, `space-y-section` or `gap-section` between groups and `p-panel` within panels. Header, body and footer rows use the same `px-panel` inset.
+
+| Width | Gutter | Section gap | Panel inset |
+| --- | --- | --- | --- |
+| Below 640px | 16px | 16px | 14px |
+| 640–1023px | 24px | 20px | 16px |
+| 1024px and up | 32px | 20px | 20px |
+
+Compact mode reduces panel insets and section gaps to 12px. Keep touch controls at least 44px square. Use the saved accent for selection and primary actions through `--th-accent`. Keep health and warning colors independent.
+
 ```tsx
-<div className="space-y-6">
-  {/* Header: icon + title + description + action button */}
-  <div className="flex items-center justify-between">
-    <div className="flex items-center gap-3">
-      <Icon className="h-7 w-7 text-amber-400" />
-      <div>
-        <h2 className="text-2xl font-semibold text-th-text">Page Title</h2>
-        <p className="text-sm text-th-text-m">Description</p>
-      </div>
-    </div>
-    <button className="...">Action</button>
-  </div>
-
-  {/* Summary cards (optional) */}
-  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">...</div>
-
-  {/* Main content */}
-  <div className="rounded-xl border border-sand-700/50 bg-sand-900/40">...</div>
+<div className="space-y-section">
+  <PageTitle title="Backups" hint="Create a snapshot before maintenance." />
+  <section className="glass-panel p-panel">...</section>
 </div>
 ```
 

@@ -504,8 +504,7 @@ export default function SettingsClient({ initialSettings, initialAdmins }: Setti
             <div className="flex items-center gap-2 text-amber-800 dark:text-amber-400">
               <Key className="h-5 w-5" aria-hidden="true" />
               <div>
-                <p className="section-title">Access control</p>
-                <h2 className="mt-1 text-xl font-semibold text-th-text">Administrators</h2>
+                <h2 className="text-xl font-semibold text-th-text">Administrators</h2>
               </div>
             </div>
             <p className="mt-2 text-sm text-th-text-m">

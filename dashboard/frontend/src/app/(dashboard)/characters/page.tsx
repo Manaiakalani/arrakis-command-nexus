@@ -258,7 +258,8 @@ export default function CharactersPage() {
   const loadingCharacter = Boolean(selectedId) && loadedId !== selectedId;
   const activeFields = fieldsByCategory[activeCategory] ?? [];
   const selectedSource = selectedCharacter?.source ?? 'unknown';
-  const mutationsEnabled = useAccess().edit && !!schema.data?.summary?.mutationsEnabled;
+  const { role, edit } = useAccess();
+  const mutationsEnabled = edit && !schema.error && !!schema.data?.summary?.mutationsEnabled;
   useEffect(() => {
     if (!grantRecipient || grantRecipient !== selectedCharacter?.id || !mutationsEnabled) return;
     document.getElementById('grant-items')?.scrollIntoView({ block: 'start' });
@@ -496,17 +497,21 @@ export default function CharactersPage() {
       <PageTitle title="Characters" hint="Choose a character to inspect stats, manage inventory or grant items." />
       <Readings items={[
         ['Roster', characters.data?.length],
-        ['Editing', mutationsEnabled ? 'Live' : 'Read only'],
+        ['Editing', role === 'pending' ? 'Checking…' : mutationsEnabled ? 'Live' : 'Read only'],
         ['Editable stats', schema.data?.summary?.editableStats],
         ['Selected source', selectedCharacter ? selectedSource : '—'],
       ]} />
-      {!mutationsEnabled ? (
+      {edit && !mutationsEnabled ? (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-panel py-4 text-sm text-amber-800 dark:text-amber-100">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
             <div>
-              <p className="font-semibold text-amber-800 dark:text-amber-200">Character editing is in safe preview mode.</p>
-              <p className="mt-1 text-amber-800 dark:text-amber-100/80">You can inspect characters. Saving requires <code className="break-all">DUNE_ADMIN_MUTATIONS_ENABLED</code> on the server.</p>
+              <p className="font-semibold">{schema.error ? 'Couldn’t verify editing access' : 'Character editing is off'}</p>
+              {schema.error ? (
+                <button type="button" className="min-h-11 underline" onClick={() => void schema.refetch()}>Retry access check</button>
+              ) : (
+                <p className="mt-1">You can inspect characters. The server administrator must enable editing before you can save changes or grant items.</p>
+              )}
             </div>
           </div>
         </div>
@@ -607,8 +612,7 @@ export default function CharactersPage() {
           <div hidden={isEmpty && !selectedId} className="glass-panel p-panel">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
-                <p className="section-title">Character editor</p>
-                <h2 className="mt-1 inline-flex items-center gap-2 text-2xl font-semibold text-th-text"><UserCog className="h-6 w-6 text-amber-600 dark:text-amber-300" /> {selectedCharacter?.name ?? 'No character selected'}</h2>
+                <h2 className="inline-flex items-center gap-2 text-2xl font-semibold text-th-text"><UserCog className="h-6 w-6 text-amber-600 dark:text-amber-300" /> {selectedCharacter?.name ?? 'No character selected'}</h2>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-th-text-m">
                   {selectedCharacter?.id ? <span className="max-w-full break-all rounded-full border border-th-border px-3 py-1 uppercase tracking-[0.18em]">{selectedCharacter.id}</span> : null}
                   {selectedCharacter?.table ? <span className="rounded-full border border-th-border px-3 py-1">{selectedCharacter.table}</span> : null}
