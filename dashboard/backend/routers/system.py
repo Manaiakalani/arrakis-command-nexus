@@ -6,7 +6,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, Response
@@ -784,6 +784,10 @@ async def start_taking_a_break(payload: TakingABreakRequest, request: Request) -
     }
 
 
+MapName = Literal["survival_1", "overmap", "arrakeen", "harko_village"]
+MapAlert = tuple[MapName, Literal["ping", "slow", "missing", "stalled", "fatal"], MapName | Literal[""], int]
+
+
 class MapSample(BaseModel):
     at: int
     wait: float
@@ -794,6 +798,7 @@ class MapSample(BaseModel):
     throttle: int | None
     udp: int
     events: list[tuple[str, str, int]]
+    alerts: list[MapAlert] | None = None
 
 
 @router.get("/system/map-performance")

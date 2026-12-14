@@ -12,7 +12,41 @@ const labels = {
   timeouts: 'Inter-map timeout',
   joins: 'Player joined',
 };
+const mapNames = { survival_1: 'Hagga Basin', overmap: 'Overmap', arrakeen: 'Arrakeen', harko_village: 'Harko Village' };
+type MapName = keyof typeof mapNames;
+type MapAlert = [MapName, 'ping' | 'slow' | 'stalled' | 'missing' | 'fatal', MapName | '', number];
+
+function MapWarnings({ alerts }: { alerts: MapAlert[] }) {
+  const critical = alerts.some(([, kind]) => kind !== 'ping' && kind !== 'slow');
+  return (
+    <section role={critical ? 'alert' : 'status'} className="glass-panel space-y-3 p-panel">
+      <h2 className={`text-base font-semibold ${critical ? 'text-red-400' : 'text-amber-400'}`}>
+        {critical ? 'Check map availability' : 'Map connection warnings'}
+      </h2>
+      <ul className="divide-y divide-th-border text-sm">
+        {alerts.map(([name, kind, peer, value]) => (
+          <li key={[name, kind, peer].join('-')} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+            <strong className="font-medium">
+              {mapNames[name]}{peer && (peer === name ? ' (self)' : ' → ' + mapNames[peer])}
+            </strong>
+            <span className="tabular-nums">
+              {kind === 'fatal' && 'Fatal error logged'}
+              {kind === 'missing' && 'No map listener · '}
+              {kind === 'stalled' && 'No main thread CPU activity · '}
+              {kind === 'ping' && 'Unanswered · '}
+              {kind === 'slow' && `Reduced return traffic · ${value} bursts/s`}
+              {kind !== 'fatal' && kind !== 'slow' && (value >= 60 ? Math.floor(value / 60) + 'm ' + (value % 60) + 's' : value + 's')}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm text-th-text-m">Check map readiness and logs before restarting. Ping warnings can persist while players are connected.</p>
+    </section>
+  );
+}
+
 type Sample = {
+  alerts?: MapAlert[] | null;
   at: number;
   hz: number | null;
   wait: number;
@@ -48,6 +82,7 @@ export function MapPerformance() {
   };
   return (
     <div className="space-y-section">
+      {!data?.stale && last.alerts?.length ? <MapWarnings alerts={last.alerts} /> : null}
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">
           Hagga Basin · {data?.stale ? 'Last known readings' : 'Local packet timing'}
@@ -69,7 +104,7 @@ export function MapPerformance() {
           unavailable.
         </p>
         <div className="glass-panel space-y-3 p-panel">
-          <h3 className="font-semibold">Time between map updates</h3>
+          <h3 className="font-semibold">Time between outgoing bursts</h3>
           {measured.length ? (
             <>
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-th-text-s">
@@ -119,7 +154,7 @@ export function MapPerformance() {
       <section className="glass-panel space-y-3 p-panel">
         <h2 className="text-lg font-semibold">All maps · Recent events</h2>
         <p className="text-sm text-th-text-m">
-          Newest first. Includes gaps of 100 ms or more. Gap readings are for Hagga Basin only.
+          Newest first. Includes gaps of 100 ms or more. Gaps measure Hagga Basin sends. They do not measure player latency or server tick rate.
         </p>
         {!events.length && <p>No events recorded in this window.</p>}
         <ol className="max-h-96 overflow-auto">
