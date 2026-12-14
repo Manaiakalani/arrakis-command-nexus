@@ -34,42 +34,132 @@ def counters():
     return stats["InErrors"], int(thermal.read_text()) if thermal.exists() else None
 
 
-def sample(pid, source, target, files, offsets):
+# The four host-network maps in standard-lean, relative to SURVIVAL_IGW_PORT.
+MAPS = {0: "survival_1", 1: "overmap", 3: "arrakeen", 4: "harko_village"}
+PING = re.compile(rb"LogIGWPingPong: Warning: Server (\S+) has not responded ping for (\d+)")
+IDENTITY = re.compile(rb"Process Correlation Id \(PCID\): (\S+)")
+
+
+def cadence(lines, ports, target, source):
+    """Use local port ownership to associate listener sends with the initiating map."""
+    listeners = {target + offset: name for offset, name in MAPS.items()}
+    owners = {ports[p]: name for p, name in listeners.items() if p in ports}
+    times = []
+    bursts = {}
+    for line in lines:
+        fields = line.split()
+        if len(fields) < 5 or fields[1] != "IP":
+            continue
+        try:
+            timestamp = float(fields[0])
+            src = int(fields[2].rsplit(".", 1)[1])
+            dst = int(fields[4].rstrip(":").rsplit(".", 1)[1])
+        except (IndexError, ValueError):
+            continue
+        if src == source and target <= dst <= target + 15:
+            series = times
+        elif src in listeners and dst >= 32768 and ports.get(dst) in owners:
+            pair = (owners[ports[dst]], listeners[src])
+            series = bursts.setdefault(pair, [])
+        else:
+            continue
+        if not series or timestamp - series[-1] >= 0.005:
+            series.append(timestamp)
+    rates = {
+        pair: (len(series) - 1) / (series[-1] - series[0])
+        for pair, series in bursts.items()
+        if series[-1] - series[0] >= 8
+    }
+    return times, rates
+
+
+class MapHealth:
+    def __init__(self):
+        self.work = {}
+        self.slow = {}
+        self.rates = {}
+        self.peers = {}
+        self.fatal = set()
+        self.identities = {}
+
+    def record_rates(self, rates):
+        self.slow = {
+            pair: self.slow.get(pair, 0) + 1
+            for pair, rate in rates.items() if rate < 12
+        }
+        self.rates = rates
+
+    def observe(self, name, identity, data, now):
+        if self.identities.get(name) != identity:
+            self.identities[name] = identity
+            self.slow = {p: v for p, v in self.slow.items() if name not in p}
+            self.fatal.discard(name)
+            self.peers.pop(name, None)
+        if b"LogCore: Error: appError called: Fatal error:" in data or b"Executing StaticShutdownAfterError" in data:
+            self.fatal.add(name)
+        for peer, seconds in PING.findall(data):
+            self.peers.setdefault(name, {})[peer] = (now, int(seconds))
+
+    def alerts(self, readings, now):
+        alerts = []
+        names = {key: name for name, key in self.identities.items() if key}
+        for name, (pid, cpu) in readings.items():
+            previous = self.work.get(name)
+            if not previous or previous[:2] != (pid, cpu):
+                self.work[name] = (pid, cpu, now)
+            idle = int(now - self.work[name][2])
+            if name in self.fatal:
+                alerts.append((name, "fatal", "", 0))
+            elif idle >= 30 and not pid:
+                alerts.append((name, "missing", "", idle))
+            elif idle >= 30 and cpu is not None:
+                alerts.append((name, "stalled", "", idle))
+            for peer, (seen, age) in self.peers.get(name, {}).items():
+                if now - seen <= 75 and age >= 90 and peer in names:
+                    alerts.append((name, "ping", names[peer], age))
+        warned = {(src, dst) for src, _, dst, _ in alerts}
+        for pair, windows in self.slow.items():
+            if windows >= 3 and pair not in warned:
+                alerts.append((pair[0], "slow", pair[1], round(self.rates[pair])))
+        return alerts
+
+
+def progress(ports, target):
+    result = {}
+    for offset, name in MAPS.items():
+        pid = ports.get(target + offset)
+        try:
+            cpu = int(Path(f"/proc/{pid}/schedstat").read_text().split()[0]) if pid else None
+        except (OSError, ValueError, IndexError):
+            cpu = None
+        result[name] = (pid, cpu)
+    return result
+
+
+def sample(pid, source, target, files, offsets, health, ports):
     def wait():
-        return int(Path(f"/proc/{pid}/schedstat").read_text().split()[1])
+        return int(Path(f"/proc/{pid}/schedstat").read_text().split()[1]) if pid else 0
 
     before = counters()
     start, delay = time.monotonic(), wait()
     # Only timestamps of local map sends. No capture file or decoded payload.
+    capture_filter = f"udp src portrange {target}-{target + 4}"
+    if source:
+        capture_filter += f" or (udp src port {source} and dst portrange {target}-{target + 15})"
     result = subprocess.run(
         [
-            "timeout",
-            "10",
-            "tcpdump",
-            "-p",
-            "-i",
-            "lo",
-            "-nn",
-            "-q",
-            "-tt",
-            "-l",
-            "-s",
-            "64",
-            f"udp src port {source} and dst portrange {target}-{target + 15}",
+            "timeout", "10", "tcpdump", "-p", "-i", "lo", "-nn", "-q",
+            "-tt", "-l", "-s", "42", capture_filter,
         ],
         capture_output=True,
         text=True,
         timeout=14,
     )
-    if result.returncode != 124:
+    if result.returncode != 124 or re.search(r"^[1-9]\d* packets dropped", result.stderr, re.M):
         raise RuntimeError("cadence capture unavailable")
     elapsed = time.monotonic() - start
-    times = []
-    for line in result.stdout.splitlines():
-        if " IP " in line:
-            timestamp = float(line.split()[0])
-            if not times or timestamp - times[-1] >= 0.005:
-                times.append(timestamp)
+    times, rates = cadence(result.stdout.splitlines(), ports, target, source)
+    health.record_rates(rates)
     gaps = [(b - a) * 1000 for a, b in zip(times, times[1:]) if b > a]
     after = counters()
     row = dict(
@@ -91,6 +181,7 @@ def sample(pid, source, target, files, offsets):
     for f in files:
         with f.open("rb") as stream:
             stat = os.fstat(stream.fileno())
+            identity = IDENTITY.search(stream.read(4096))
             inode, pos = offsets.get(f, (stat.st_ino, stat.st_size))
             stream.seek(
                 max(
@@ -100,6 +191,8 @@ def sample(pid, source, target, files, offsets):
             )
             data = stream.read()
             offsets[f] = stat.st_ino, stream.tell()
+        if identity:
+            health.observe(f.parents[1].name, identity[1], data, row["at"])
         for key, needle in EVENTS.items():
             count = data.count(needle.encode())
             if count:
@@ -109,6 +202,7 @@ def sample(pid, source, target, files, offsets):
 
 def main():
     history = deque(maxlen=360)
+    health = MapHealth()
     offsets = {}
     while True:
         try:
@@ -120,9 +214,9 @@ def main():
                 )
             }
             target = int(os.getenv("SURVIVAL_IGW_PORT", "7888"))
-            pid = ports[target]
+            pid = ports.get(target)
             source = next(
-                port for port, owner in ports.items() if owner == pid and port >= 32768
+                (port for port, owner in ports.items() if owner == pid and port >= 32768), None
             )
             files = list(LOGS.glob("*/Logs/DuneSandbox_PIDX-*.log"))
             history.append(
@@ -130,10 +224,16 @@ def main():
                     pid,
                     source,
                     target,
-                    [f for f in files if "backup" not in f.name and not f.is_symlink()],
+                    [f for f in files if f.parents[1].name in MAPS.values() and "backup" not in f.name and not f.is_symlink()],
                     offsets,
+                    health,
+                    ports,
                 )
             )
+            # Keep only the latest state alongside the bounded event history.
+            if len(history) > 1:
+                history[-2].pop("alerts", None)
+            history[-1]["alerts"] = health.alerts(progress(ports, target), history[-1]["at"])
             with tempfile.NamedTemporaryFile(
                 mode="w", dir=OUTPUT.parent, delete=False
             ) as stream:
