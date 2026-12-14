@@ -416,16 +416,8 @@ class CharacterService:
 
             import time
 
-            # Check whether the player is currently online. The game server
-            # holds inventory in memory for online players and only WRITES it
-            # back to the database during a session. It re-reads inventory rows
-            # from the database when the player's character loads from
-            # persistence -- which happens on LOGIN (LoadPlayerActors). A
-            # directly inserted item therefore appears after the player relogs
-            # (returns to the main menu and rejoins); a full server restart is
-            # NOT required (a restart only works because it forces every player
-            # to relog). Granting while online carries a small risk that the
-            # logout flush rewrites the slot, so prefer granting at the menu.
+            # A fast reconnect can ResumePawn without reading new inventory
+            # rows. SpawnPawnFromPersistence reloads the saved character.
             online_status = await connection.fetchval("""
                 SELECT online_status::text FROM dune.encrypted_player_state
                 WHERE account_id = $1
@@ -435,31 +427,14 @@ class CharacterService:
             warnings: list[str] = []
             if template_note:
                 warnings.append(template_note)
-            # The game server reads a player's inventory from the database when
-            # their character loads from persistence, which happens on LOGIN.
-            # A directly inserted item therefore appears after the player relogs
-            # (returns to the main menu and rejoins) -- no server restart is
-            # required. (A server restart works only because it forces every
-            # player to relog.)
             warnings.append(
-                "Item written to the database. It will appear in-game after the "
-                "player relogs: have them return to the main menu and rejoin the "
-                "server. On login the server loads the inventory from the "
-                "database. A full server restart is NOT required."
+                "A quick reconnect can resume the previous session without loading saved items. "
+                "Check the saved inventory before retrying to avoid duplicates."
             )
             if player_online:
-                warnings.append(
-                    "Player is currently ONLINE, so the item is not visible yet. "
-                    "Have them log out to the main menu and log back in to load "
-                    "it. Note: granting while online carries a small risk that the "
-                    "server's logout flush rewrites the slot; if the item does not "
-                    "appear after relogging, re-grant it while the player sits at "
-                    "the main menu, then have them rejoin."
-                )
+                warnings.append("An online player's logout save may overwrite this slot.")
                 logger.warning(
-                    "Granting item %s to account %d while player is ONLINE -- "
-                    "item loads on the player's next relog; small risk the logout "
-                    "flush rewrites the slot.",
+                    "Granted %s to online account %d. Verify after loading from persistence.",
                     template_id, account_id,
                 )
 

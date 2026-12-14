@@ -54,7 +54,6 @@ type GrantResult = {
   title: string;
   message: string;
   relogRequired?: boolean;
-  online?: boolean;
 };
 
 type CategoryKey = 'stats' | 'spice' | 'economy' | 'specialization';
@@ -369,7 +368,6 @@ export default function CharactersPage() {
         title: `Staged ${qty}x ${tid}`,
         message: `Item #${result.item_id} written to the database.${result.warning ? `\n${result.warning}` : ''}`,
         relogRequired: true,
-        online: result.player_online,
       });
     } catch (error) {
       setGrantResult({ tone: 'error', title: 'Grant failed', message: error instanceof Error ? error.message : 'Grant failed.' });
@@ -808,9 +806,7 @@ export default function CharactersPage() {
                     <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
                       <p className="text-xs font-semibold">Relog to load the item</p>
                       <p className="mt-1 text-xs opacity-90">
-                        {grantResult.online
-                          ? 'Ask the player to return to the main menu and rejoin. Check inventory before sending another grant.'
-                          : 'Inventory loads on the next login. No server restart is needed.'}
+                        Try waiting at the main menu for 60 seconds before rejoining. A quick reconnect can reuse the old inventory. Check in-game before sending again.
                       </p>
                     </div>
                   ) : null}
