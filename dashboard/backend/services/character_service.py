@@ -8,6 +8,7 @@ from typing import Any
 
 from services.grant_resolution import (
     DEFAULT_ITEM_STATS,
+    GHOST_RECIPE_IDS,
     classify_grant_template,
     family_token,
     recipe_tail,
@@ -415,16 +416,8 @@ class CharacterService:
 
             import time
 
-            # Check whether the player is currently online. The game server
-            # holds inventory in memory for online players and only WRITES it
-            # back to the database during a session. It re-reads inventory rows
-            # from the database when the player's character loads from
-            # persistence -- which happens on LOGIN (LoadPlayerActors). A
-            # directly inserted item therefore appears after the player relogs
-            # (returns to the main menu and rejoins); a full server restart is
-            # NOT required (a restart only works because it forces every player
-            # to relog). Granting while online carries a small risk that the
-            # logout flush rewrites the slot, so prefer granting at the menu.
+            # A fast reconnect can ResumePawn without reading new inventory
+            # rows. SpawnPawnFromPersistence reloads the saved character.
             online_status = await connection.fetchval("""
                 SELECT online_status::text FROM dune.encrypted_player_state
                 WHERE account_id = $1
@@ -434,31 +427,14 @@ class CharacterService:
             warnings: list[str] = []
             if template_note:
                 warnings.append(template_note)
-            # The game server reads a player's inventory from the database when
-            # their character loads from persistence, which happens on LOGIN.
-            # A directly inserted item therefore appears after the player relogs
-            # (returns to the main menu and rejoins) -- no server restart is
-            # required. (A server restart works only because it forces every
-            # player to relog.)
             warnings.append(
-                "Item written to the database. It will appear in-game after the "
-                "player relogs: have them return to the main menu and rejoin the "
-                "server. On login the server loads the inventory from the "
-                "database. A full server restart is NOT required."
+                "A quick reconnect can resume the previous session without loading saved items. "
+                "Check the saved inventory before retrying to avoid duplicates."
             )
             if player_online:
-                warnings.append(
-                    "Player is currently ONLINE, so the item is not visible yet. "
-                    "Have them log out to the main menu and log back in to load "
-                    "it. Note: granting while online carries a small risk that the "
-                    "server's logout flush rewrites the slot; if the item does not "
-                    "appear after relogging, re-grant it while the player sits at "
-                    "the main menu, then have them rejoin."
-                )
+                warnings.append("An online player's logout save may overwrite this slot.")
                 logger.warning(
-                    "Granting item %s to account %d while player is ONLINE -- "
-                    "item loads on the player's next relog; small risk the logout "
-                    "flush rewrites the slot.",
+                    "Granted %s to online account %d. Verify after loading from persistence.",
                     template_id, account_id,
                 )
 
@@ -585,21 +561,24 @@ class CharacterService:
         """
         import json
 
-        async def _load(sql: str, *args: Any) -> dict[str, Any] | None:
+        async def _load(sql: str, *args: Any, exact_match: bool = False) -> dict[str, Any] | None:
             raw = await connection.fetchval(sql, *args)
             if not raw:
                 return None
             parsed = json.loads(raw)
+            # Preserve the game's schema for exact matches. Materials such as
+            # Silicone reject customization stats on login.
+            if (exact_match and self.KNOWN_TEMPLATES.get(template_id, ("", ""))[0] == "Resources"
+                    and "FItemStackAndDurabilityStats" in parsed):
+                return parsed
             if "FCustomizationStats" not in parsed:
                 parsed["FCustomizationStats"] = [[], {}]
             if "FItemStackAndDurabilityStats" not in parsed:
                 parsed["FItemStackAndDurabilityStats"] = [[], {"DecayedMaxDurability": 0.0}]
             return parsed
 
-        exact = await _load(
-            "SELECT stats::text FROM dune.items WHERE template_id = $1 AND stats IS NOT NULL LIMIT 1",
-            template_id,
-        )
+        exact_sql = "SELECT stats::text FROM dune.items WHERE template_id = $1 AND stats IS NOT NULL ORDER BY id LIMIT 1"
+        exact = await _load(exact_sql, template_id, exact_match=True)
         if exact:
             return exact
         prefix = sibling_prefix(template_id)
@@ -1449,105 +1428,44 @@ class CharacterService:
     }
 
     async def list_item_templates(self, search: str | None = None) -> dict[str, Any]:
-        """List item template_ids from DB items, recipes, and known catalog."""
+        """Browse canonical item candidates, never raw crafting recipe names."""
         pool = getattr(self.postgres_service, "pool", None) if self.postgres_service else None
         if pool is None:
             return {"templates": [], "total": 0}
 
         async with pool.acquire() as connection:
-            # Get templates from existing items
-            if search:
-                item_rows = await connection.fetch("""
-                    SELECT DISTINCT template_id, COUNT(*) as count
-                    FROM dune.items
-                    WHERE template_id ILIKE $1
-                    GROUP BY template_id
-                    ORDER BY template_id
-                    LIMIT 100
-                """, f"%{search}%")
-            else:
-                item_rows = await connection.fetch("""
-                    SELECT DISTINCT template_id, COUNT(*) as count
-                    FROM dune.items
-                    GROUP BY template_id
-                    ORDER BY count DESC, template_id
-                    LIMIT 200
-                """)
-
-            # Extract template IDs from recipe names (strip _Recipe suffix)
-            recipe_rows = await connection.fetch("""
-                SELECT DISTINCT
-                    regexp_replace(
-                        (elem->>'Name'),
-                        '(?:Recipe|_Recipe)$', ''
-                    ) as template_id
-                FROM dune.actors,
-                     jsonb_array_elements(
-                         properties->'CraftingRecipesLibraryActorComponent'->'m_KnownItemRecipes'
-                     ) recipe,
-                     jsonb_extract_path(recipe, 'BaseRecipeId') elem
-                WHERE properties ? 'CraftingRecipesLibraryActorComponent'
-                LIMIT 500
+            rows = await connection.fetch("""
+                SELECT template_id, COUNT(*) AS count
+                FROM dune.items
+                WHERE template_id IS NOT NULL AND template_id <> ''
+                GROUP BY template_id
+                ORDER BY template_id
             """)
 
-        # Merge all sources: DB items, recipes, and known catalog
-        seen: dict[str, dict[str, Any]] = {}
+        inventory = {row["template_id"]: int(row["count"]) for row in rows}
+        by_case = {key.lower(): key for key in inventory}
+        candidates = dict.fromkeys(inventory)
+        for key in self.KNOWN_TEMPLATES:
+            if key in inventory or key in GHOST_RECIPE_IDS or key.lower() in by_case:
+                continue
+            # Match the service's recipe-tail resolution without granting a second alias.
+            tail = recipe_tail(key)
+            if not tail or tail.lower() not in by_case:
+                candidates[key] = None
 
-        def _resolve(tid: str) -> tuple[str, str]:
-            """Return (category, display_name) for a template_id."""
-            entry = self.KNOWN_TEMPLATES.get(tid)
-            if entry:
-                return entry  # (category, name)
-            return ("Unknown", tid)
-
-        # DB items (with counts)
-        for r in item_rows:
-            tid = r["template_id"]
-            cat, name = _resolve(tid)
-            seen[tid] = {
-                "id": tid,
-                "name": name,
-                "count": int(r["count"]),
-                "source": "inventory",
-                "category": cat,
-            }
-
-        # Recipe-derived templates
-        for r in recipe_rows:
-            tid = r["template_id"]
-            if tid and tid not in seen:
-                cat, name = _resolve(tid)
-                seen[tid] = {
-                    "id": tid,
-                    "name": name,
-                    "count": 0,
-                    "source": "recipe",
-                    "category": cat,
-                }
-
-        # Known catalog items not yet in DB or recipes
-        for tid, (category, name) in self.KNOWN_TEMPLATES.items():
-            if tid not in seen:
-                seen[tid] = {
-                    "id": tid,
-                    "name": name,
-                    "count": 0,
-                    "source": "catalog",
-                    "category": category,
-                }
-
-        # Filter by search if provided (searches id, name, and category)
-        templates = list(seen.values())
-        if search:
-            s = search.lower()
-            templates = [
-                t for t in templates
-                if s in t["id"].lower() or s in t["name"].lower() or s in t["category"].lower()
-            ]
-
-        # Sort: items with counts first, then alphabetically
-        templates.sort(key=lambda t: (-t["count"], t["category"], t["name"]))
-        return {"templates": templates[:300], "total": len(templates)}
+        term = (search or "").strip().casefold()
+        templates = []
+        for tid in candidates:
+            category, name = self.KNOWN_TEMPLATES.get(tid, ("Unknown", tid))
+            if term not in ("", "*") and term not in f"{tid} {name} {category}".casefold():
+                continue
+            templates.append({
+                "id": tid, "name": name, "category": category,
+                "count": inventory.get(tid, 0),
+                "source": "inventory" if tid in inventory else "catalog",
+            })
+        templates.sort(key=lambda t: (-t["count"], t["category"], t["name"], t["id"]))
+        return {"templates": templates, "total": len(templates)}
 
     def get_editable_stats(self) -> list[dict[str, str]]:
         return EDITABLE_STATS
