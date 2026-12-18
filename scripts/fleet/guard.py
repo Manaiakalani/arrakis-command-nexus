@@ -46,6 +46,44 @@ def inspect():
         out[i] = (status, start, cid, network, env['PARTITION_MAP_NAME'], int(env['GAME_PORT']))
     return out
 
+def fatal_tail(cid, start):
+    """Check only this container lifetime, including a crash during cooldown."""
+    raw = subprocess.check_output(
+        ['docker', 'logs', '--tail', '250', '--since', start, cid],
+        timeout=5, stderr=subprocess.STDOUT, text=True, errors='replace')
+    return fatal.failed(raw)
+
+
+def fatal_target(data):
+    if data['online'] or data['pending']:
+        return None
+    for i in (1, 8):
+        if data['maps'][i]['state'] != 'crashed':
+            continue
+        if set(data['issues']) <= {f'fatal partition {i}', f'readiness {i}'}:
+            return i
+    return None
+
+
+def retry_fatal(data, containers):
+    """Reuse the fatal watchdog's restart limits, identity and unchanged-log checks."""
+    i = fatal_target(data)
+    if i is None:
+        return
+    with (root / 'lock').open('w') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        fresh, _, current = snapshot()
+        if fatal_target(fresh) != i or current[i] != containers[i]:
+            return
+        if any(m.DASH.glob('fleet-request-*')) or any(m.BASE.glob('wake-*')):
+            return
+        if owned(names[i]):
+            fatal.check(names[i])
+
+
 def snapshot():
     now = int(time.time())
     db = query()
@@ -75,6 +113,13 @@ def snapshot():
         elif st != 'running' or not d['ready'] or d['game'] != game or (d['igw'] != game + 111) or (not pair <= sockets):
             issues.append('readiness ' + str(i))
         status[i] = dict(map=name, state='sleeping' if sleeping else 'ready' if d['ready'] else 'unready', listener=i in visible, game=game, igw=game + 111, assigned=d['sid'] != '-', incoming=d['incoming'], outgoing=d['outgoing'])
+        if i in (1, 8) and st == 'running':
+            try:
+                if fatal_tail(cid, start):
+                    status[i]['state'] = 'crashed'
+                    issues.append(f'fatal partition {i}')
+            except (OSError, subprocess.SubprocessError):
+                issues.append(f'log check unavailable {i}')
     online = max((r[3] for r in farm.values()), default=-1)
     result = dict(time=now, maps=status, issues=issues, pending=sorted(pending), online=online, udp=observe.counters())
     return (result, db, containers)
@@ -110,6 +155,11 @@ def evidence(data, db, containers, since):
         raw = subprocess.check_output(['docker', 'logs', '--since', str(since), '--until', str(data['time']), cid], stderr=subprocess.STDOUT, timeout=7, text=True, errors='replace')
         events[i] = parse(raw, db, i)
         events[i]['transport'] = summarize(raw.splitlines(), {v['sid']: k for (k, v) in db.items() if v['sid'] != '-'}, i)
+        events[i]['audio_world_mismatch'] = raw.count('AudioSubsys->m_CurrentWorld == World')
+        events[i]['character_layout_warnings'] = sum(
+            'MutableCharacterUtilities.cpp' in line and 'Ensure condition failed' in line
+            for line in raw.splitlines())
+        events[i]['joins'] = raw.count('Join succeeded')
         if events[i]['fatal']:
             try:
                 # Include pre-crash hits from the previous polling interval.
@@ -210,6 +260,9 @@ def tick(apply):
     with history.open('a') as f:
         print(json.dumps(d, separators=(',', ':')), file=f)
     save(state, new)
+    if apply and fatal_target(d) is not None:
+        retry_fatal(d, cs)
+        return d
     if len(candidates) == 1 and apply:
         (i, why) = candidates[0]
         print(now, i, why, recover(i, cs[i], why), flush=True)
