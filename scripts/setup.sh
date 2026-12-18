@@ -8,6 +8,24 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
 init_dune_env "$0"
 
+fleet_dir="${DUNE_FLEET_DIR:-$PROJECT_ROOT/dashboard-data}"
+if [[ "${1:-}" == '--check-fleet' ]]; then
+  require_command python3
+  exec python3 "$SCRIPT_DIR/check_fleet.py" "$fleet_dir" "${@:2}"
+fi
+if [[ -f "$PROJECT_ROOT/.fleet/installed.json" || -f "$fleet_dir/fleet-status.json" || -f "$PROJECT_ROOT/dashboard-data/fleet-status.json" ]]; then
+  die 'Existing on-demand deployment detected. Run ./dune init --check-fleet and review docs/ON-DEMAND.md before changing the profile.'
+fi
+
+managed=false
+if [[ "${1:-}" == '--on-demand' ]]; then
+  shift
+  managed=true
+  require_command python3
+  require_command crontab
+  python3 -B "$SCRIPT_DIR/fleet/install.py" validate-args "$@"
+fi
+
 write_default_env_template() {
   cat > "$PROJECT_ROOT/.env" <<'EOF'
 DEPLOYMENT_PROFILE=basic
@@ -47,11 +65,11 @@ EOF
 
 select_profile() {
   local selection=''
-  printf 'Select deployment profile:\n'
-  printf '  1) basic         - %s\n' "$(profile_memory_label basic)"
-  printf '  2) standard-lean - %s\n' "$(profile_memory_label standard-lean)"
-  printf '  3) standard      - %s\n' "$(profile_memory_label standard)"
-  printf '  4) full          - %s\n' "$(profile_memory_label full)"
+  printf 'Select deployment profile:\n' >&2
+  printf '  1) basic         - %s\n' "$(profile_memory_label basic)" >&2
+  printf '  2) standard-lean - %s\n' "$(profile_memory_label standard-lean)" >&2
+  printf '  3) standard      - %s\n' "$(profile_memory_label standard)" >&2
+  printf '  4) full          - %s\n' "$(profile_memory_label full)" >&2
 
   while :; do
     read -r -p 'Profile [1-4]: ' selection
@@ -126,7 +144,11 @@ if [[ -z "$public_ip" ]]; then
 fi
 set_env_value EXTERNAL_ADDRESS "$public_ip"
 
-profile="$(select_profile)"
+if [[ "$managed" == true ]]; then
+  profile=standard
+else
+  profile="$(select_profile)"
+fi
 set_env_value DEPLOYMENT_PROFILE "$profile"
 export DEPLOYMENT_PROFILE="$profile"
 
@@ -183,6 +205,11 @@ log_step 'Loading Funcom Docker images from the Steam server package.'
 "$PROJECT_ROOT/scripts/load-images.sh"
 load_env_file
 
+if [[ "$managed" == true ]]; then
+  python3 -B "$SCRIPT_DIR/fleet/install.py" prepare "$@"
+  load_env_file
+fi
+
 if service_exists postgres; then
   log_step 'Starting database dependencies.'
   run_compose up -d postgres >/dev/null
@@ -214,3 +241,7 @@ Next steps:
   2. Start the stack with: dune start
   3. Run diagnostics with: dune doctor
 EOF
+
+if [[ "$managed" == true ]]; then
+  log_info 'When all five core maps are ready and empty, run ./dune fleet activate and then ./dune fleet audit.'
+fi

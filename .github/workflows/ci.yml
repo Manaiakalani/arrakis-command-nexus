@@ -20,6 +20,14 @@ jobs:
       - name: Assert S2S/player net-rate flags cannot silently vanish
         run: bash scripts/assert-net-rate-flags.sh
 
+      - name: Check managed fleet setup and peer diagnostics
+        run: |
+          bash -n scripts/setup.sh
+          python3 scripts/test_fleet_ops.py
+          cd scripts/fleet
+          python3 test_manager.py
+          python3 -m unittest test_guard test_recovery test_install
+
   security-scan:
     runs-on: ubuntu-latest
     steps:

@@ -124,3 +124,16 @@ services:
       - "admin-rmq:10.80.0.3"
     environment:
       POD_IP: "${HOST_LAN_IP:?Set HOST_LAN_IP in .env when using host networking}"
+
+  # Optional Imperial Testing Station 195, standard profile only
+  testing_195:
+    profiles: ["station195"]
+    network_mode: host
+    ports: !reset []
+    networks: !reset {}
+    extra_hosts:
+      - "postgres:10.80.0.2"
+      - "game-rmq:10.80.0.4"
+      - "admin-rmq:10.80.0.3"
+    environment:
+      POD_IP: "${HOST_LAN_IP:?Set HOST_LAN_IP in .env when using host networking}"

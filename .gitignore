@@ -59,3 +59,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local opt-in for the build-specific game-server compatibility fix
+/config/enable-character-layout-2205802
+
+# Generated fleet overlays and private state
+.fleet/

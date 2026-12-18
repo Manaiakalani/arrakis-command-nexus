@@ -54,16 +54,16 @@ export default function MapsPage() {
       if (action === 'stop') await apiClient.stopMap(name);
       if (action === 'restart') await apiClient.restartMap(name);
       await refetch();
-      toast(`${name}: ${action} successful`, 'success');
+      toast(maps.some(m => m.name === name && m.fleet?.managed) ? 'Request queued for the map manager' : `${name} ${action} successful`, 'success');
     } catch (err) {
       toast(`${name}: ${action} failed${err instanceof Error ? ` - ${err.message}` : ''}`, 'error');
     } finally {
       setBusy(false);
     }
-  }, [refetch, toast]);
+  }, [maps, refetch, toast]);
 
   const handleBulk = useCallback(async (action: 'restart' | 'stop') => {
-    const targets = maps.filter((map) => map.status === 'running');
+    const targets = maps.filter((map) => map.status === 'running' && !map.fleet?.managed);
     if (targets.length === 0) {
       toast('No running maps to act on.', 'info');
       return;
@@ -74,7 +74,7 @@ export default function MapsPage() {
         action === 'restart' ? apiClient.restartMap(map.name) : apiClient.stopMap(map.name)));
       const failed = targets.filter((_, i) => results[i].status === 'rejected');
       if (failed.length) toast(`Couldn’t ${action} ${failed.map(map => map.name).join(', ')}.`, 'error');
-      else toast(action === 'restart' ? 'All running maps restarted.' : 'All running maps stopped.', 'success');
+      else toast(action === 'restart' ? 'Selected maps restarted.' : 'Selected maps stopped.', 'success');
       await refetch();
     } finally {
       setBusy(false);
@@ -94,11 +94,30 @@ export default function MapsPage() {
   }
 
   const [fleetFirst, setFleetFirst] = usePreference<boolean>('fleet-first', false);
+  const ops = maps.find(map => map.operations)?.operations;
+  const managed = maps.filter(map => map.fleet?.managed);
+  const singleManaged = managed.some(map => map.name === single?.name);
   const running = maps.filter(map => map.status === 'running');
+  const bulkTargets = running.filter(map => !map.fleet?.managed);
+  const bulkScope = managed.length ? 'all running unmanaged maps' : 'every running map';
   if (error && !maps.length) return <ApiError title="Couldn’t load maps" error={error} onRetry={refetch} />;
 
   return (
     <div className="space-y-section">
+      {managed.length > 0 && <section className="glass-panel space-y-2 p-panel text-sm" aria-label="Map automation">
+        <h3 className="text-lg font-semibold">Automatic map management</h3>
+        <p>{managed.length} on demand · {managed.filter(m => m.fleet?.state === 'sleeping').length} sleeping · {managed.filter(m => m.fleet?.queue).length} listening</p>
+        <p className="text-th-text-s">Maps sleep after 15 empty minutes. Manual sleep requires everyone offline. Bulk actions exclude managed maps.</p>
+        {managed.some(m => m.fleet?.stale) && <p role="alert">Manager status delayed. Managed actions paused.</p>}
+        {ops && <div className="grid gap-2 sm:grid-cols-2">
+          <p>Latest HDD backup · {ops.lastBackup || 'Unknown'}</p>
+          <p>Restore test · {ops.lastRestore || 'Pending'}</p>
+          <p>Last crash · {ops.lastCrash || 'None recorded'}</p>
+          <p>Network · {ops.network || 'Waiting for sample'}</p>
+          <p>Alerts · {ops.alert || 'Local only'}</p>
+          {ops.warning && <p role="alert" className="text-th-accent">{ops.warning}</p>}
+        </div>}
+      </section>}
       <ApiError title="Couldn’t refresh maps" error={error} onRetry={refetch} />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -111,10 +130,10 @@ export default function MapsPage() {
           <button className="dune-button col-span-2 gap-2 xl:hidden" onClick={() => setFleetFirst(!fleetFirst)}>
             <MapPin aria-hidden="true" className="size-4" />{fleetFirst ? 'Show map first' : 'Show fleet first'}
           </button>
-          <button type="button" disabled={!operate || busy || !running.length} onClick={() => setPendingBulk('restart')} className="dune-button-muted gap-2">
+          <button type="button" disabled={!operate || busy || !bulkTargets.length} onClick={() => setPendingBulk('restart')} className="dune-button-muted gap-2">
             <RefreshCcw aria-hidden="true" className="size-4" /> Restart all
           </button>
-          <button type="button" disabled={!operate || busy || !running.length} onClick={() => setPendingBulk('stop')} className="dune-button-muted gap-2">
+          <button type="button" disabled={!operate || busy || !bulkTargets.length} onClick={() => setPendingBulk('stop')} className="dune-button-muted gap-2">
             <Square aria-hidden="true" className="size-4" /> Stop all
           </button>
         </div>
@@ -150,7 +169,12 @@ export default function MapsPage() {
               </>
             ) : (
               maps.map((map) => (
-                <MapCard key={map.name} map={map} busy={!operate || busy} onBackup={handleBackup}
+                <MapCard key={map.name} map={map} busy={!operate || busy} onBackup={handleBackup} onHold={async name => {
+                  setBusy(true);
+                  try { await apiClient.holdMap(name); toast('One-hour hold requested', 'success'); await refetch(); }
+                  catch { toast('Could not request hold', 'error'); }
+                  finally { setBusy(false); }
+                }}
                   onAction={(name, action) => action === 'start' ? handleAction(name, action) : setSingle({ name, action })} />
               ))
             )}
@@ -240,9 +264,9 @@ export default function MapsPage() {
       </details>
       <ConfirmDialog
         open={!!single}
-        title={`${single?.action === 'stop' ? 'Stop' : 'Restart'} ${single?.name}?`}
-        message={single?.action === 'stop' ? 'Players will disconnect. The map stays offline until you start it again.' : 'Players will disconnect while this map restarts.'}
-        confirmLabel={single?.action === 'stop' ? 'Stop map' : 'Restart map'}
+        title={`${singleManaged ? 'Sleep' : single?.action === 'stop' ? 'Stop' : 'Restart'} ${single?.name}?`}
+        message={singleManaged ? 'The manager checks for players and pending travel before stopping. New travel wakes this map.' : single?.action === 'stop' ? 'Players will disconnect. The map stays offline until you start it again.' : 'Players will disconnect while this map restarts.'}
+        confirmLabel={singleManaged ? 'Sleep map' : single?.action === 'stop' ? 'Stop map' : 'Restart map'}
         variant="danger"
         onCancel={() => setSingle(null)}
         onConfirm={() => {
@@ -252,10 +276,10 @@ export default function MapsPage() {
       />
       <ConfirmDialog
         open={pendingBulk !== null}
-        title={pendingBulk === 'stop' ? 'Stop every running map?' : 'Restart every running map?'}
+        title={`${pendingBulk === 'stop' ? 'Stop' : 'Restart'} ${bulkScope}?`}
         message={
-          maps.filter((map) => map.status === 'running').length
-            ? `This will ${pendingBulk} ${maps.filter((map) => map.status === 'running').map((map) => map.name).join(', ')}. Connected players will be disconnected.`
+          bulkTargets.length
+            ? `This will ${pendingBulk} ${bulkTargets.map((map) => map.name).join(', ')}. Connected players will be disconnected.`
             : 'No running maps to act on.'
         }
         confirmLabel={pendingBulk === 'stop' ? 'Stop maps' : 'Restart maps'}

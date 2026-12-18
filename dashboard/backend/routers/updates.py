@@ -134,6 +134,9 @@ async def trigger_update(background_tasks: BackgroundTasks, request: Request):
     Downloads new server files via steamcmd, loads Docker images, and restarts containers.
     Returns immediately; poll /updates/status to track progress.
     """
+    from services import fleet
+    if fleet.ROOT is not None:
+        raise HTTPException(409, "Use the on-demand host update workflow on the server")
     global _update_task, _update_result
 
     if _update_task is not None and not _update_task.done():
@@ -204,6 +207,9 @@ async def get_trigger_status():
 @router.post("/settings")
 async def update_settings(payload: AutoUpdateSettingsRequest):
     """Toggle auto-update mode on or off."""
+    from services import fleet
+    if fleet.ROOT is not None and payload.auto_update_enabled:
+        raise HTTPException(409, "Use the on-demand host update workflow on the server")
     service = get_update_service()
     try:
         service.set_auto_update_enabled(payload.auto_update_enabled)

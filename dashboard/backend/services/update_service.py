@@ -558,6 +558,8 @@ class UpdateService:
             return {"success": False, "error": "An update is already in progress"}
 
         async with self._update_lock:
+            if os.getenv("DUNE_FLEET_DIR"):
+                return {"success": False, "error": "Managed fleets require a reviewed host update."}
             return await self._do_trigger_update()
 
     async def _do_trigger_update(self) -> dict[str, Any]:

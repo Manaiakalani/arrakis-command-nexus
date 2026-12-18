@@ -360,6 +360,11 @@ new_tag="$old_tag"
 steam_dir="$(strip_wrapping_quotes "${DUNE_STEAM_SERVER_DIR:-}")"
 steam_app_id="$(strip_wrapping_quotes "${STEAM_APP_ID:-}")"
 
+if [[ "$DRY_RUN" != 'true' && ( -f "$SCRIPT_DIR/../dashboard-data/fleet-status.json" || -f "$SCRIPT_DIR/../.fleet/installed.json" ) ]]; then
+  echo "On-demand maps active. Run ./dune fleet audit and review docs/ON-DEMAND.md before a release change." >&2
+  exit 1
+fi
+
 print_step_plan
 
 if [[ "$DRY_RUN" != 'true' ]]; then

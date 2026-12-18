@@ -387,6 +387,10 @@ for _arg in "$@"; do
     quoted_args+=("$_arg")
   fi
 done
+# Locally enabled only after verification against this exact server build.
+if [[ -f /workspace/config/enable-character-layout-2205802 ]]; then
+  python3 /workspace/scripts/character-layout-2205802.py
+fi
 /home/dune/run.sh "${quoted_args[@]}" 2>&1 | tee "$FIFO" &
 GAME_PID=$!
 GAME_PGID="$(ps -o pgid= -p "$GAME_PID" | tr -d '[:space:]')"

@@ -341,6 +341,12 @@ compose_file_paths() {
   local dashboard_file="$PROJECT_ROOT/docker-compose.dashboard.yml"
   local hostnet_file="${DUNE_HOSTNET_OVERLAY:-}"
 
+  if [[ "${DUNE_MANAGED_FLEET:-}" == 41 ]]; then
+    profile_file="$PROJECT_ROOT/.fleet/maps.yml"
+    hostnet_file=".fleet/host.yml"
+    printf '%s\n' "$core_file" "$profile_file" "$PROJECT_ROOT/$hostnet_file" "$dashboard_file"
+    return 0
+  fi
   [[ -f "$core_file" ]] || return 1
   printf '%s\n' "$core_file"
   [[ -f "$profile_file" ]] && printf '%s\n' "$profile_file"

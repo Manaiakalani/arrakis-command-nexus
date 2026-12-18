@@ -92,6 +92,11 @@ def seed_world_partitions(log: logging.Logger) -> None:
         options=f"-c search_path={SCHEMA},public",
     ) as conn:
         with conn.cursor() as cur:
+            if os.environ.get("DUNE_MANAGED_FLEET") == "41":
+                from fleet.seed import extend
+                extend(cur, PARTITION_DEF)
+                log.info("Verified managed fleet partitions")
+                return
             cur.execute("SELECT count(*) FROM world_partition")
             count = cur.fetchone()[0]
             if count > 0:

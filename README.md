@@ -148,10 +148,21 @@ Turning the machine on later starts the same world when `dune-stack.service` is 
 | Profile | Best for | Typical maps | Recommended RAM |
 | --- | --- | --- | --- |
 | `basic` | Small private groups | Overmap + Survival | ~20 GB |
+| `standard-lean` | Smaller private servers | Survival, Overmap, Arrakeen and Harko Village | 16 GiB minimum |
 | `standard` | Most community servers | 9 maps: adds Deep Desert, social hubs, and story shards | ~30-40 GB |
 | `full` | Large always-on communities | Expanded Survival, Deep Desert, and story capacity | ~40 GB+ |
 
 See [docs/PROFILES.md](./docs/PROFILES.md) for the exact shard layouts.
+
+### Optional 41-map fleet
+
+Linux build 2205802 can run five core maps and wake 36 other destinations as needed. The opt-in installer connects the Maps dashboard, automated backups, monitoring and guarded recovery. Allow 15 eligible idle minutes for automatic sleep. Read the [fleet installation and rollback guide](docs/ON-DEMAND.md) before using a fresh checkout.
+
+```bash
+./dune init --on-demand --host-ip "$LAN_ADDRESS" --backup-dir "$PRIVATE_BACKUP_DIR"
+```
+
+For an existing installation, `./dune init --check-fleet 41` reads the manager snapshot without changing settings. The [isolated validation script](scripts/fleet/verify-clean.sh) checks a clean installation using cached database images and synthetic inputs.
 
 ## Prerequisites
 

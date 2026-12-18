@@ -28,6 +28,8 @@ export interface ServerOverview {
 }
 
 export interface MapStatus {
+  fleet?: { map: string; managed: boolean; partition: number; state: string; idle?: number; queue?: boolean; held: number; online: number; stale: boolean };
+  operations?: { lastBackup?: string; lastRestore?: string; warning?: string; lastCrash?: string; network?: string; alert?: string };
   name: string;
   status: MapState;
   players: number;

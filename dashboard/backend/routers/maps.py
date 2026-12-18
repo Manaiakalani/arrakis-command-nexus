@@ -267,10 +267,13 @@ def _serialize_value(value: Any) -> Any:
     return value
 
 
+from services import fleet
+
+
 @router.get("/maps")
 async def list_maps(request: Request) -> list[dict]:
     raw_maps = await request.app.state.docker_service.list_map_statuses()
-    return [
+    return fleet.enrich([
         {
             "name": m.name,
             "status": m.status,
@@ -282,11 +285,13 @@ async def list_maps(request: Request) -> list[dict]:
             "uptimeSeconds": round(m.uptime_seconds) if m.uptime_seconds is not None else None,
         }
         for m in raw_maps
-    ]
+    ])
 
 
 @router.post("/maps/{name}/start")
-async def start_map(name: str, request: Request) -> dict[str, str]:
+async def start_map(name: str, request: Request, hold: bool = False) -> dict[str, str]:
+    if fleet.action(name, "hold" if hold else "wake"):
+        return {"status": "queued"}
     try:
         result = await request.app.state.docker_service.start_container(name)
         invalidate_overview()
@@ -297,6 +302,8 @@ async def start_map(name: str, request: Request) -> dict[str, str]:
 
 @router.post("/maps/{name}/stop")
 async def stop_map(name: str, request: Request) -> dict[str, str]:
+    if fleet.action(name, "drain"):
+        return {"status": "queued"}
     try:
         result = await request.app.state.docker_service.stop_container(name)
         invalidate_overview()
@@ -307,6 +314,8 @@ async def stop_map(name: str, request: Request) -> dict[str, str]:
 
 @router.post("/maps/{name}/restart")
 async def restart_map(name: str, request: Request) -> dict[str, str]:
+    if fleet.action(name, "restart"):
+        return {"status": "queued"}
     try:
         result = await request.app.state.docker_service.restart_container(name)
         invalidate_overview()
