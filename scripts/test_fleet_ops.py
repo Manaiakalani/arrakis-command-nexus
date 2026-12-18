@@ -2,7 +2,7 @@ import copy
 import unittest
 
 from check_fleet import check
-from peer_report import summarize, peer_counts, delayed_paths
+from peer_report import vehicle_context, summarize, peer_counts, delayed_paths
 
 
 class FleetOps(unittest.TestCase):
@@ -10,6 +10,25 @@ class FleetOps(unittest.TestCase):
         self.data = dict(updated=99, maps=dict(
             a=dict(partition=1, map='A', managed=False, state='ready'),
             b=dict(partition=2, map='B', managed=True, state='sleeping', queue=True)))
+
+    def test_vehicle_context(self):
+        rows = ['2026-01-01T00:00:' + line for line in (
+            '01Z LogDuneVehicle: OnVehicleHit stale',
+            '11.100000000Z LogDuneVehicle: OnVehicleHit Ornithopter synthetic-id',
+            '11.350000000Z LogDuneVehicle: OnVehicleHit Signal 11 caught.',
+            '11.360000000Z LogDuneVehicle: OnVehicleHit delayed',
+            '12Z Unhandled Exception: SIGSEGV',
+            '14Z [pre-start] starting',
+            '15Z Fatal error!')]
+        report = vehicle_context(rows, 1767225611)
+        self.assertEqual(len(report), 2)
+        self.assertTrue(report[0]['same_line_hit'])
+        self.assertEqual(report[0]['hits'], 1)
+        self.assertEqual(report[0]['ornithopter'], 1)
+        self.assertEqual(report[0]['last_hit_ms'], 250)
+        self.assertIsNone(report[1]['last_hit_ms'])
+        self.assertNotIn('synthetic-id', str(report))
+        self.assertEqual(vehicle_context(rows, 1767225620), [])
 
     def test_self_overflow(self):
         lines = ['NumOutRec 2047 Remote: fake1, Local: fake1,',

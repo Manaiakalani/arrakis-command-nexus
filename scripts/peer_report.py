@@ -64,6 +64,38 @@ def summarize(lines, peers=None, local=None):
     return dict(counts, stray_near_ack=nearby, max_wait_s=delays, stray_from=dict(sources))
 
 
+def vehicle_context(lines, since):
+    """Aggregate the ten seconds before the first fatal line of each process."""
+    from collections import deque
+    hits = deque()
+    result = []
+    crashed = False
+    for line in lines:
+        stamp, _, body = line.partition(' ')
+        if not stamp.endswith('Z'):
+            continue
+        try:
+            now = dt.datetime.fromisoformat(stamp[:-1][:26] + '+00:00').timestamp()
+        except ValueError:
+            continue
+        if '[pre-start]' in body or 'LogInit: Display: Running engine' in body:
+            hits.clear()
+            crashed = False
+        while hits and hits[0][0] < now - 10:
+            hits.popleft()
+        hit = 'OnVehicleHit' in body and 'LogDuneVehicle:' in body
+        if not any(s in body for s in ('Signal 11 caught', 'Unhandled Exception:', 'Fatal error')):
+            if hit:
+                hits.append((now, 'ornithopter' in body.lower()))
+            continue
+        if not crashed and now >= since:
+            result.append(dict(epoch_ms=round(now * 1000), hits=len(hits), same_line_hit=hit,
+                               ornithopter=sum(h[1] for h in hits),
+                               last_hit_ms=round((now - hits[-1][0]) * 1000) if hits else None))
+        crashed = True
+    return result
+
+
 def peer_counts(farm):
     """Count possible remote peers, excluding the local partition and sleeping maps."""
     active = {i: v for i, v in farm.items() if v['ready']}

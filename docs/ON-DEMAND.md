@@ -101,3 +101,9 @@ To investigate on an isolated test farm:
 4. Share only aggregate counts, relative timing and the server build. Keep raw logs, addresses, server and player identifiers, and environment files private.
 
 A restart can temporarily clear symptoms. Neither a higher connection count nor a delayed ping alone warrants restarting a map.
+
+### Vehicle warnings before crashes
+
+For fatal events seen by the fleet guard, inspect the partition's `vehicle_context` in `partition-history.jsonl`. The guard reads ten extra seconds of timestamped container logs only after detecting a fatal signature. It records the time of the first fatal line, preceding vehicle hit warning count, ornithopter subset and milliseconds since the latest warning. A warning interleaved with the fatal line gets a separate flag. Null context means the lookup failed. A missing field can also mean an older sample or no fatal event. Counts describe log messages, not unique collisions. Timing is based on Docker receipt time, which can include buffering.
+
+Compare a normal session on foot with use of a different vehicle before attributing a crash to a specific saved vehicle. Never infer causation from proximity alone. This diagnostic does not store raw identifiers or change recovery decisions.

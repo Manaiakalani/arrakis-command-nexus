@@ -6,7 +6,7 @@ base = STATE
 sys.path.append(str(HERE.parent))
 import manager as m
 import observe, map_recovery as fatal
-from peer_report import summarize
+from peer_report import summarize, vehicle_context
 ops = STATE / 'ops'
 root = base / 'recovery'
 services = {**m.FIXED, **m.SERVICES}
@@ -110,6 +110,16 @@ def evidence(data, db, containers, since):
         raw = subprocess.check_output(['docker', 'logs', '--since', str(since), '--until', str(data['time']), cid], stderr=subprocess.STDOUT, timeout=7, text=True, errors='replace')
         events[i] = parse(raw, db, i)
         events[i]['transport'] = summarize(raw.splitlines(), {v['sid']: k for (k, v) in db.items() if v['sid'] != '-'}, i)
+        if events[i]['fatal']:
+            try:
+                # Include pre-crash hits from the previous polling interval.
+                lines = subprocess.check_output(
+                    ['docker', 'logs', '--timestamps', '--since', str(int(since) - 10),
+                     '--until', str(data['time']), cid], stderr=subprocess.STDOUT,
+                    timeout=4, text=True, errors='replace')
+                events[i]['vehicle_context'] = vehicle_context(lines.splitlines(), int(since))
+            except (OSError, subprocess.SubprocessError, ValueError):
+                events[i]['vehicle_context'] = None
     data['signals'] = events
 
 def safe(d, i):
