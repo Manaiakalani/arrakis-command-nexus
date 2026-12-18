@@ -52,5 +52,55 @@ class TestGuard(unittest.TestCase):
         with patch.object(g, 'root', g.Path(directory.name)), patch.object(g.time, 'sleep'), patch.object(g, 'snapshot', return_value=(fresh, {}, {})), patch.object(g.m, 'run') as run:
             self.assertEqual(g.recover(8, (), 'test'), 'recheck refused')
             run.assert_not_called()
+    def test_fatal_target(self):
+        self.d['maps'][1]['state'] = 'crashed'
+        self.d['issues'] = ['fatal partition 1']
+        self.assertEqual(g.fatal_target(self.d), 1)
+        for key, value in [('online', 1), ('pending', [1]), ('issues', ['manager']),
+                           ('issues', ['fatal partition 1', 'readiness 8'])]:
+            self.assertIsNone(g.fatal_target(dict(self.d, **{key: value})))
+        self.d['maps'][1]['state'] = 'ready'
+        self.assertIsNone(g.fatal_target(self.d))
+
+    def test_fatal_tail(self):
+        with patch.object(g.subprocess, 'check_output') as read:
+            read.return_value = 'AudioSubsys->m_CurrentWorld == World'
+            self.assertFalse(g.fatal_tail('container', 'start'))
+            read.return_value = 'Signal 11 caught.\nMalloc Size=123'
+            self.assertTrue(g.fatal_tail('container', 'start'))
+            self.assertEqual(read.call_args.args[0][-3:], ['--since', 'start', 'container'])
+
+    def test_retry_rechecks_session(self):
+        import tempfile
+        self.d['maps'][8]['state'] = 'crashed'
+        self.d['issues'] = ['fatal partition 8']
+        with tempfile.TemporaryDirectory() as tmp, patch.object(g, 'root', g.Path(tmp)), \
+                patch.object(g, 'snapshot', return_value=(dict(self.d, online=1), {}, {})), \
+                patch.object(g.fatal, 'check') as restart:
+            g.retry_fatal(self.d, {})
+            restart.assert_not_called()
+
+    def test_retry_requires_same_container_and_no_wake_request(self):
+        import tempfile
+        self.d['maps'][1]['state'] = 'crashed'
+        self.d['issues'] = ['fatal partition 1']
+        current = {1: 'current'}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(g, 'root', g.Path(tmp)), \
+                patch.object(g.m, 'BASE', g.Path(tmp)), patch.object(g.m, 'DASH', g.Path(tmp)), \
+                patch.object(g, 'snapshot', return_value=(self.d, {}, current)), \
+                patch.object(g, 'owned', return_value=False) as owned, \
+                patch.object(g.fatal, 'check') as check:
+            g.retry_fatal(self.d, current)
+            owned.return_value = True
+            g.retry_fatal(self.d, {1: 'previous'})
+            for marker in ('wake-1', 'fleet-request-1'):
+                path = g.Path(tmp) / marker
+                path.touch()
+                g.retry_fatal(self.d, current)
+                path.unlink()
+            check.assert_not_called()
+            g.retry_fatal(self.d, current)
+            check.assert_called_once_with(g.names[1])
+
 if __name__ == '__main__':
     unittest.main()

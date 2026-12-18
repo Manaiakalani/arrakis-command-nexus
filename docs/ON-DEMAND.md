@@ -107,3 +107,9 @@ A restart can temporarily clear symptoms. Neither a higher connection count nor 
 For fatal events seen by the fleet guard, inspect the partition's `vehicle_context` in `partition-history.jsonl`. The guard reads ten extra seconds of timestamped container logs only after detecting a fatal signature. It records the time of the first fatal line, preceding vehicle hit warning count, ornithopter subset and milliseconds since the latest warning. A warning interleaved with the fatal line gets a separate flag. Null context means the lookup failed. A missing field can also mean an older sample or no fatal event. Counts describe log messages, not unique collisions. Timing is based on Docker receipt time, which can include buffering.
 
 Compare a normal session on foot with use of a different vehicle before attributing a crash to a specific saved vehicle. Never infer causation from proximity alone. This diagnostic does not store raw identifiers or change recovery decisions.
+
+### Detecting stale map readiness
+
+For Hagga and Deep Desert the audit also checks the last 250 log lines since the current container start. Paired fatal signatures override the Director's ready flag in the fleet audit. A log read failure is a separate warning. The guard can retry one confirmed crash between watchdog runs only when there are no online sessions, pending trips, wake requests or unrelated audit issues. It rechecks the snapshot, container identity and ownership under the shared recovery lock. The watchdog still enforces its unchanged-log check and restart limits. Its independent minute schedule remains active.
+
+The per-interval fields `audio_world_mismatch`, `character_layout_warnings` and `joins` count matching log messages. Compare neighboring intervals when a crash falls near a polling boundary. These counters alone never authorize a restart.
