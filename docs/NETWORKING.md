@@ -133,3 +133,9 @@ If you use Cloudflare-managed DNS and want a friendly hostname (e.g. `dune.examp
 4. Recreate the game services: `docker compose up -d`
 
 > **Warning:** If you leave the Cloudflare proxy enabled (orange cloud), the domain will resolve to Cloudflare IPs instead of your server. FLS heartbeats will succeed (they use HTTPS), but players will be unable to connect because UDP game packets are dropped at Cloudflare's edge. If in doubt, use your raw public IP as `EXTERNAL_ADDRESS` instead.
+
+### Verifying a LAN workaround for mixed audiences
+
+Check the actual map launch arguments and gateway advertisement first. Split DNS only affects names the client resolves. A numeric public address delivered to a client bypasses that lookup. Changing the shared advertisement to a private address can strand external players.
+
+For a controlled comparison use a separate test deployment with a hostname accepted end to end, public DNS pointing to the WAN address and a LAN-only DNS override pointing to the game host. Verify that the game client actually resolves the hostname for both login and travel. Check the source address category at the game listener, then test from outside the LAN. If the game requires numeric addresses, retain the existing public route. A wired LAN versus external connection test can help narrow down a path problem but does not isolate NAT by itself.
