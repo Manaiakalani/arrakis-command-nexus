@@ -77,3 +77,19 @@ If you are moving to a larger profile, update port forwarding and firewall rules
 5. Update your start workflow to include the custom compose file, or adapt the CLI/scripts if you want first-class profile support
 
 For long-term maintenance, keep custom profile changes documented alongside your `.env` and router/firewall rules.
+
+### Optional Imperial Testing Station 195
+
+The standard profile can run a tenth map on Linux build 2205802.
+Check that the installed Funcom world template assigns partition 22 to
+`CB_Ecolab_Bronze_Green_195` and that UDP 7786 and 7897 are available.
+Back up the world before changing it. Run `scripts/station195.sql` with
+psql in the game database with ON_ERROR_STOP enabled. It refuses conflicts.
+For a new installation, initialize the original standard world first.
+
+Set `COMPOSE_PROFILES=station195` in the standard deployment's .env and
+run `docker compose up -d --no-deps testing_195` with the site's existing
+Compose files. Keep the same host networking policy as the other maps.
+Check for a ready live server on partition 22 with the matching map name
+and verify a successful join from Overmap. Before disabling this profile,
+move players out and stop testing_195. Preserve its partition and saves.

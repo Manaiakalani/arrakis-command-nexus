@@ -541,3 +541,58 @@ services:
     networks:
       default:
         ipv4_address: 10.80.0.18
+
+  # Optional Imperial Testing Station 195, standard profile only
+  testing_195:
+    profiles: ["station195"]
+    <<: *game-server-common
+    mem_limit: ${MEM_LIMIT_DEFAULT_MAP}
+    memswap_limit: ${MEM_LIMIT_DEFAULT_MAP}
+    pids_limit: 512
+    command:
+      - -FarmRegion=${WORLD_REGION:-North America}
+      - -ini:engine:[FuncomLiveServices]:ServiceAuthToken=${FLS_SECRET}
+      - -ini:engine:[FuncomLiveServices]:DefaultFlsEnvironment=${DUNE_FLS_ENV:-retail}
+      - -ini:engine:[OnlineSubsystem]:ServerName=${WORLD_UNIQUE_NAME}
+      - -ini:engine:[OnlineSubsystem]:DisplayName=${WORLD_NAME}
+      - -ini:engine:[ConsoleVariables]:Bgd.ServerLoginPassword=${DUNE_SERVER_LOGIN_PASSWORD:-}
+      - -ini:engine:[OnlineSubsystem]:DatacenterId=${WORLD_DATACENTER_ID:-North America}
+      - -ini:game:[DuneDatabaseInterfacePSQL]:DatabaseHost=postgres:5432
+      - -ini:game:[DuneDatabaseInterfacePSQL]:DatabaseUser=dune
+      - -ini:game:[DuneDatabaseInterfacePSQL]:DatabasePassword=${POSTGRES_DUNE_PASSWORD}
+      - -ini:game:[DuneDatabaseInterfacePSQL]:DatabaseName=${POSTGRES_DB_NAME:-dune_sb_1_4_0_0}
+      - -RMQGameTlsEnabled=true
+      - -ExternalAddress=${EXTERNAL_ADDRESS}
+      - --RMQGameHostname=game-rmq
+      - --RMQGamePort=5672
+      - --RMQAdminHostname=admin-rmq
+      - --RMQAdminPort=5672
+      - -MultiHome=$$POD_IP
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ConnectionTimeout=604800.0
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:MaxClientRate=0
+      - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxClientRate=100000
+      - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:MaxInternetClientRate=100000
+      - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketReceiveBufferBytes=16777216
+      - -ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:ServerDesiredSocketSendBufferBytes=4194304
+      # Override ServerDefaultMap so this partition loads its intended level; a positional map arg placed after options is ignored by UE (see docker-compose.basic.yml overmap for rationale).
+      - -ini:engine:[/Script/EngineSettings.GameMapsSettings]:ServerDefaultMap=/Game/Dune/Maps/Dungeons/Ecolabs/Bronze/Greenhouse/Ecolab_Bronze_Green_195/CB_Ecolab_Bronze_Green_195.CB_Ecolab_Bronze_Green_195
+      - -Port=7786
+      - -IGWPort=7897
+      - -PartitionIndex=22
+    environment:
+      <<: *game-env-common
+      POD_IP: 10.80.0.22
+      NODE_NAME: dune-node
+      PARTITION_MAP_NAME: CB_Ecolab_Bronze_Green_195
+      GAME_PORT: 7786
+    ports:
+      - "7786:7786/udp"
+      - "7897:7897/udp"
+    volumes:
+      - .:/workspace:ro
+      - ./data/server-saved/testing_195:/home/dune/server/DuneSandbox/Saved
+    networks:
+      default:
+        ipv4_address: 10.80.0.22

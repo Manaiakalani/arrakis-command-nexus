@@ -1,0 +1,230 @@
+"""On-demand partition telemetry and offline-only recovery. Never persist raw logs or IDs."""
+import os, sys, json, re, fcntl, time, datetime, subprocess, tempfile
+from pathlib import Path
+from settings import STATE, HERE, require_owner, owned
+base = STATE
+sys.path.append(str(HERE.parent))
+import manager as m
+import observe, map_recovery as fatal
+from peer_report import summarize
+ops = STATE / 'ops'
+root = base / 'recovery'
+services = {**m.FIXED, **m.SERVICES}
+names = {i: 'dune-awakening-' + s + '-1' for (i, s) in services.items()}
+maps = {int(i): v[0] for (i, v) in m.read('maps.json').items()}
+
+def save(path, obj):
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode='w', delete=False) as f:
+        json.dump(obj, f)
+    os.replace(f.name, path)
+
+def query():
+    sql = """SELECT p.partition_id,p.map,coalesce(p.server_id,'-'),p.blocked,
+          coalesce(f.ready AND f.alive AND f.map=p.map,false),
+          coalesce(f.game_port,0),coalesce(f.igw_port,0),
+          coalesce(f.incoming_s2s_connections,0),coalesce(f.outgoing_s2s_connections,0)
+          FROM dune.world_partition p LEFT JOIN dune.farm_state f USING(server_id)
+          WHERE p.dimension_index=0"""
+    lines = m.run('exec', 'dune-awakening-postgres-1', 'sh', '-c', 'exec psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d dune_sb_1_4_0_0 -c "$1"', 'sh', sql).splitlines()
+    rows = {}
+    for line in lines:
+        (i, name, sid, b, r, g, p, a, z) = line.split('|')
+        rows[int(i)] = dict(map=name, sid=sid, blocked=b != 'f', ready=r == 't', game=int(g), igw=int(p), incoming=int(a), outgoing=int(z))
+    if len(lines) != len(services) or set(rows) != set(services):
+        raise ValueError('catalog mismatch')
+    return rows
+
+def inspect():
+    fmt = '{{.State.Status}}|{{.State.StartedAt}}|{{.Id}}|{{.HostConfig.NetworkMode}}|' + '{{range .Config.Env}}{{if or (eq (index (split . "=") 0) "PARTITION_MAP_NAME") (eq (index (split . "=") 0) "GAME_PORT")}}{{.}};{{end}}{{end}}'
+    lines = m.run('inspect', '-f', fmt, *names.values()).splitlines()
+    if len(lines) != len(services):
+        raise ValueError('container inventory')
+    out = {}
+    for (i, line) in zip(names, lines):
+        (status, start, cid, network, values) = line.split('|')
+        env = dict((v.split('=', 1) for v in values.split(';') if v))
+        out[i] = (status, start, cid, network, env['PARTITION_MAP_NAME'], int(env['GAME_PORT']))
+    return out
+
+def snapshot():
+    now = int(time.time())
+    db = query()
+    farm = m.farm(maps)
+    containers = inspect()
+    (_, pending, visible) = m.broker(maps)
+    active = m.target_set()
+    fleet = json.loads((m.DASH / 'fleet-status.json').read_text())
+    sockets = {int(l.split()[1].split(':')[1], 16) for l in Path('/proc/net/udp').read_text().splitlines()[1:]}
+    ports = [p for row in containers.values() for p in (row[-1], row[-1] + 111)]
+    issues = []
+    if len(set(ports)) != 2 * len(services) or set(ports) != set(range(7777, 7811)) | set(range(7816, 7823)) | set(range(7888, 7922)) | set(range(7927, 7934)):
+        issues.append('port catalog')
+    if active != set(m.SERVICES) or not 0 <= now - fleet['updated'] < 30:
+        issues.append('manager')
+    status = {}
+    for (i, d) in db.items():
+        (st, start, cid, network, name, game) = containers[i]
+        view = fleet['maps'].get(names[i], {})
+        sleeping = st in ('exited', 'created') and i in active
+        pair = {game, game + 111}
+        if d['map'] != name or maps[i] != name or d['blocked'] or (network != 'host') or (view.get('partition') != i) or (view.get('managed') != (i in active)) or (i not in visible) or (i not in farm):
+            issues.append('registration ' + str(i))
+        if sleeping:
+            if d['sid'] != '-' or pair & sockets or view.get('state') != 'sleeping':
+                issues.append('sleep ' + str(i))
+        elif st != 'running' or not d['ready'] or d['game'] != game or (d['igw'] != game + 111) or (not pair <= sockets):
+            issues.append('readiness ' + str(i))
+        status[i] = dict(map=name, state='sleeping' if sleeping else 'ready' if d['ready'] else 'unready', listener=i in visible, game=game, igw=game + 111, assigned=d['sid'] != '-', incoming=d['incoming'], outgoing=d['outgoing'])
+    online = max((r[3] for r in farm.values()), default=-1)
+    result = dict(time=now, maps=status, issues=issues, pending=sorted(pending), online=online, udp=observe.counters())
+    return (result, db, containers)
+
+def parse(lines, db, i):
+    ids = {d['sid']: k for (k, d) in db.items() if d['sid'] != '-'}
+    ports = {d['igw']: k for (k, d) in db.items() if d['igw']}
+    out = dict(pings={}, overflow=[], index=0, fatal=False, quad1076=False)
+    for line in lines.splitlines():
+        p = re.search('Server (\\S+) has not responded ping for ([0-9.]+)', line)
+        if p:
+            peer = str(ids.get(p[1], 'unknown'))
+            out['pings'][peer] = max(out['pings'].get(peer, 0), int(float(p[2])))
+        if 'NumOutRec 2047' in line:
+            p = re.search('RemoteAddr: [\\d.]+:(\\d+),.*?Remote: ([^,]+), Local: ([^,]+),', line)
+            if p:
+                out['overflow'].append(dict(peer=ids.get(p[2], ports.get(int(p[1]), 'unknown')), same_id=p[2] == p[3] and p[2] not in ('NULL', ''), port=int(p[1])))
+            else:
+                out['overflow'].append(dict(peer='unknown'))
+        if 'has no server index' in line or 'Quadtree entry for local server is invalid' in line:
+            out['index'] += 1
+        if 'DuneWorldPartitioner.cpp' in line and 'Line: 1076' in line:
+            out['quad1076'] = True
+        if 'Signal 11 caught.' in line or 'Fatal error:' in line or 'Unhandled Exception: SIGSEGV' in line:
+            out['fatal'] = True
+    return out
+
+def evidence(data, db, containers, since):
+    events = {}
+    for (i, (state, start, cid, *_)) in containers.items():
+        if state != 'running':
+            continue
+        raw = subprocess.check_output(['docker', 'logs', '--since', str(since), '--until', str(data['time']), cid], stderr=subprocess.STDOUT, timeout=7, text=True, errors='replace')
+        events[i] = parse(raw, db, i)
+        events[i]['transport'] = summarize(raw.splitlines(), {v['sid']: k for (k, v) in db.items() if v['sid'] != '-'}, i)
+    data['signals'] = events
+
+def safe(d, i):
+    return i in (1, 8) and d['online'] == 0 and (not d['pending']) and (set(d['issues']) <= {'readiness ' + str(i)}) and all((v['state'] == 'sleeping' for (k, v) in d['maps'].items() if k not in m.CORE)) and all((v['state'] == 'ready' for (k, v) in d['maps'].items() if k in m.CORE and k != i)) and all((v['listener'] for v in d['maps'].values()))
+
+def reason(d, i, prior, uptime):
+    if not safe(d, i) or uptime < 300:
+        return ''
+    signal = d['signals'][i]
+    if signal['fatal']:
+        return ''
+    if signal['index'] and prior.get('index') and (signal['overflow'] or 0 <= d['time'] - prior.get('overflow_at', 0) <= 180):
+        return 'repeated partition index loss with network errors'
+    if d['maps'][i]['state'] == 'unready' and uptime >= 480 and (d['time'] - prior.get('unready_since', d['time']) >= 180):
+        return 'sustained loss of readiness'
+    return ''
+
+def recover(i, container, why):
+    name = names[i]
+    with (root / 'lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        path = root / (name + '.json')
+        now = time.time()
+        recent = [t for t in json.loads(path.read_text()) if now - t < 3600] if path.exists() else []
+        marker = root / 'preventive.last'
+        if recent or (marker.exists() and now - marker.stat().st_mtime < 3600):
+            return 'cooldown'
+        time.sleep(5)
+        (fresh, db, cs) = snapshot()
+        if not safe(fresh, i) or cs[i] != container:
+            return 'recheck refused'
+        if why.startswith('sustained') and db[i]['ready']:
+            return 'ready again'
+        if why.startswith('repeated'):
+            raw = subprocess.check_output(['docker', 'logs', '--since', '40s', container[2]], stderr=subprocess.STDOUT, timeout=4, text=True, errors='replace')
+            latest = parse(raw, db, i)
+            if latest['fatal'] or not latest['index']:
+                return 'no current index loss'
+        if any(m.DASH.glob('fleet-request-*')) or any(m.BASE.glob('wake-*')):
+            return 'travel requested'
+        if (ops / 'guard.pause').exists() or (root / (name + '.hold')).exists():
+            return 'paused'
+        if time.time() - fresh['time'] > 5:
+            return 'stale'
+        farm = m.farm(maps)
+        if len(farm) != len(services) or any((r[1] or r[3] for r in farm.values())):
+            return 'session'
+        (_, pending, visible) = m.broker(maps)
+        if pending or visible != set(maps):
+            return 'queue'
+        if m.run('inspect', '-f', '{{.State.StartedAt}}', container[2]) != container[1]:
+            return 'changed'
+        if not owned(container[2]):
+            return 'wrong owner'
+        marker.touch()
+        save(path, [time.time()])
+        fatal.event(name, 'preventive recovery ' + why)
+        m.run('restart', '-t', '90', container[2], timeout=120)
+        fatal.event(name, 'preventive restart returned')
+        return 'restart returned'
+
+def tick(apply):
+    state = ops / 'guard-state.json'
+    old = json.loads(state.read_text()) if state.exists() else {}
+    (d, db, cs) = snapshot()
+    now = d['time']
+    contiguous = 0 < now - old.get('time', 0) <= 90
+    evidence(d, db, cs, old['time'] if contiguous else now - 60)
+    new = {'time': now}
+    candidates = []
+    for i in (1, 8):
+        start = cs[i][1]
+        last = old.get(str(i), {})
+        if not contiguous or last.get('start') != start:
+            last = {}
+        uptime = now - datetime.datetime.fromisoformat(start.replace('Z', '+00:00')).timestamp()
+        why = reason(d, i, last, uptime)
+        if why:
+            candidates.append((i, why))
+        new[str(i)] = dict(start=start, index=d['signals'][i]['index'], overflow_at=now if d['signals'][i]['overflow'] else last.get('overflow_at', 0))
+        if not db[i]['ready']:
+            new[str(i)]['unready_since'] = last.get('unready_since', now)
+    d['candidates'] = candidates
+    save(ops / 'fleet-audit.json', d)
+    history = ops / 'partition-history.jsonl'
+    if history.exists() and history.stat().st_size > 32 * 1024 ** 2:
+        history.replace(ops / 'partition-history.previous')
+    with history.open('a') as f:
+        print(json.dumps(d, separators=(',', ':')), file=f)
+    save(state, new)
+    if len(candidates) == 1 and apply:
+        (i, why) = candidates[0]
+        print(now, i, why, recover(i, cs[i], why), flush=True)
+    return d
+if __name__ == '__main__':
+    require_owner()
+    os.umask(0o077)
+    if '--audit' in sys.argv:
+        (d, _, _) = snapshot()
+        print('catalog', len(d['maps']), 'listening', sum((v['listener'] for v in d['maps'].values())), 'sleeping', sum((v['state'] == 'sleeping' for v in d['maps'].values())), 'issues', d['issues'], 'online', d['online'])
+        sys.exit(bool(d['issues']))
+    with (ops / 'guard.lock').open('w') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit()
+        for n in range(3 if '--apply' in sys.argv else 1):
+            start = time.monotonic()
+            try:
+                d = tick('--apply' in sys.argv)
+                if '--apply' not in sys.argv:
+                    print(d['issues'], d['candidates'])
+            except Exception as error:
+                print(int(time.time()), type(error).__name__, flush=True)
+                if '--apply' not in sys.argv:
+                    raise
+            if n < 2 and '--apply' in sys.argv:
+                time.sleep(max(0, 20 - time.monotonic() + start))

@@ -37,6 +37,9 @@ Usage: dune <command> [options]
 Get started
   deploy                  Walk through deployment
   init                    Run first-time setup
+  init --on-demand        Set up the 41-map profile with --host-ip and --backup-dir
+  fleet                   Prepare or manage the optional 41-map fleet
+  init --check-fleet [N]  Check an existing on-demand fleet without changing it
   profile                 Show or switch deployment profiles
   preflight               Check the host before starting
   dashboard               Open Command Nexus in a browser
@@ -426,6 +429,9 @@ main() {
   shift || true
 
   case "$command" in
+    fleet)
+      exec python3 -B "$PROJECT_ROOT/scripts/fleet/install.py" "$@"
+      ;;
     init)
       exec "$PROJECT_ROOT/scripts/setup.sh" "$@"
       ;;

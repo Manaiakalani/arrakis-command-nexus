@@ -37,7 +37,7 @@ class DockerService:
             "deep_desert": ("deep_desert", "deepdesert"),
             "arrakeen": ("arrakeen",),
             "harko_village": ("harko_village", "harko"),
-            "story": ("proces_verbal", "testing_carthag", "testing_hephaestus", "testing_waterfat"),
+            "story": ("extra_", "testing_", "proces_verbal", "testing_carthag", "testing_hephaestus", "testing_waterfat"),
             "dashboard": ("dashboard",),
         }
         self.critical_roles = {"gateway", "director", "postgres"}
@@ -176,10 +176,10 @@ class DockerService:
 
         async def _collect(service: ServiceStatus) -> MapStatus:
             # Use cached stats if available; fetch in background if stale
-            cached = self._stats_cache.get(service.name)
+            cached = self._stats_cache.get(service.name) if service.status == "running" else None
             stats: dict[str, float | None] = cached[1] if cached else {}
 
-            if not cached or (now - cached[0]) >= self._stats_ttl:
+            if service.status == "running" and (not cached or (now - cached[0]) >= self._stats_ttl):
                 try:
                     stats = await self.get_container_stats(service.name)
                 except Exception as exc:  # noqa: BLE001

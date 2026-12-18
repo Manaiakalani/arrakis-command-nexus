@@ -154,6 +154,10 @@ export class ApiClient {
     return this.request<MapStatus[]>('/maps');
   }
 
+  holdMap(name: string) {
+    return this.request<MapStatus>(`/maps/${encodeURIComponent(name)}/start?hold=true`, { method: 'POST' });
+  }
+
   startMap(name: string) {
     return this.request<MapStatus>(`/maps/${encodeURIComponent(name)}/start`, { method: 'POST' });
   }
