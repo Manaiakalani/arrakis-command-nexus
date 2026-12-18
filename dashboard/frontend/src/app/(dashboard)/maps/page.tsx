@@ -98,6 +98,8 @@ export default function MapsPage() {
   const managed = maps.filter(map => map.fleet?.managed);
   const singleManaged = managed.some(map => map.name === single?.name);
   const running = maps.filter(map => map.status === 'running');
+  const bulkTargets = running.filter(map => !map.fleet?.managed);
+  const bulkScope = managed.length ? 'all running unmanaged maps' : 'every running map';
   if (error && !maps.length) return <ApiError title="Couldn’t load maps" error={error} onRetry={refetch} />;
 
   return (
@@ -128,10 +130,10 @@ export default function MapsPage() {
           <button className="dune-button col-span-2 gap-2 xl:hidden" onClick={() => setFleetFirst(!fleetFirst)}>
             <MapPin aria-hidden="true" className="size-4" />{fleetFirst ? 'Show map first' : 'Show fleet first'}
           </button>
-          <button type="button" disabled={!operate || busy || !running.length} onClick={() => setPendingBulk('restart')} className="dune-button-muted gap-2">
+          <button type="button" disabled={!operate || busy || !bulkTargets.length} onClick={() => setPendingBulk('restart')} className="dune-button-muted gap-2">
             <RefreshCcw aria-hidden="true" className="size-4" /> Restart all
           </button>
-          <button type="button" disabled={!operate || busy || !running.length} onClick={() => setPendingBulk('stop')} className="dune-button-muted gap-2">
+          <button type="button" disabled={!operate || busy || !bulkTargets.length} onClick={() => setPendingBulk('stop')} className="dune-button-muted gap-2">
             <Square aria-hidden="true" className="size-4" /> Stop all
           </button>
         </div>
@@ -274,10 +276,10 @@ export default function MapsPage() {
       />
       <ConfirmDialog
         open={pendingBulk !== null}
-        title={pendingBulk === 'stop' ? 'Stop all running unmanaged maps?' : 'Restart all running unmanaged maps?'}
+        title={`${pendingBulk === 'stop' ? 'Stop' : 'Restart'} ${bulkScope}?`}
         message={
-          maps.filter((map) => map.status === 'running' && !map.fleet?.managed).length
-            ? `This will ${pendingBulk} ${maps.filter((map) => map.status === 'running' && !map.fleet?.managed).map((map) => map.name).join(', ')}. Connected players will be disconnected.`
+          bulkTargets.length
+            ? `This will ${pendingBulk} ${bulkTargets.map((map) => map.name).join(', ')}. Connected players will be disconnected.`
             : 'No running maps to act on.'
         }
         confirmLabel={pendingBulk === 'stop' ? 'Stop maps' : 'Restart maps'}
