@@ -245,6 +245,9 @@ def tick(apply):
         last = old.get(str(i), {})
         if not contiguous or last.get('start') != start:
             last = {}
+        if i not in d['signals']:
+            new[str(i)] = dict(start=start, index=0, overflow_at=0)
+            continue
         uptime = now - datetime.datetime.fromisoformat(start.replace('Z', '+00:00')).timestamp()
         why = reason(d, i, last, uptime)
         if why:
@@ -253,6 +256,14 @@ def tick(apply):
         if not db[i]['ready']:
             new[str(i)]['unready_since'] = last.get('unready_since', now)
     d['candidates'] = candidates
+    try:
+        import advisory
+        new['advisory'] = advisory.monitor(d, {i: cs[i][1] for i in m.CORE},
+                                           old.get('advisory', {}), set(m.CORE))
+        d['advisory'] = new['advisory']
+    except Exception as error:
+        # Diagnostics must never interrupt existing recovery checks.
+        print(now, 'advisory unavailable', type(error).__name__, flush=True)
     save(ops / 'fleet-audit.json', d)
     history = ops / 'partition-history.jsonl'
     if history.exists() and history.stat().st_size > 32 * 1024 ** 2:

@@ -202,10 +202,15 @@ def run():
             mode = 'Discord delivery failed'
     if diff or cleared:
         print(today, now, 'new', sorted(diff), 'cleared', sorted(cleared), flush=True)
-    state = dict(pingPaths=recent, transport=transport, cpu=cpu, high=high, lastTraffic=stalled, lastEpoch=last_epoch, drops=drops, alarms=sorted(alarms), checked=now, report=report, lastCrash=latest)
+    try:
+        from advisory import display
+        local, net = display(audit.get('advisory', {}), now, net)
+    except Exception:
+        local = {'Fleet advisory unavailable'}
+    state = dict(advisories=sorted(local), pingPaths=recent, transport=transport, cpu=cpu, high=high, lastTraffic=stalled, lastEpoch=last_epoch, drops=drops, alarms=sorted(alarms), checked=now, report=report, lastCrash=latest)
     (ops / 'health.json').write_text(json.dumps(state))
     if (ops / 'remote.ok').exists():
         last += ' · Remote copy verified ' + dt.datetime.fromtimestamp((ops / 'remote.ok').stat().st_mtime, dt.timezone.utc).strftime('%d %b %H:%M UTC')
-    publish('fleet-health.json', dict(lastBackup=last, lastRestore=(ops / 'restore.ok').read_text().strip() if (ops / 'restore.ok').exists() else 'Pending', lastCrash=latest, network=net, alert=mode, warning=' · '.join(sorted(alarms)), checked=now))
+    publish('fleet-health.json', dict(lastBackup=last, lastRestore=(ops / 'restore.ok').read_text().strip() if (ops / 'restore.ok').exists() else 'Pending', lastCrash=latest, network=net, alert=mode, warning=' · '.join(sorted(alarms | local)), checked=now))
 if __name__ == '__main__':
     main()
