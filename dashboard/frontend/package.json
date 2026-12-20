@@ -26,7 +26,7 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
-    "@next/bundle-analyzer": "^16.5.1",
+    "@next/bundle-analyzer": "^16.5.3",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
@@ -34,7 +34,7 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.7.1",
     "axe-core": "^4.14.1",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-config-next": "~16.5.1",
     "postcss": "^8.5.18",
     "tailwindcss": "^4.3.3",
