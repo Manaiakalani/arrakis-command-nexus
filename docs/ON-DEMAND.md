@@ -113,3 +113,13 @@ Compare a normal session on foot with use of a different vehicle before attribut
 For Hagga and Deep Desert the audit also checks the last 250 log lines since the current container start. Paired fatal signatures override the Director's ready flag in the fleet audit. A log read failure is a separate warning. The guard can retry one confirmed crash between watchdog runs only when there are no online sessions, pending trips, wake requests or unrelated audit issues. It rechecks the snapshot, container identity and ownership under the shared recovery lock. The watchdog still enforces its unchanged-log check and restart limits. Its independent minute schedule remains active.
 
 The per-interval fields `audio_world_mismatch`, `character_layout_warnings` and `joins` count matching log messages. Compare neighboring intervals when a crash falls near a polling boundary. These counters alone never authorize a restart.
+
+### Hagga travel warning and recovery verification
+
+The fleet guard records an advisory in `.fleet/ops/fleet-audit.json`. The health job reads it for local dashboard warnings only. These observations have no role in restart selection, cooldowns or travel routing.
+
+A Hagga wait of at least 1,800 seconds for a known remote core peer raises a warning for ten minutes. It records the triggering peer numbers and suppresses repeat notices during that window. Warnings are tracked independently by peer. Restarting either endpoint resets that route's warning. A sample with a fatal error or an overflow does not start a prediction. Treat the notice as a reason to check the route. Its expiration alone cannot confirm recovery.
+
+A change to a core container start timestamp begins verification. The first observation establishes a baseline. The guard requires two consecutive clean observations within five minutes of detecting the change. All active maps must be ready, listening and have exactly one incoming and one outgoing connection per other active map. The audit must be free of issues, partition index errors, fatal signals and channel overflows. A gap over 90 seconds resets the streak. A further restart starts a new check. The last outcome appears in `advisory.verification` and the rolling partition history. A missed deadline leaves an unverified outcome and raises a warning until two clean readings establish late recovery. The result covers link counts only. Travel warnings remain independent.
+
+Connection counts cannot prove that travel succeeds or that all endpoints are distinct. Inspect peer warnings as well. The advisory never locks a route or requests a restart.
