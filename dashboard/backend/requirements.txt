@@ -10,4 +10,4 @@ aiosqlite==0.22.1
 asyncpg==0.32.0
 pika==1.5.2
 httpx==0.29.0
-sse-starlette==3.7.1
+sse-starlette==4.0.1
