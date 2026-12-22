@@ -53,6 +53,37 @@ def monitor(data, starts, old, core):
             check.update(status='late_verified' if late else 'verified', end=now, missed=late)
         elif elapsed < 0 or elapsed >= VERIFY_SECONDS:
             check.update(status='unverified', missed=True)
+    if check:
+        active = {i for i, row in data['maps'].items() if row['state'] != 'sleeping'}
+        expected = len(active) - 1
+        def healthy(i):
+            row = data['maps'].get(i, {})
+            signal = data['signals'].get(i)
+            return (core <= active and i in active and row.get('listener')
+                    and row.get('state') == 'ready' and signal is not None
+                    and not any(signal.get(k) for k in ('fatal', 'overflow', 'index', 'quad1076'))
+                    and row.get('incoming') == row.get('outgoing') == expected)
+        # Local evidence is separate from the conservative fleet verdict.
+        check['target_links_ok'] = all(healthy(i) for i in check['maps'])
+        check['affected'] = sorted(i for i in active | core if not healthy(i))
+        elapsed = now - check['start']
+        if not changed and elapsed <= 690 and (not contiguous or elapsed < 0):
+            check['sample_gap'] = True
+        if check.get('end') and 0 <= elapsed <= 600 and not full:
+            check.setdefault('relapse', now)
+        if 600 <= elapsed <= 690 and 'ten_minute' not in check:
+            if check.get('sample_gap'):
+                outcome = 'incomplete'
+            elif check.get('relapse'):
+                outcome = 'relapsed'
+            elif check['status'] == 'verified' and full:
+                outcome = 'sustained'
+            else:
+                outcome = 'late' if full and check.get('end') else 'unverified'
+            check['ten_minute'] = outcome
+            check['ten_minute_affected'] = check['affected']
+        elif elapsed > 690 and 'ten_minute' not in check:
+            check['ten_minute'] = 'incomplete'
     return dict(time=now, starts=current, warnings=warnings, verification=check, full=full)
 
 
@@ -78,4 +109,11 @@ def display(state, now, network):
                  'pending': 'checking', 'unverified': 'unverified'}[check['status']]
         maps = ', '.join(map(str, check['maps']))
         network += f' · Last restart ({maps}), link counts {label}'
+        if not state.get('full', False) and check.get('affected'):
+            affected = ', '.join(map(str, check['affected']))
+            network += f' · Current link issues ({affected})'
+            if check.get('target_links_ok'):
+                network += ' · Restarted map links healthy'
+        if check.get('ten_minute'):
+            network += ' · First 10 min ' + check['ten_minute']
     return alerts, network

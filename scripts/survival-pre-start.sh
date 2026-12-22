@@ -379,6 +379,26 @@ SCANNER_PID=$!
 # UE5 treats "America" as the map URL (Failed to enter Survival_1 / Overmap,
 # then SIGSEGV). Quote only args that contain spaces so -MultiHome=$POD_IP is
 # still substituted by run.sh.
+# BEGIN optional core keepalive
+if [[ -f /workspace/config/enable-core-keepalive-2205802 ]]; then
+  _pilot_game=
+  _pilot_igw=
+  _pilot_override=0
+  for _pilot_arg in "$@"; do
+    case "$_pilot_arg" in
+      -Port=*) _pilot_game="${_pilot_arg#*=}" ;;
+      -IGWPort=*) _pilot_igw="${_pilot_arg#*=}" ;;
+      *KeepAliveTime=*) _pilot_override=1 ;;
+    esac
+  done
+  case "$_pilot_game/$_pilot_igw/$_pilot_override" in
+    7777/7888/0|7778/7889/0|7779/7890/0|7780/7891/0|7781/7892/0)
+      set -- "$@" '-ini:Dreamworld:[/Script/InfiniteGameWorlds.IgwNetDriver]:KeepAliveTime=0.025'
+      ;;
+  esac
+  unset _pilot_game _pilot_igw _pilot_override _pilot_arg
+fi
+# END optional core keepalive
 quoted_args=()
 for _arg in "$@"; do
   if [[ "$_arg" == *" "* ]]; then
