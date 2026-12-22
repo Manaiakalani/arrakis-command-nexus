@@ -26,7 +26,7 @@ jobs:
           python3 scripts/test_fleet_ops.py
           cd scripts/fleet
           python3 test_manager.py
-          python3 -m unittest test_guard test_recovery test_install test_advisory
+          python3 -m unittest test_guard test_recovery test_install test_advisory test_extended test_keepalive
 
   security-scan:
     runs-on: ubuntu-latest

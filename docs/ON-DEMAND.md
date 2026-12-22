@@ -123,3 +123,15 @@ A Hagga wait of at least 1,800 seconds for a known remote core peer raises a war
 A change to a core container start timestamp begins verification. The first observation establishes a baseline. The guard requires two consecutive clean observations within five minutes of detecting the change. All active maps must be ready, listening and have exactly one incoming and one outgoing connection per other active map. The audit must be free of issues, partition index errors, fatal signals and channel overflows. A gap over 90 seconds resets the streak. A further restart starts a new check. The last outcome appears in `advisory.verification` and the rolling partition history. A missed deadline leaves an unverified outcome and raises a warning until two clean readings establish late recovery. The result covers link counts only. Travel warnings remain independent.
 
 Connection counts cannot prove that travel succeeds or that all endpoints are distinct. Inspect peer warnings as well. The advisory never locks a route or requests a restart.
+
+## Core keepalive pilot
+
+The pilot is disabled by default. For Linux build 2205802 only, an empty file named `config/enable-core-keepalive-2205802` opts the five standard game/IGW port pairs into a 25 ms IGW keepalive at next process start. The launcher preserves an existing keepalive override. Optional maps and client networking stay unchanged. Remove the marker before upgrading or changing port assignments.
+
+In a four-hour idle comparison, 25 ms and 33 ms held all links. The default lost links and 40 ms had a fatal partition error. The 25 ms setting also passed a separate two-hour trial. It roughly doubled early inter-map traffic. No player transfers were tested. This is experimental.
+
+Back up and restore-test the world first. During an empty maintenance window, pause admission and verify fresh occupancy and travel data. Coordinate recovery automation. Stop all five core maps gracefully. Create the marker and start the existing Hagga and Deep Desert containers first. Wait 150 seconds, start Overmap, then Arrakeen and Harko at ten-second intervals. Staggering eliminated observed startup drops in the trial. Preserve container identities when using per-container network rules.
+
+Check each new boot for the keepalive argument without exposing other arguments. Verify listeners, readiness, four links each way and no rising UDP drops at five and ten minutes. The dashboard now distinguishes a recovered target from other affected maps and tracks the first ten minutes for relapse. Monitoring cannot confirm successful travel. Reopen for a controlled round trip through Overmap and monitor for delayed failures.
+
+To revert, drain the farm again, remove the marker and repeat the staged restart. Confirm the pilot flag is absent and all maps recover. No database migration is required.

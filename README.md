@@ -162,6 +162,8 @@ Linux build 2205802 can run five core maps and wake 36 other destinations as nee
 ./dune init --on-demand --host-ip "$LAN_ADDRESS" --backup-dir "$PRIVATE_BACKUP_DIR"
 ```
 
+For build 2205802, see the [optional core keepalive pilot](docs/ON-DEMAND.md#core-keepalive-pilot) for idle peer loss, staged startup and rollback.
+
 For an existing installation, `./dune init --check-fleet 41` reads the manager snapshot without changing settings. The [isolated validation script](scripts/fleet/verify-clean.sh) checks a clean installation using cached database images and synthetic inputs.
 
 ## Prerequisites
