@@ -132,18 +132,26 @@ async def get_health(request: Request) -> dict[str, object]:
 
 @router.get("/ready")
 async def get_ready(request: Request) -> dict:
-    raw = await request.app.state.docker_service.get_readiness()
+    docker_service = request.app.state.docker_service
+    raw = await docker_service.get_readiness()
     checks = []
+    map_roles = getattr(docker_service, "_map_roles", set())
     for name, detail in raw.get("details", {}).items():
         if isinstance(detail, dict):
+            role = detail.get("role", "service")
+            raw_status = detail.get("status")
+            # Sleeping on-demand maps are intentionally stopped. Reporting them
+            # as failed checks makes a healthy 41-map fleet look broken.
+            if role in map_roles and raw_status not in ("running", "completed"):
+                continue
             label = name.replace("dune-awakening-", "").replace("-1", "")
-            check_status = "ok" if detail.get("status") in ("running", "completed") else "fail"
-            if detail.get("health") == "unhealthy":
+            check_status = "ok" if raw_status in ("running", "completed") else "fail"
+            if raw_status == "running" and detail.get("health") == "unhealthy":
                 check_status = "warn"
             checks.append({
                 "name": label,
                 "status": check_status,
-                "message": detail.get("role", "service"),
+                "message": role,
             })
     return {
         "status": raw.get("status", "warn"),

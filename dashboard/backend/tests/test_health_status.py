@@ -33,6 +33,16 @@ class HealthStatusTests(unittest.TestCase):
         svc = SimpleNamespace(name="dune-awakening-overmap-1", status="error", health=None, latency_ms=0)
         self.assertEqual(service_to_frontend(svc)["status"], "offline")
 
+    def test_exited_unhealthy_map_is_sleeping_not_degraded(self):
+        svc = SimpleNamespace(name="dune-awakening-testing_hephaestus-1", status="exited", health="unhealthy", latency_ms=0)
+        payload = service_to_frontend(svc)
+        self.assertEqual(payload["status"], "sleeping")
+        self.assertEqual(payload["message"], "sleeping")
+
+    def test_exited_unhealthy_non_map_is_stopped(self):
+        svc = SimpleNamespace(name="dune-awakening-gateway-1", status="exited", health="unhealthy", latency_ms=0)
+        self.assertEqual(service_to_frontend(svc)["status"], "stopped")
+
     def test_init_name_variants(self):
         self.assertTrue(is_init_container("dune-awakening-db-init-1"))
         self.assertTrue(is_init_container("db_init"))

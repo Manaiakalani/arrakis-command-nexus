@@ -202,7 +202,7 @@ export class ApiClient {
   }
 
   grantItem(id: string, templateId: string, stackSize: number = 1, qualityLevel: number = 0, requestId?: string) {
-    return this.request<{ success: boolean; item_id: number; template_id: string; stack_size: number; warning?: string; player_online?: boolean; inventory_status?: "present" | "unconfirmed" }>(`/characters/${encodeURIComponent(id)}/grant-item`, {
+    return this.request<{ success: boolean; item_id: number; item_ids?: number[]; template_id: string; stack_size: number; warning?: string; player_online?: boolean; inventory_status?: "present" | "unconfirmed" }>(`/characters/${encodeURIComponent(id)}/grant-item`, {
       method: 'POST',
       body: JSON.stringify({ template_id: templateId, stack_size: stackSize, quality_level: qualityLevel, request_id: requestId }),
     });

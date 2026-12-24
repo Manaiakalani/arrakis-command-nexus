@@ -6,10 +6,12 @@ from services.character_service import CharacterService
 from services.grant_resolution import (
     DEFAULT_ITEM_STATS,
     GHOST_RECIPE_IDS,
+    MAX_GRANT_STACKS,
     classify_grant_template,
     family_token,
     recipe_tail,
     sibling_prefix,
+    split_stack_sizes,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -89,6 +91,45 @@ class GrantCatalogInvariantTests(unittest.TestCase):
     def test_known_templates_keep_ghosts_out_of_grant_buttons_only(self):
         # Back-compat aliases may remain in KNOWN_TEMPLATES; buttons must not.
         self.assertTrue(GHOST_RECIPE_IDS.isdisjoint(catalog_template_ids()))
+
+    def test_known_templates_have_no_duplicate_keys(self):
+        import ast
+        source = (REPO_ROOT / "dashboard/backend/services/character_service.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", None) == "KNOWN_TEMPLATES":
+                keys = [key.value for key in node.value.keys]
+                self.assertEqual(len(keys), len(set(keys)))
+                return
+        self.fail("KNOWN_TEMPLATES not found")
+
+    def test_catalog_is_complete_and_verified_against_live_snapshot(self):
+        import json
+        snapshot = json.loads((REPO_ROOT / "dashboard/backend/tests/fixtures/live_items.json").read_text(encoding="utf-8"))
+        live = {row["id"]: row for row in snapshot["items"]}
+        ids = catalog_template_ids()
+        # Every live template except SolarisCoin (handled by quick Solari grant)
+        # appears in the catalog, and nothing unverified appears in a button.
+        expected = set(live) - {"SolarisCoin"}
+        self.assertEqual(ids, expected)
+        source = CATALOG_PATH.read_text(encoding="utf-8")
+        # No duplicate individual entries and no HTML entities in labels.
+        singles = re.findall(r"\{ kind: 'item', templateId: \"([^\"]+)\", quantity: (\d+), label: \"([^\"]+)\" \}", source)
+        single_ids = [tid for tid, _, _ in singles]
+        self.assertEqual(len(single_ids), len(set(single_ids)))
+        self.assertNotIn("&apos;", source)
+        labels = [label for _, _, label in singles]
+        self.assertEqual(len(labels), len(set(labels)))
+        for tid, quantity, _ in singles:
+            self.assertLessEqual(int(quantity), int(live[tid]["max_stack"]), tid)
+
+    def test_split_stack_sizes(self):
+        self.assertEqual(split_stack_sizes(5, 10), [5])
+        self.assertEqual(split_stack_sizes(25, 10), [10, 10, 5])
+        self.assertEqual(split_stack_sizes(5, None), [5])
+        with self.assertRaises(ValueError):
+            split_stack_sizes(10000, 1)
+        self.assertEqual(len(split_stack_sizes(MAX_GRANT_STACKS, 1)), MAX_GRANT_STACKS)
 
 
 if __name__ == "__main__":

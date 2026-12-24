@@ -19,12 +19,15 @@ class TemplateBrowseTest(unittest.IsolatedAsyncioTestCase):
         }
         result = await service.list_item_templates("*")
         self.assertEqual(result, await service.list_item_templates())
-        self.assertEqual(result["total"], 522)
-        self.assertEqual(len(result["templates"]), 522)
+        # Only live inventory templates are browsable; unverified catalog-only
+        # aliases (such as "Extra") must not appear as grantable buttons.
+        self.assertEqual(result["total"], 521)
+        self.assertEqual(len(result["templates"]), 521)
         self.assertEqual(result["templates"][0]["id"], "Silicone")
         for query in ("sandstone", "MINERALS"):
             search = await service.list_item_templates(query)
             self.assertEqual(search["templates"][0]["source"], "inventory")
+        self.assertFalse(any(item["id"] == "Extra" for item in result["templates"]))
 
     async def test_material_preserves_native_stats(self):
         connection = SimpleNamespace(fetchval=AsyncMock(

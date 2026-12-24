@@ -3,7 +3,7 @@
 import { usePreference } from '@/hooks/usePreference';
 import { useAccess } from '@/components/RoleAccess';
 
-import { Building2, Car, Info, MapPin, RefreshCcw, Square, Users } from 'lucide-react';
+import { Building2, Car, Info, MapPin, RefreshCcw, Search, Square, Users } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useCallback, useMemo, useState } from 'react';
 
@@ -13,7 +13,7 @@ import { MapCardSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/ToastProvider';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { apiClient } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, friendlyServiceName } from '@/lib/utils';
 
 const HaggaBasinMap = dynamic(() => import('@/components/HaggaBasinMap').then((mod) => mod.HaggaBasinMap), {
   ssr: false,
@@ -94,12 +94,29 @@ export default function MapsPage() {
   }
 
   const [fleetFirst, setFleetFirst] = usePreference<boolean>('fleet-first', false);
+  const [mapQuery, setMapQuery] = useState('');
+  const [mapFilter, setMapFilter] = useState<'all' | 'core' | 'on-demand' | 'running' | 'sleeping'>('all');
+  const [showSleeping, setShowSleeping] = useState(false);
   const ops = maps.find(map => map.operations)?.operations;
   const managed = maps.filter(map => map.fleet?.managed);
   const singleManaged = managed.some(map => map.name === single?.name);
   const running = maps.filter(map => map.status === 'running');
   const bulkTargets = running.filter(map => !map.fleet?.managed);
-  const bulkScope = managed.length ? 'all running unmanaged maps' : 'every running map';
+  const bulkScope = managed.length ? 'all running core maps (on-demand maps are excluded)' : 'every running map';
+  const sleepingCount = maps.filter(map => map.status !== 'running' && map.fleet?.managed && map.fleet.state === 'sleeping').length;
+  const mapTerm = mapQuery.trim().toLowerCase();
+  const visibleMaps = maps.filter((map) => {
+    const fleetState = map.fleet?.state ?? map.status;
+    const matchesQuery = !mapTerm || [map.name, map.fleet?.map, friendlyServiceName(map.name)]
+      .filter(Boolean).some(value => String(value).toLowerCase().includes(mapTerm));
+    if (!matchesQuery) return false;
+    if (mapFilter === 'core') return !map.fleet?.managed;
+    if (mapFilter === 'on-demand') return !!map.fleet?.managed;
+    if (mapFilter === 'running') return map.status === 'running';
+    if (mapFilter === 'sleeping') return map.status !== 'running' && !!map.fleet?.managed;
+    const sleeping = map.status !== 'running' && map.fleet?.managed && fleetState === 'sleeping';
+    return showSleeping || !sleeping;
+  });
   if (error && !maps.length) return <ApiError title="Couldn’t load maps" error={error} onRetry={refetch} />;
 
   return (
@@ -123,7 +140,7 @@ export default function MapsPage() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Map fleet</h2>
           <p className="mt-1 text-sm text-th-text-s">
-            {loading ? 'Checking maps…' : `${running.length} of ${maps.length} running`}
+            {loading ? 'Checking maps…' : `${running.length} of ${maps.length} running · ${sleepingCount} sleeping on demand`}
           </p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
@@ -131,12 +148,38 @@ export default function MapsPage() {
             <MapPin aria-hidden="true" className="size-4" />{fleetFirst ? 'Show map first' : 'Show fleet first'}
           </button>
           <button type="button" disabled={!operate || busy || !bulkTargets.length} onClick={() => setPendingBulk('restart')} className="dune-button-muted gap-2">
-            <RefreshCcw aria-hidden="true" className="size-4" /> Restart all
+            <RefreshCcw aria-hidden="true" className="size-4" /> {managed.length ? 'Restart core maps' : 'Restart all'}
           </button>
           <button type="button" disabled={!operate || busy || !bulkTargets.length} onClick={() => setPendingBulk('stop')} className="dune-button-muted gap-2">
-            <Square aria-hidden="true" className="size-4" /> Stop all
+            <Square aria-hidden="true" className="size-4" /> {managed.length ? 'Stop core maps' : 'Stop all'}
           </button>
         </div>
+      </div>
+      <div className="flex flex-col gap-3 rounded-xl border border-th-border-m/70 bg-th-surface-s/40 p-3 sm:flex-row sm:items-center">
+        <label className="relative min-w-0 flex-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 size-4 text-th-text-m" />
+          <input type="search" className="dune-input w-full pl-9" aria-label="Search maps" placeholder="Search maps by name or map ID"
+            value={mapQuery} onChange={(event) => setMapQuery(event.target.value)} />
+        </label>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter maps">
+          {([
+            ['all', 'All shown'],
+            ['core', 'Core'],
+            ['on-demand', 'On demand'],
+            ['running', 'Running'],
+            ['sleeping', 'Sleeping'],
+          ] as const).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={mapFilter === value}
+              className="dune-button-muted min-h-11 px-3 text-xs aria-pressed:border-th-accent aria-pressed:text-th-accent"
+              onClick={() => setMapFilter(value)}>{label}</button>
+          ))}
+          {sleepingCount > 0 && mapFilter === 'all' && (
+            <button type="button" className="min-h-11 px-2 text-xs text-th-accent underline" onClick={() => setShowSleeping(v => !v)}>
+              {showSleeping ? 'Hide sleeping maps' : `Show ${sleepingCount} sleeping maps`}
+            </button>
+          )}
+        </div>
+        <p className="text-xs text-th-text-m" role="status">{visibleMaps.length} of {maps.length} shown</p>
       </div>
       <div className="grid items-start gap-section xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className={cn('min-w-0', fleetFirst && 'order-2 xl:order-none')}>
@@ -167,8 +210,10 @@ export default function MapsPage() {
                 <MapCardSkeleton />
                 <MapCardSkeleton />
               </>
+            ) : visibleMaps.length === 0 ? (
+              <p role="status" className="glass-panel p-panel text-sm text-th-text-s">No maps match the current filter.</p>
             ) : (
-              maps.map((map) => (
+              visibleMaps.map((map) => (
                 <MapCard key={map.name} map={map} busy={!operate || busy} onBackup={handleBackup} onHold={async name => {
                   setBusy(true);
                   try { await apiClient.holdMap(name); toast('One-hour hold requested', 'success'); await refetch(); }
@@ -192,7 +237,7 @@ export default function MapsPage() {
         </div>
         <ApiError compact title="Base count unavailable" error={bases.error} onRetry={bases.refetch} />
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {maps.map((map) => {
+          {visibleMaps.map((map) => {
             const mapPlayers = players.filter((p) => p.map === map.name);
             const isSelected = selectedMapVehicles === map.name;
             const mapVehicles = isSelected ? (vehicles.data ?? []) : [];
@@ -211,7 +256,7 @@ export default function MapsPage() {
 
             return (
               <div key={map.name} className={cn('rounded-2xl border p-4', map.status === 'running' ? 'border-emerald-500/15 bg-th-surface-s/50' : 'border-th-border-m/80 bg-th-surface-s/30')}>
-                <h3 className="truncate font-semibold text-th-text">{map.name}</h3>
+                <h3 className="truncate font-semibold text-th-text" title={map.name}>{friendlyServiceName(map.name)}</h3>
                 <div className="mt-3 space-y-2">
                   <div className="flex items-center justify-between text-sm">
                     <span className="inline-flex items-center gap-1.5 text-th-text-m"><Users aria-hidden="true" className="h-3.5 w-3.5" /> Players</span>
@@ -254,10 +299,10 @@ export default function MapsPage() {
           <Info aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
           <div>
             <p className="mt-1 text-sm leading-relaxed text-th-text-m">
-              To add a new map server, define a new service in <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-th-accent">docker-compose.basic.yml</code> using
-              the game server image and set the <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-th-accent">PARTITION_MAP_NAME</code> environment variable
-              to the desired map name. Restart the stack with <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-th-accent">docker compose up -d</code> and
-              the new map server will appear here automatically. Use the Backups page to create a snapshot before making changes.
+              Core maps are defined as services in the active compose overlay. On-demand fleets are installed with{' '}
+              <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-th-accent">./dune init --on-demand</code>{' '}
+              and managed by the on-demand map manager (see <code className="rounded bg-th-surface px-1.5 py-0.5 text-xs text-th-accent">docs/ON-DEMAND.md</code>).
+              Sleeping on-demand maps wake automatically on travel or from this page. Use the Backups page to create a snapshot before making changes.
             </p>
           </div>
         </div>
@@ -279,7 +324,7 @@ export default function MapsPage() {
         title={`${pendingBulk === 'stop' ? 'Stop' : 'Restart'} ${bulkScope}?`}
         message={
           bulkTargets.length
-            ? `This will ${pendingBulk} ${bulkTargets.map((map) => map.name).join(', ')}. Connected players will be disconnected.`
+            ? `This will ${pendingBulk} ${bulkTargets.map((map) => friendlyServiceName(map.name)).join(', ')}. Connected players will be disconnected.`
             : 'No running maps to act on.'
         }
         confirmLabel={pendingBulk === 'stop' ? 'Stop maps' : 'Restart maps'}

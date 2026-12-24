@@ -99,8 +99,9 @@ export default function OverviewPage() {
   async function restartAll() {
     setRestarting(true);
     try {
-      const results = await Promise.allSettled(running.map(map => apiClient.restartMap(map.name)));
-      const failed = running.filter((_, index) => results[index].status === 'rejected');
+      const targets = running.filter(map => !map.fleet?.managed);
+      const results = await Promise.allSettled(targets.map(map => apiClient.restartMap(map.name)));
+      const failed = targets.filter((_, index) => results[index].status === 'rejected');
       if (failed.length) toast(`Couldn’t restart ${failed.map(map => map.name).join(', ')}.`, 'error');
       else toast('All running maps are restarting.', 'success');
       await mutate();
@@ -124,7 +125,7 @@ export default function OverviewPage() {
 
   const checkLabels = { ok: 'Passed', warn: 'Warning', fail: 'Failed' };
   const affected = services.filter(needsAttention);
-  const stopped = maps.filter(map => map.status !== 'running');
+  const stopped = maps.filter(map => map.status !== 'running' && !(map.fleet?.managed && map.fleet.state === 'sleeping'));
   const impacted = uptime?.events?.length ? uptime.events.filter(event => event.status !== 'up').length : null;
   return (
     <div className="space-y-section">
@@ -167,13 +168,16 @@ export default function OverviewPage() {
         <div className="contents xl:block xl:space-y-section">
           <ServiceList services={services} busy={busyService} controls={operate ? controls : () => null} />
           <div className="order-3">
-            <MapPanel maps={maps} busy={restarting || !!busyService} canOperate={operate} restart={() => setPending({
-              title: 'Restart every running map?',
-              message: `Players on ${running.map(map => map.name).join(', ')} will be disconnected while those maps restart.`,
-              confirmLabel: 'Restart maps',
-              variant: 'danger',
-              run: restartAll,
-            })} />
+            <MapPanel maps={maps} busy={restarting || !!busyService} canOperate={operate} restart={() => {
+              const targets = running.filter(map => !map.fleet?.managed);
+              setPending({
+                title: targets.length === running.length ? 'Restart every running map?' : 'Restart running core maps?',
+                message: `Players on ${targets.map(map => friendlyServiceName(map.name)).join(', ')} will be disconnected while those maps restart. On-demand maps are excluded.`,
+                confirmLabel: 'Restart maps',
+                variant: 'danger',
+                run: restartAll,
+              });
+            }} />
           </div>
         </div>
         <div className="contents xl:block xl:space-y-section">

@@ -9,6 +9,7 @@ export const healthDotClass: Record<DisplayHealth, string> = {
   offline: 'bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.75)]',
   starting: 'bg-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.75)]',
   stopped: 'bg-stone-400 dark:bg-slate-500',
+  sleeping: 'bg-sky-400/70 dark:bg-sky-500/70',
   completed: 'bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.5)]',
 };
 
@@ -19,6 +20,7 @@ export const healthPillClass: Record<DisplayHealth, string> = {
   offline: 'border-red-500/20 bg-red-500/10 text-red-700 dark:text-red-300',
   starting: 'border-sky-500/20 bg-sky-500/10 text-sky-800 dark:text-sky-200',
   stopped: 'border-th-border/80 bg-th-surface-s/70 text-th-text-s',
+  sleeping: 'border-sky-500/20 bg-sky-500/10 text-sky-800 dark:text-sky-200',
   completed: 'border-sky-500/20 bg-sky-500/10 text-sky-800 dark:text-sky-200',
 };
 
@@ -29,6 +31,7 @@ export const healthLabel: Record<DisplayHealth, string> = {
   offline: 'Offline',
   starting: 'Starting',
   stopped: 'Stopped',
+  sleeping: 'Sleeping',
   completed: 'Completed',
 };
 

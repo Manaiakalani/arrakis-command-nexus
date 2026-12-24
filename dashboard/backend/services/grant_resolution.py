@@ -63,6 +63,31 @@ RECIPE_NOTE = (
 
 Outcome = Literal["exact", "recipe_tail", "known_unconfirmed", "unknown"]
 
+MAX_GRANT_STACKS = 50
+
+
+def split_stack_sizes(total: int, max_stack: int | None) -> list[int]:
+    """Split ``total`` into stack rows that respect the observed max stack.
+
+    Unknown/zero max stack means no split (one row). Raises ValueError when the
+    requested total would require an unreasonable number of rows.
+    """
+    if total < 1:
+        raise ValueError("Quantity must be at least 1")
+    if not max_stack or max_stack < 1 or total <= max_stack:
+        return [total]
+    full, remainder = divmod(total, max_stack)
+    sizes = [max_stack] * full
+    if remainder:
+        sizes.append(remainder)
+    if len(sizes) > MAX_GRANT_STACKS:
+        raise ValueError(
+            f"Requested quantity {total} would create {len(sizes)} stacks at the "
+            f"largest observed stack of {max_stack} (limit {MAX_GRANT_STACKS}). "
+            "Grant a smaller quantity in batches."
+        )
+    return sizes
+
 
 @dataclass(frozen=True)
 class GrantResolution:

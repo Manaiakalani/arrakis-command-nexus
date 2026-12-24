@@ -1,0 +1,1985 @@
+{
+  "captured_from": "dune.items on daspicebox (build 2207598)",
+  "items": [
+    {
+      "id": "AluminiumBar",
+      "count": 2,
+      "max_stack": 500,
+      "min_stack": 6
+    },
+    {
+      "id": "Ammo",
+      "count": 24,
+      "max_stack": 1000,
+      "min_stack": 21
+    },
+    {
+      "id": "AntiRadiationPill",
+      "count": 5,
+      "max_stack": 20,
+      "min_stack": 4
+    },
+    {
+      "id": "AtreLMG4",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "AtreLMG5",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "AtreSmg2",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "AzuriteOre",
+      "count": 6,
+      "max_stack": 312,
+      "min_stack": 1
+    },
+    {
+      "id": "Basalt",
+      "count": 2,
+      "max_stack": 2,
+      "min_stack": 1
+    },
+    {
+      "id": "BasicBuildingTool",
+      "count": 7,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BauxiteOre",
+      "count": 4,
+      "max_stack": 53,
+      "min_stack": 6
+    },
+    {
+      "id": "Binoculars_1",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Bloodsack_01",
+      "count": 15,
+      "max_stack": 10,
+      "min_stack": 1
+    },
+    {
+      "id": "Bloodsack_02",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Bloodsack_03",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Bloodsack_Unique_Durable_04",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BodyFluidExtractor",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BodyFluidExtractor_02",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BodyFluidExtractor_03",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyBoost_3",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyBoost_4",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyBoost_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyChassis_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyEngine_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyGenerator_3",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyGenerator_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyHullBack_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyHullFront_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyInventory_3",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyInventory_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyLocomotion_6",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyMining_3",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyMining_4",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "BuggyMining_6",
+      "count": 1,
+      "max_stack": 2,
+      "min_stack": 2
+    },
+    {
+      "id": "BuildingBlueprint_CopyDevice",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "CHOAMSword",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "CHOAMSword_0",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "CHOAMSword_1",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "CHOAMSword_2",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "CHOAMSword_3",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ChoamCom1",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ChoamSda1",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ChoamSda6",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "CobaltBar",
+      "count": 10,
+      "max_stack": 500,
+      "min_stack": 10
+    },
+    {
+      "id": "Combat_Choam_Heavy01_Boots",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy01_Bottom",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy01_Gloves",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy01_Helmet",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy01_Top",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy02_Boots",
+      "count": 7,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy02_Bottom",
+      "count": 7,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy02_Gloves",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy02_Helmet",
+      "count": 6,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy02_Top",
+      "count": 6,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy03_Boots",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy03_Bottom",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy03_Gloves",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy03_Helmet",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy03_Top",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy04_Bottom",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy04_Gloves",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy04_Helmet",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy04_Shoes",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Heavy04_Top",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light02_Bottom",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light02_Helmet",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light02_Top",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light03_Boots",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light03_Bottom",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light03_Helmet",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light05_Boots",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light05_Gloves",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light06_Boots",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light06_Bottom",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light06_Gloves",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light06_Helmet",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Light06_Top",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Choam_Scout03_Top",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Light_Unique_DewReap_Gloves_03_Schematic",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Nati_ScavengerRags02_Bottom",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Neut_AtreidesDeserterUnique03_Top_Schematic",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Combat_Neut_SmugglerDeserterUnique02_Bottom_Schematic",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ContractCHOAMCommuninetTransceiver",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ContractFactionFalsifiedCommunicationsLog",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ContractFactionSpyEncryptedReport",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ContractItem",
+      "count": 40,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ContractPlanetologist1AReels",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ContractPlanetologist2AReels",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ContractPlanetologist3AReels",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ContractScavengers1AutomatedPoisonSniffer",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ContractScavengers1HoltzmanAmplifier",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ContractSlavers1DeserterArmors",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "CopperBar",
+      "count": 5,
+      "max_stack": 500,
+      "min_stack": 246
+    },
+    {
+      "id": "D_GreatHouseComponent12",
+      "count": 1,
+      "max_stack": 500,
+      "min_stack": 500
+    },
+    {
+      "id": "D_OldImperialComponent9",
+      "count": 2,
+      "max_stack": 500,
+      "min_stack": 500
+    },
+    {
+      "id": "Decajon",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "DewReaper_Prototype",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "DewReaper_Scythe",
+      "count": 6,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "DewReaper_prototype",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Dirk",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Dirk_1",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "DolomiteRock",
+      "count": 5,
+      "max_stack": 86,
+      "min_stack": 6
+    },
+    {
+      "id": "DuraluminumRod",
+      "count": 1,
+      "max_stack": 424,
+      "min_stack": 424
+    },
+    {
+      "id": "Emote_AdjustStillsuit",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_AtreSalute_01",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_Bow_01",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_ChusukMusic_01",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_Clap_01",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_ExamineGround",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_Follow_01",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_GiftOfWater",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_KaitanBow_01",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_No_01",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_Point_01",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_Sardaukar_BloodWipe",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_Sardaukar_Kneel",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_ScanHorizon",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_ShakeOffSand_01",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_Sit_01",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_Threaten_01",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_ThumperBack",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_ThumperForward",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_ThumperLeft",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_ThumperRight",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_WatershipperFreeze",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_WatershipperSalute",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_WormSign",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Emote_Yes_01",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ErythriteCrystal",
+      "count": 3,
+      "max_stack": 45,
+      "min_stack": 2
+    },
+    {
+      "id": "FlourSand",
+      "count": 11,
+      "max_stack": 700,
+      "min_stack": 1
+    },
+    {
+      "id": "FremenComponent1",
+      "count": 16,
+      "max_stack": 500,
+      "min_stack": 1
+    },
+    {
+      "id": "FremenComponent2",
+      "count": 23,
+      "max_stack": 500,
+      "min_stack": 1
+    },
+    {
+      "id": "FuelCanister",
+      "count": 35,
+      "max_stack": 10,
+      "min_stack": 1
+    },
+    {
+      "id": "FuelCanister_Large",
+      "count": 29,
+      "max_stack": 10,
+      "min_stack": 1
+    },
+    {
+      "id": "FuelCanister_Medium",
+      "count": 6,
+      "max_stack": 3,
+      "min_stack": 1
+    },
+    {
+      "id": "FullSuspensorBelt",
+      "count": 10,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "GreatHouseComponent1",
+      "count": 15,
+      "max_stack": 500,
+      "min_stack": 3
+    },
+    {
+      "id": "GreatHouseComponent2",
+      "count": 13,
+      "max_stack": 500,
+      "min_stack": 3
+    },
+    {
+      "id": "HandHeldTorch",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HarkAr2",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HarkAr4",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HarkAr5",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HarkAr6",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HarkAr7",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HarkHeavyPistol2",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HealthPack_Channeled",
+      "count": 5,
+      "max_stack": 20,
+      "min_stack": 10
+    },
+    {
+      "id": "HealthPack_Channeled_2",
+      "count": 1,
+      "max_stack": 2,
+      "min_stack": 2
+    },
+    {
+      "id": "HealthPack_Channeled_3",
+      "count": 3,
+      "max_stack": 30,
+      "min_stack": 1
+    },
+    {
+      "id": "HealthPack_Channeled_4",
+      "count": 1,
+      "max_stack": 35,
+      "min_stack": 35
+    },
+    {
+      "id": "HeavyAmmo",
+      "count": 22,
+      "max_stack": 1000,
+      "min_stack": 83
+    },
+    {
+      "id": "HeavyPistol_Unique_Bleed_04_Schematic",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HeavyPistol_Unique_Bleed_05",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HighCapacityLiterjon",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HighCapacityLiterjon_02_Schematic",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HoltzmanShieldActiveDrain",
+      "count": 9,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HoltzmanShieldActiveDrain2",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HoltzmanShieldActiveDrain3",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "HoltzmanShieldActiveDrain_Story_Paranoid",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Hook_01",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "InfantryRocketAmmo",
+      "count": 6,
+      "max_stack": 250,
+      "min_stack": 100
+    },
+    {
+      "id": "IronBar",
+      "count": 11,
+      "max_stack": 500,
+      "min_stack": 2
+    },
+    {
+      "id": "JourneyChaumasPoison",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "JourneyChaumurkyPoison",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Kindjal_1",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Literjon",
+      "count": 20,
+      "max_stack": 5,
+      "min_stack": 1
+    },
+    {
+      "id": "Literjon_T6",
+      "count": 7,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "MagnetiteOre",
+      "count": 9,
+      "max_stack": 199,
+      "min_stack": 1
+    },
+    {
+      "id": "MelangeSpice",
+      "count": 7,
+      "max_stack": 500,
+      "min_stack": 50
+    },
+    {
+      "id": "MiningTool_1h_Heavy",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "MiningTool_1h_Standard",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "MiningTool_1h_Unique_01",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "MiningTool_2h_Standard",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Mouse_Corpse",
+      "count": 2,
+      "max_stack": 44,
+      "min_stack": 6
+    },
+    {
+      "id": "Napalm",
+      "count": 2,
+      "max_stack": 50,
+      "min_stack": 50
+    },
+    {
+      "id": "Oil",
+      "count": 14,
+      "max_stack": 500,
+      "min_stack": 10
+    },
+    {
+      "id": "OldImperialComponent1",
+      "count": 15,
+      "max_stack": 500,
+      "min_stack": 22
+    },
+    {
+      "id": "OldImperialComponent2",
+      "count": 13,
+      "max_stack": 500,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterLightBoost_4",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterLightChassis_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterLightEngine_6",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterLightInventory_4",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterLightLauncher_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterLightLocomotion_5",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterLightLocomotion_6",
+      "count": 6,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterLightLocomotion_Unique_Speed_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterLightScanner_4",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterMediumBoost_6",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterMediumEngine_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterMediumGenerator_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterMediumHullBack_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterMediumHullFront_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterMediumHull_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterMediumInventory_5",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterMediumLauncher_6",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterMediumLocomotion_6",
+      "count": 14,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "OrnithopterTransportEngine_6",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "PartialStabilizationBelt",
+      "count": 7,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "PlantFiber",
+      "count": 18,
+      "max_stack": 500,
+      "min_stack": 2
+    },
+    {
+      "id": "PortableLight",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "PowerPack",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "PowerPack2",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "PowerPack3",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "PowerPack4",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "PowerPack6",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "PowerPack7",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "PowerPack_Unique_Regen_01",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "PowerUnitVeryLight",
+      "count": 5,
+      "max_stack": 10,
+      "min_stack": 10
+    },
+    {
+      "id": "Powerpack",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Radiation_Suit",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Radiation_Suit_T5",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Rapier",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Rapier_0",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "RepairTool",
+      "count": 11,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "RepairTool3",
+      "count": 5,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "RespawnBeacon",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "RocketAmmo",
+      "count": 3,
+      "max_stack": 150,
+      "min_stack": 90
+    },
+    {
+      "id": "RocketLauncher_2",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "RocketLauncher_3",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SandbikeBoost_2",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SandbikeBoost_3",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SandbikeBoost_4",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SandbikeEngine_3",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SandbikeGenerator_1",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SandbikeGenerator_3",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SandbikeHull_1",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SandbikeInventory_2",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SandbikeLocomotion_1",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SandbikeLocomotion_2",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Scanner_Base_1",
+      "count": 8,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Scattergun_Prototype",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Scattergun_Prototype0",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Schematic_UniqueBuggyBoost",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Schematic_UniqueMaulaPistol",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Schematic_UniqueRapier",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Schematic_UniqueScattergun",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Schematic_UniqueThopterBoost",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "ScrapMetal",
+      "count": 24,
+      "max_stack": 500,
+      "min_stack": 1
+    },
+    {
+      "id": "ScrapMetalKnife",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Silicone",
+      "count": 25,
+      "max_stack": 500,
+      "min_stack": 268
+    },
+    {
+      "id": "SmugDmr3",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SmugDmr4",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SmugDmr5",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SmugShot3",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SmugShot4",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Atre_Casual03_Bottom",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Atre_Casual03_Shoes",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Atre_Casual03_Top",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Choam_MaulaCastOffs01_Bottom",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Choam_MaulaCastOffs01_Top_Fremkit",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Hark_GiediCasual03_Boots",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Hark_GiediCasual03_Bottom",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Hark_GiediCasual03_Top",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Neut_ImperialCasual_Boots",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Neut_ImperialCasual_Top",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Smug_EntrepreneurCasual03_Boots",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Smug_EntrepreneurCasual03_Bottom",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Smug_EntrepreneurCasual03_Gloves",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Social_Smug_EntrepreneurCasual03_Top",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SolarisCoin",
+      "count": 19,
+      "max_stack": 159611,
+      "min_stack": 4500
+    },
+    {
+      "id": "SpiceAddictionConsumable_01",
+      "count": 7,
+      "max_stack": 100,
+      "min_stack": 2
+    },
+    {
+      "id": "SpiceAddictionConsumable_02",
+      "count": 4,
+      "max_stack": 101,
+      "min_stack": 1
+    },
+    {
+      "id": "SpiceResidue",
+      "count": 6,
+      "max_stack": 500,
+      "min_stack": 500
+    },
+    {
+      "id": "SpicedFuelCell",
+      "count": 3,
+      "max_stack": 500,
+      "min_stack": 10
+    },
+    {
+      "id": "SteelBar",
+      "count": 11,
+      "max_stack": 500,
+      "min_stack": 4
+    },
+    {
+      "id": "Stillsuit_Choam_02_Boots",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Choam_02_Gloves",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Choam_02_Mask",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Choam_02_Top",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Choam_04_Boots",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Choam_04_Gloves",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Choam_04_Mask",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Choam_04_Top",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Unique_Armored_01_Boots_Schematic",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Unique_Efficient_05_Boots",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Unique_Efficient_05_Gloves",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Unique_Efficient_05_Mask",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stillsuit_Unique_Efficient_05_Top",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "Stone",
+      "count": 6,
+      "max_stack": 500,
+      "min_stack": 66
+    },
+    {
+      "id": "SurveyProbeLauncher",
+      "count": 6,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "SurveyProbe_1",
+      "count": 7,
+      "max_stack": 20,
+      "min_stack": 1
+    },
+    {
+      "id": "SuspensorBelt",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "T1AssaultComponent",
+      "count": 13,
+      "max_stack": 500,
+      "min_stack": 1
+    },
+    {
+      "id": "T1ExplorationComponent",
+      "count": 14,
+      "max_stack": 467,
+      "min_stack": 1
+    },
+    {
+      "id": "T1RusherComponent",
+      "count": 16,
+      "max_stack": 500,
+      "min_stack": 2
+    },
+    {
+      "id": "T1UniqueComponent",
+      "count": 10,
+      "max_stack": 500,
+      "min_stack": 1
+    },
+    {
+      "id": "T2HeavyComponent",
+      "count": 14,
+      "max_stack": 500,
+      "min_stack": 1
+    },
+    {
+      "id": "T2MachineComponent",
+      "count": 5,
+      "max_stack": 467,
+      "min_stack": 8
+    },
+    {
+      "id": "T2UniqueComponent",
+      "count": 8,
+      "max_stack": 500,
+      "min_stack": 7
+    },
+    {
+      "id": "T3MarksmanComponent",
+      "count": 1,
+      "max_stack": 268,
+      "min_stack": 268
+    },
+    {
+      "id": "T3MiningGalleryComponent1",
+      "count": 11,
+      "max_stack": 500,
+      "min_stack": 2
+    },
+    {
+      "id": "T3MiningGalleryComponent2",
+      "count": 2,
+      "max_stack": 475,
+      "min_stack": 8
+    },
+    {
+      "id": "T3UniqueComponent",
+      "count": 4,
+      "max_stack": 483,
+      "min_stack": 9
+    },
+    {
+      "id": "T3_Tool_SurveyProbeAmmo",
+      "count": 2,
+      "max_stack": 30,
+      "min_stack": 1
+    },
+    {
+      "id": "T4HarkSpiceSiloComponent1",
+      "count": 3,
+      "max_stack": 500,
+      "min_stack": 1
+    },
+    {
+      "id": "T4HarkSpiceSiloComponent2",
+      "count": 2,
+      "max_stack": 278,
+      "min_stack": 8
+    },
+    {
+      "id": "T4HarkSpiceSiloComponent3",
+      "count": 3,
+      "max_stack": 482,
+      "min_stack": 8
+    },
+    {
+      "id": "T4MaasKharetComponent1",
+      "count": 4,
+      "max_stack": 500,
+      "min_stack": 1
+    },
+    {
+      "id": "T4MaasKharetComponent2",
+      "count": 3,
+      "max_stack": 500,
+      "min_stack": 5
+    },
+    {
+      "id": "T4MysaTarilComponent1",
+      "count": 2,
+      "max_stack": 500,
+      "min_stack": 486
+    },
+    {
+      "id": "T4MysaTarilComponent2",
+      "count": 2,
+      "max_stack": 468,
+      "min_stack": 456
+    },
+    {
+      "id": "T4PyonVillageComponent",
+      "count": 3,
+      "max_stack": 487,
+      "min_stack": 37
+    },
+    {
+      "id": "T4UniqueComponent",
+      "count": 6,
+      "max_stack": 500,
+      "min_stack": 13
+    },
+    {
+      "id": "T5DeepDesertShieldWallComponent",
+      "count": 3,
+      "max_stack": 500,
+      "min_stack": 470
+    },
+    {
+      "id": "T5FactionBaseComponent1",
+      "count": 3,
+      "max_stack": 500,
+      "min_stack": 149
+    },
+    {
+      "id": "T5FactionBaseComponent2",
+      "count": 2,
+      "max_stack": 23,
+      "min_stack": 9
+    },
+    {
+      "id": "T5RadiatedCoreComponent",
+      "count": 2,
+      "max_stack": 20,
+      "min_stack": 8
+    },
+    {
+      "id": "T5UniqueComponent",
+      "count": 4,
+      "max_stack": 500,
+      "min_stack": 6
+    },
+    {
+      "id": "T6BladePart",
+      "count": 5,
+      "max_stack": 500,
+      "min_stack": 470
+    },
+    {
+      "id": "T6GunPart",
+      "count": 3,
+      "max_stack": 500,
+      "min_stack": 350
+    },
+    {
+      "id": "T6Machinery",
+      "count": 2,
+      "max_stack": 500,
+      "min_stack": 500
+    },
+    {
+      "id": "T6RefinedResourceA",
+      "count": 4,
+      "max_stack": 500,
+      "min_stack": 454
+    },
+    {
+      "id": "T6UniqueComponent",
+      "count": 4,
+      "max_stack": 500,
+      "min_stack": 500
+    },
+    {
+      "id": "UniqueAr2_Schematic",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "UniqueAr_Burst_02",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "UniqueDirk_Story_Feyd",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "UniqueScattergun3_Schematic",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "UniqueSda2",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "UniqueSda_Story_Ari",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "UniqueSword",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "VehicleBackupTool",
+      "count": 3,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "WeldingMaterial",
+      "count": 10,
+      "max_stack": 500,
+      "min_stack": 149
+    },
+    {
+      "id": "WindTrapFilter2",
+      "count": 40,
+      "max_stack": 100,
+      "min_stack": 3
+    },
+    {
+      "id": "WindTurbineLubricant1",
+      "count": 32,
+      "max_stack": 386,
+      "min_stack": 10
+    },
+    {
+      "id": "WindTurbineLubricant2",
+      "count": 16,
+      "max_stack": 500,
+      "min_stack": 133
+    },
+    {
+      "id": "WoHIxianDecoder",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "WormTooth",
+      "count": 1,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "healthpack_channeled",
+      "count": 14,
+      "max_stack": 20,
+      "min_stack": 9
+    },
+    {
+      "id": "healthpack_channeled_2",
+      "count": 2,
+      "max_stack": 2,
+      "min_stack": 1
+    },
+    {
+      "id": "healthpack_channeled_4",
+      "count": 1,
+      "max_stack": 18,
+      "min_stack": 18
+    },
+    {
+      "id": "t2tsp",
+      "count": 4,
+      "max_stack": 1,
+      "min_stack": 1
+    },
+    {
+      "id": "wy1ll",
+      "count": 2,
+      "max_stack": 1,
+      "min_stack": 1
+    }
+  ]
+}

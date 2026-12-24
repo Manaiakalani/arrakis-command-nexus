@@ -1,7 +1,26 @@
 import unittest
 from datetime import timedelta
+from types import SimpleNamespace
 
-from routers.system import _parse_range_to_duration, _RANGE_TO_DURATION
+from starlette.requests import Request
+
+from routers.system import _parse_range_to_duration, _RANGE_TO_DURATION, get_system_history
+
+
+class _FakeMetrics:
+    async def get_history(self, duration):
+        return []
+
+
+class SystemHistoryDirectCallTests(unittest.IsolatedAsyncioTestCase):
+    async def test_direct_call_with_hours_none_does_not_leak_query_object(self):
+        # The overview endpoint calls this route function directly. Passing
+        # hours=None must work; previously FastAPI's Query default leaked into
+        # timedelta(hours=Query(...)) and the overview silently lost history.
+        app = SimpleNamespace(state=SimpleNamespace(metrics_service=_FakeMetrics()))
+        request = Request({"type": "http", "method": "GET", "path": "/", "headers": [], "app": app})
+        result = await get_system_history(request, range="1h", hours=None)
+        self.assertEqual(result, {"range": "1h", "points": []})
 
 
 class ParseRangeToDurationTests(unittest.TestCase):
@@ -31,6 +50,11 @@ class ParseRangeToDurationTests(unittest.TestCase):
     def test_unbounded_nines_without_unit_are_rejected(self):
         many_nines = "9" * 10000
         self.assertEqual(_parse_range_to_duration(many_nines), timedelta(hours=24))
+
+    def test_public_status_v1_is_safe_path(self):
+        from middleware.auth import SAFE_PATHS
+        self.assertIn("/api/v1/public/status", SAFE_PATHS)
+        self.assertIn("/api/public/status", SAFE_PATHS)
 
 
 if __name__ == "__main__":
