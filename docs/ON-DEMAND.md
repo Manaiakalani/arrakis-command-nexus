@@ -116,7 +116,7 @@ Compare a normal session on foot with use of a different vehicle before attribut
 
 ### Detecting stale map readiness
 
-For Hagga and Deep Desert the audit also checks the last 250 log lines since the current container start. Paired fatal signatures override the Director's ready flag in the fleet audit. A log read failure is a separate warning. The guard can retry one confirmed crash between watchdog runs only when there are no online sessions, pending trips, wake requests or unrelated audit issues. It rechecks the snapshot, container identity and ownership under the shared recovery lock. The watchdog still enforces its unchanged-log check and restart limits. Its independent minute schedule remains active.
+For every running core map the audit also checks the last 250 log lines since the current container start. Paired fatal signatures override the Director's ready flag in the fleet audit. A log read failure is a separate warning. For Hagga and Deep Desert only, the guard can retry one confirmed crash between watchdog runs only when there are no online sessions, pending trips, wake requests or unrelated audit issues. It rechecks the snapshot, container identity and ownership under the shared recovery lock. The watchdog still enforces its unchanged-log check and restart limits. Its independent minute schedule remains active.
 
 The per-interval fields `audio_world_mismatch`, `character_layout_warnings` and `joins` count matching log messages. Compare neighboring intervals when a crash falls near a polling boundary. These counters alone never authorize a restart.
 
@@ -168,3 +168,11 @@ Check the timestamp and six verified ports in `/run/dune-self-guard.json` after 
 ## Interpreting delayed replies
 
 A full peer count can coexist with long unanswered pings. The dashboard retains delayed paths for ten minutes to cover gaps between log batches. A historical warning can persist after recovery. Confirm fresh timestamps, current peer identities, queue processing and application readiness before allowing travel. The warning alone never restarts a map. Check occupancy and travel again before every manual recovery. Recheck the remaining paths after each affected endpoint recovers. A controlled player round trip is still necessary to validate travel.
+
+### Peer event timestamps
+
+The guard and dashboard use UTC timestamps embedded in the game log for ping, stray pong and missed-ACK messages. They merge the last 2 MiB of the current map log with Docker output. Duplicate records can differ by a millisecond between sinks. The dashboard window covers the prior ten minutes, including during quiet periods. Old batches cannot make a warning current again. The audit keeps per-interval counts and a separate Hagga lookback for buffered reports. Warnings from before an endpoint's current boot cannot create a new long-wait advisory.
+
+Check the clock statistics in the local health JSON for Docker lag in seconds, late batches, incomplete timestamp evidence and missing native logs. Rotation, very busy logs or a delayed write can leave gaps. An empty window does not prove delivery. A quiet map avoids the ten-minute inactivity warning only with recent manager and audit data, matching ready state and peer counts, and at least two fresh Director reports for the active owner. The monitor discards message bodies. Keep the host clock synchronized and game log timestamps in UTC.
+
+These changes affect observations only. The existing crash checks, restart limits and offline gates remain in force. Test with both supported fleet layouts before rollout.

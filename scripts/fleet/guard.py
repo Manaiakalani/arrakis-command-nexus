@@ -6,7 +6,8 @@ base = STATE
 sys.path.append(str(HERE.parent))
 import manager as m
 import observe, map_recovery as fatal
-from peer_report import summarize, vehicle_context
+from peer_report import vehicle_context
+import peer_clock
 ops = STATE / 'ops'
 root = base / 'recovery'
 services = {**m.FIXED, **m.SERVICES}
@@ -113,7 +114,7 @@ def snapshot():
         elif st != 'running' or not d['ready'] or d['game'] != game or (d['igw'] != game + 111) or (not pair <= sockets):
             issues.append('readiness ' + str(i))
         status[i] = dict(map=name, state='sleeping' if sleeping else 'ready' if d['ready'] else 'unready', listener=i in visible, game=game, igw=game + 111, assigned=d['sid'] != '-', incoming=d['incoming'], outgoing=d['outgoing'])
-        if i in (1, 8) and st == 'running':
+        if i in m.CORE and st == 'running':
             try:
                 if fatal_tail(cid, start):
                     status[i]['state'] = 'crashed'
@@ -154,7 +155,15 @@ def evidence(data, db, containers, since):
             continue
         raw = subprocess.check_output(['docker', 'logs', '--since', str(since), '--until', str(data['time']), cid], stderr=subprocess.STDOUT, timeout=7, text=True, errors='replace')
         events[i] = parse(raw, db, i)
-        events[i]['transport'] = summarize(raw.splitlines(), {v['sid']: k for (k, v) in db.items() if v['sid'] != '-'}, i)
+        peers = {v['sid']: k for k, v in db.items() if v['sid'] != '-'}
+        # Keep audit counters interval-based. Use a separate lookback for buffered warnings.
+        events[i]['transport'], _ = peer_clock.transport(
+            peer_clock.native_path(i), raw.splitlines(), peers, i, since, data['time'])
+        events[i]['pings'] = events[i]['transport']['max_wait_s']
+        if i == 1:
+            earlier, _ = peer_clock.window(peer_clock.native_path(i), raw.splitlines(), peers, i,
+                                           data['time'] - 600, data['time'])
+            events[i]['peer_window'] = {key: earlier[key] for key in ('wait_times', 'max_wait_s')}
         events[i]['audio_world_mismatch'] = raw.count('AudioSubsys->m_CurrentWorld == World')
         events[i]['character_layout_warnings'] = sum(
             'MutableCharacterUtilities.cpp' in line and 'Ensure condition failed' in line

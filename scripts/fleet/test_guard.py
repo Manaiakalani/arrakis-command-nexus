@@ -102,5 +102,12 @@ class TestGuard(unittest.TestCase):
             g.retry_fatal(self.d, current)
             check.assert_called_once_with(g.names[1])
 
+
+    def test_overmap_crash_does_not_expand_retry_authority(self):
+        self.d['maps'][2]['state'] = 'crashed'
+        self.d['issues'] = ['fatal partition 2']
+        self.assertIsNone(g.fatal_target(self.d))
+        self.assertFalse(g.safe(self.d, 1))
+
 if __name__ == '__main__':
     unittest.main()

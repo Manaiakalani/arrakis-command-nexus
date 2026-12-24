@@ -1,4 +1,6 @@
 """Pure observations for the fleet audit. No recovery or travel side effects."""
+import datetime as dt
+
 WAIT = 1800
 VERIFY_SECONDS = 300
 
@@ -29,7 +31,8 @@ def monitor(data, starts, old, core):
     contiguous = 0 < now - old.get('time', 0) <= 90
     warnings = {}
     signal = data['signals'].get(1, {})
-    waits = signal.get('transport', {}).get('max_wait_s', {})
+    window = signal.get('peer_window', signal.get('transport', {}))
+    waits = window.get('max_wait_s', {})
     if 1 not in changed:
         for peer in sorted(core - {1} - set(changed)):
             key = str(peer)
@@ -38,7 +41,18 @@ def monitor(data, starts, old, core):
                 warnings[key] = last
             elif (waits.get(key, 0) >= WAIT and not signal.get('fatal')
                   and not signal.get('overflow') and not signal.get('quad1076')):
-                warnings[key] = dict(time=now, seconds=waits[key])
+                stamp = window.get('wait_times', {}).get(key, now)
+                if not 0 <= now - stamp < 600:
+                    continue
+                if 'peer_window' in signal:
+                    try:
+                        boot = max(dt.datetime.fromisoformat(starts[i].replace('Z', '+00:00')).timestamp()
+                                   for i in (1, peer))
+                    except (KeyError, ValueError, TypeError, AttributeError):
+                        continue
+                    if stamp < boot:
+                        continue
+                warnings[key] = dict(time=stamp, seconds=waits[key])
 
     check = dict(old.get('verification', {}))
     if changed:
