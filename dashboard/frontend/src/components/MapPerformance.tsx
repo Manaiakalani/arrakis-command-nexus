@@ -12,9 +12,16 @@ const labels = {
   timeouts: 'Inter-map timeout',
   joins: 'Player joined',
 };
-const mapNames = { survival_1: 'Hagga Basin', overmap: 'Overmap', arrakeen: 'Arrakeen', harko_village: 'Harko Village' };
-type MapName = keyof typeof mapNames;
-type MapAlert = [MapName, 'ping' | 'slow' | 'stalled' | 'missing' | 'fatal', MapName | '', number];
+const mapNames: Record<string, string> = {
+  survival_1: 'Hagga Basin',
+  overmap: 'Overmap',
+  deep_desert_1: 'Deep Desert',
+  arrakeen: 'Arrakeen',
+  harko_village: 'Harko Village',
+  extra_38: 'Polar Cap',
+  unresolved: 'Unresolved map',
+};
+type MapAlert = [string, 'ping' | 'slow' | 'stalled' | 'missing' | 'fatal', string, number];
 
 function MapWarnings({ alerts }: { alerts: MapAlert[] }) {
   const critical = alerts.some(([, kind]) => kind !== 'ping' && kind !== 'slow');
@@ -27,7 +34,7 @@ function MapWarnings({ alerts }: { alerts: MapAlert[] }) {
         {alerts.map(([name, kind, peer, value]) => (
           <li key={[name, kind, peer].join('-')} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
             <strong className="font-medium">
-              {mapNames[name]}{peer && (peer === name ? ' (self)' : ' → ' + mapNames[peer])}
+              {mapNames[name] ?? name}{peer && (peer === name ? ' (self)' : ' → ' + (mapNames[peer] ?? peer))}
             </strong>
             <span className="tabular-nums">
               {kind === 'fatal' && 'Fatal error logged'}

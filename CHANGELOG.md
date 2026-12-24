@@ -27,6 +27,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- Map performance sampler now uses the actual `data/server-saved` log directory names (`deep_desert_1`, `extra_38` for Polar Cap), reads peer identities from all logs so ping alerts resolve, emits an `unresolved` alert instead of silently dropping unknown peers, and includes Polar Cap (offset 41) in cadence timing; dashboard alert schemas accept all six core maps and arbitrary peer labels
+- Fleet health now alarms on sustained live-peer unanswered-ping waits (over 30 minutes, 5-minute holdoff) even when SQL link counts are full, restores the director heartbeat gate for quiet confirmed maps, and recognises awake managed states (`idle`/`held`)
+- Fleet guard preventive peer-loss recovery now prefers the map accused by sustained ping evidence, records a fingerprint so the same incident alarms instead of restarting another map, and uses a shorter global cooldown; repo `scripts/fleet/guard.py` matches the deployed peer-loss logic with tests
 - Overview system history always returned an empty `points` list because the route called directly received FastAPI's `Query` default for `hours`; the overview now passes `hours=None` explicitly
 - Exited containers that were unhealthy before stopping no longer show as degraded; only running unhealthy containers are degraded
 - `/ready` no longer reports intentionally sleeping on-demand maps as failed checks

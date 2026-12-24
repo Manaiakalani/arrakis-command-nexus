@@ -1,6 +1,26 @@
 import unittest
+from unittest.mock import patch
 
-from scripts.map_performance import MapHealth
+from scripts.map_performance import MAPS, MapHealth, configured_maps
+
+
+class ConfigTest(unittest.TestCase):
+    def test_default_maps_match_log_directories(self):
+        # Names must match data/server-saved/<name> on the six-core fleet.
+        self.assertEqual(
+            set(MAPS.values()),
+            {"survival_1", "overmap", "deep_desert_1", "arrakeen", "harko_village", "extra_38"},
+        )
+        self.assertEqual(MAPS[2], "deep_desert_1")
+        self.assertEqual(MAPS[41], "extra_38")
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(configured_maps(), MAPS)
+
+    def test_dune_map_ports_override(self):
+        with patch.dict("os.environ", {"DUNE_MAP_PORTS": "0:survival_1,1:overmap,41:extra_38"}):
+            self.assertEqual(configured_maps(), {0: "survival_1", 1: "overmap", 41: "extra_38"})
+        with patch.dict("os.environ", {"DUNE_MAP_PORTS": "bogus"}):
+            self.assertEqual(configured_maps(), MAPS)
 
 
 class HealthTest(unittest.TestCase):
@@ -26,6 +46,36 @@ class HealthTest(unittest.TestCase):
         self.assertFalse(h.alerts({"arrakeen": (2, 1)}, 33))
         self.assertFalse(h.alerts({"arrakeen": (None, None)}, 34))
         self.assertEqual(h.alerts({"arrakeen": (None, None)}, 65)[0][1], "missing")
+
+    def test_unresolved_peer_ping_still_alerts(self):
+        h = MapHealth()
+        msg = b"LogIGWPingPong: Warning: Server unknownpcid has not responded ping for "
+        h.observe("deep_desert_1", b"local", msg + b"120.01 seconds", 10)
+        alerts = h.alerts({"deep_desert_1": (1, 2)}, 10)
+        self.assertIn(("deep_desert_1", "ping", "unresolved", 120), alerts)
+        self.assertNotIn(
+            ("deep_desert_1", "ping", "unresolved", 120), h.alerts({"deep_desert_1": (1, 2)}, 86)
+        )
+
+    def test_identity_from_inactive_map_resolves_peer(self):
+        # Identities register from every globbed log, so a ping warning resolves
+        # even when the peer map is outside the active event set.
+        h = MapHealth()
+        h.observe("extra_38", b"pcid-extra", b"", 1)
+        h.observe("deep_desert_1", b"pcid-dd", b"", 1)
+        msg = b"LogIGWPingPong: Warning: Server pcid-extra has not responded ping for "
+        h.observe("deep_desert_1", b"pcid-dd", msg + b"95.02 seconds", 5)
+        alerts = h.alerts({"deep_desert_1": (1, 1)}, 5)
+        self.assertIn(("deep_desert_1", "ping", "extra_38", 95), alerts)
+
+    def test_cadence_includes_offset_41(self):
+        from scripts.map_performance import cadence
+
+        ports = {7888: 1, 7929: 6, 45000: 1}
+        lines = [f"{i/10} IP 127.0.0.1.45000 > 127.0.0.1.7929: UDP" for i in range(5)]
+        times, rates = cadence(lines, ports, 7888, 45000)
+        self.assertEqual(len(times), 5)
+        self.assertFalse(rates)
 
     def test_return_bursts_and_recovery(self):
         from scripts.map_performance import cadence

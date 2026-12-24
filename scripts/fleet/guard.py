@@ -85,6 +85,11 @@ def retry_fatal(data, containers):
             fatal.check(names[i])
 
 
+def manager_fresh(fleet):
+    # Publication may occur during the DB and container queries. Compare
+    # against read time, retaining the snapshot start for all safety checks.
+    return 0 <= int(time.time()) - fleet['updated'] < 30
+
 def snapshot():
     now = int(time.time())
     db = query()
@@ -98,7 +103,7 @@ def snapshot():
     issues = []
     if len(set(ports)) != 2 * len(services) or set(ports) != set(range(7777, 7811)) | set(range(7816, 7823)) | set(range(7888, 7922)) | set(range(7927, 7934)):
         issues.append('port catalog')
-    if active != set(m.SERVICES) or not 0 <= now - fleet['updated'] < 30:
+    if active != set(m.SERVICES) or not manager_fresh(fleet):
         issues.append('manager')
     status = {}
     for (i, d) in db.items():
@@ -160,10 +165,15 @@ def evidence(data, db, containers, since):
         events[i]['transport'], _ = peer_clock.transport(
             peer_clock.native_path(i), raw.splitlines(), peers, i, since, data['time'])
         events[i]['pings'] = events[i]['transport']['max_wait_s']
-        if i == 1:
+        if i in m.CORE:
+            # Ping warnings flush in bursts minutes apart, so a single polling
+            # interval can miss them entirely. Widen the accusation evidence
+            # to the same ten minutes the advisory uses.
             earlier, _ = peer_clock.window(peer_clock.native_path(i), raw.splitlines(), peers, i,
                                            data['time'] - 600, data['time'])
-            events[i]['peer_window'] = {key: earlier[key] for key in ('wait_times', 'max_wait_s')}
+            events[i]['pings'] = earlier['max_wait_s']
+            if i == 1:
+                events[i]['peer_window'] = {key: earlier[key] for key in ('wait_times', 'max_wait_s')}
         events[i]['audio_world_mismatch'] = raw.count('AudioSubsys->m_CurrentWorld == World')
         events[i]['character_layout_warnings'] = sum(
             'MutableCharacterUtilities.cpp' in line and 'Ensure condition failed' in line
@@ -196,7 +206,103 @@ def reason(d, i, prior, uptime):
         return 'sustained loss of readiness'
     return ''
 
-def recover(i, container, why):
+PEER_LOSS = 'persistent core peer loss'
+ACCUSE_WAIT = 1800       # unanswered-ping seconds that accuse a live core peer
+ACCUSE_VOTES = 2         # accusers required before ping evidence selects a target
+REPEAT_WINDOW = 6 * 3600 # a fingerprint matches a restart only within this window
+GLOBAL_COOLDOWN = 900    # spacing between preventive restarts on different maps
+
+
+def accusations(data):
+    """Sustained unanswered-ping votes against live core peers."""
+    votes = {}
+    for i in m.CORE:
+        for peer, wait in (data.get('signals', {}).get(i, {}).get('pings') or {}).items():
+            if peer.isdigit() and int(peer) in m.CORE and int(peer) != i and wait >= ACCUSE_WAIT:
+                votes[int(peer)] = votes.get(int(peer), 0) + 1
+    return {peer: count for peer, count in votes.items() if count >= ACCUSE_VOTES}
+
+
+def peer_context(data, containers):
+    """Fleet conditions that allow peer-loss recovery at all."""
+    if (data['issues'] or set(data['maps']) != set(names)
+            or not safe(data, 1) or data['maps'][1]['state'] != 'ready'):
+        return False
+    for i in m.CORE:
+        started = datetime.datetime.fromisoformat(containers[i][1].replace('Z', '+00:00'))
+        if data['time'] - started.timestamp() < 600:
+            return False
+        row = data['maps'][i]
+        if any(type(n) is not int or n < 0 for n in (row['incoming'], row['outgoing'])):
+            return False
+    return True
+
+
+def peer_losses(data):
+    """Count missing core links per map."""
+    losses = {}
+    for i in m.CORE:
+        row = data['maps'][i]
+        missing = sum(max(0, len(m.CORE) - 1 - n) for n in (row['incoming'], row['outgoing']))
+        if missing:
+            losses[i] = missing
+    return losses
+
+
+def peer_window(data, losses, i):
+    # Only extend a single map's small deficit. Losing two peers in either
+    # direction, or seeing a deficit elsewhere, keeps the standard response.
+    row = data['maps'][i]
+    if len(losses) == 1 and min(row['incoming'], row['outgoing']) >= len(m.CORE) - 2:
+        return 900
+    return 300
+
+
+def peer_due(data, losses, votes, i, since):
+    """Evidence must persist a full window before any map becomes a target."""
+    if i not in losses and i not in votes:
+        return False
+    return data['time'] - since.get(str(i), data['time']) >= peer_window(data, losses, i)
+
+
+def peer_candidate(data, containers, old, new):
+    """Prefer the map accused by sustained ping waits, then the largest deficit."""
+    if not peer_context(data, containers):
+        new['peer_since'] = {}
+        return None
+    losses = peer_losses(data)
+    votes = accusations(data)
+    pool = sorted(set(losses) | set(votes))
+    previous = old.get('peer_since', {}) if 0 < data['time'] - old.get('time', 0) <= 90 else {}
+    since = new['peer_since'] = {str(i): previous.get(str(i), data['time']) for i in pool}
+    eligible = [i for i in pool if peer_due(data, losses, votes, i, since)]
+    return min(eligible, key=lambda i: (-votes.get(i, 0), -losses.get(i, 0), i), default=None)
+
+
+def peer_fingerprint(losses, votes):
+    """Identity of a peer-loss incident, recorded across a preventive restart."""
+    return dict(losses={str(i): losses[i] for i in sorted(losses)}, accused=sorted(votes))
+
+
+def peer_repeat(old, fingerprint, now):
+    """True when the same incident persisted after a preventive restart."""
+    prior = old.get('peer_fingerprint', {})
+    return (0 < now - prior.get('time', 0) <= REPEAT_WINDOW
+            and prior.get('losses') == fingerprint['losses']
+            and prior.get('accused') == fingerprint['accused'])
+
+
+def peer_decision(data, containers, old, new):
+    """Select a peer-loss target; a repeated fingerprint alarms without restarting."""
+    target = peer_candidate(data, containers, old, new)
+    if target is None:
+        return None
+    fingerprint = peer_fingerprint(peer_losses(data), accusations(data))
+    if peer_repeat(old, fingerprint, data['time']):
+        return (target, PEER_LOSS + ' unchanged after preventive restart', None)
+    return (target, PEER_LOSS, dict(votes=accusations(data), fingerprint=fingerprint))
+
+def recover(i, container, why, peer=None):
     name = names[i]
     with (root / 'lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -204,11 +310,18 @@ def recover(i, container, why):
         now = time.time()
         recent = [t for t in json.loads(path.read_text()) if now - t < 3600] if path.exists() else []
         marker = root / 'preventive.last'
-        if recent or (marker.exists() and now - marker.stat().st_mtime < 3600):
+        if recent or (marker.exists() and now - marker.stat().st_mtime < GLOBAL_COOLDOWN):
             return 'cooldown'
         time.sleep(5)
         (fresh, db, cs) = snapshot()
-        if not safe(fresh, i) or cs[i] != container:
+        if why == PEER_LOSS:
+            observed = json.loads((ops / 'guard-state.json').read_text())
+            votes = peer['votes'] if peer else {}
+            if (cs[i] != container or not 0 <= fresh['time'] - observed['time'] <= 90
+                    or not peer_context(fresh, cs)
+                    or not peer_due(fresh, peer_losses(fresh), votes, i, observed.get('peer_since', {}))):
+                return 'recheck refused'
+        elif not safe(fresh, i) or cs[i] != container:
             return 'recheck refused'
         if why.startswith('sustained') and db[i]['ready']:
             return 'ready again'
@@ -235,6 +348,12 @@ def recover(i, container, why):
             return 'wrong owner'
         marker.touch()
         save(path, [time.time()])
+        if why == PEER_LOSS and peer and peer.get('fingerprint'):
+            # Remember the incident shape so a restart that changes nothing
+            # alarms instead of restarting again.
+            state = json.loads((ops / 'guard-state.json').read_text())
+            state['peer_fingerprint'] = dict(peer['fingerprint'], time=int(time.time()))
+            save(ops / 'guard-state.json', state)
         fatal.event(name, 'preventive recovery ' + why)
         m.run('restart', '-t', '90', container[2], timeout=120)
         fatal.event(name, 'preventive restart returned')
@@ -248,6 +367,10 @@ def tick(apply):
     contiguous = 0 < now - old.get('time', 0) <= 90
     evidence(d, db, cs, old['time'] if contiguous else now - 60)
     new = {'time': now}
+    fingerprint = old.get('peer_fingerprint')
+    if fingerprint and 0 < now - fingerprint.get('time', 0) <= REPEAT_WINDOW:
+        # Keep the restart fingerprint across ticks so a repeat can latch.
+        new['peer_fingerprint'] = fingerprint
     candidates = []
     for i in (1, 8):
         start = cs[i][1]
@@ -264,6 +387,9 @@ def tick(apply):
         new[str(i)] = dict(start=start, index=d['signals'][i]['index'], overflow_at=now if d['signals'][i]['overflow'] else last.get('overflow_at', 0))
         if not db[i]['ready']:
             new[str(i)]['unready_since'] = last.get('unready_since', now)
+    peer = peer_decision(d, cs, old, new)
+    if peer is not None and not candidates:
+        candidates.append((peer[0], peer[1]))
     d['candidates'] = candidates
     try:
         import advisory
@@ -283,9 +409,10 @@ def tick(apply):
     if apply and fatal_target(d) is not None:
         retry_fatal(d, cs)
         return d
-    if len(candidates) == 1 and apply:
+    if len(candidates) == 1 and apply and not (peer is not None and peer[2] is None):
         (i, why) = candidates[0]
-        print(now, i, why, recover(i, cs[i], why), flush=True)
+        context = peer[2] if peer is not None and why == PEER_LOSS else None
+        print(now, i, why, recover(i, cs[i], why, context), flush=True)
     return d
 if __name__ == '__main__':
     require_owner()

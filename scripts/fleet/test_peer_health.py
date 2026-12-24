@@ -127,3 +127,21 @@ class NativeClock(unittest.TestCase):
         self.assertEqual(warnings('1970-01-01T00:00:00Z', 699)['2']['time'], 100)
         self.assertFalse(warnings('1970-01-01T00:00:00Z', 700))
         self.assertFalse(warnings('1970-01-01T00:02:00Z', 150))
+
+
+class SustainedWaits(unittest.TestCase):
+    def test_holdoff_before_alarm_and_stable_text(self):
+        alarms, current = peer_health.sustained({2: {'8': 2100, 'unknown': 9000, '2': 5000}}, {'2', '8'}, {}, 10000)
+        self.assertEqual(current, {'2->8': 10000})
+        self.assertFalse(alarms)
+        alarms, current = peer_health.sustained({2: {'8': 4000}}, {'2', '8'}, current, 10300)
+        self.assertEqual(current, {'2->8': 10000})
+        self.assertEqual(alarms, {'Partition 8 has not answered pings from partition 2 for over 30 minutes'})
+
+    def test_threshold_and_clearing(self):
+        self.assertEqual(peer_health.sustained({2: {'8': 1799}}, {'8'}, {}, 0), (set(), {}))
+        prior = {'2->8': 9000, '3->8': 9900}
+        alarms, current = peer_health.sustained({2: {'8': 2000}}, {'8'}, prior, 10000)
+        self.assertEqual(current, {'2->8': 9000})
+        self.assertTrue(alarms)
+        self.assertEqual(peer_health.sustained({}, {'8'}, current, 10100), (set(), {}))

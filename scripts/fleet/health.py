@@ -111,6 +111,7 @@ def run():
     expected, short, resolved = 0, [], False
     extra = []
     peers = {}
+    ping_waits = {}
     try:
         from guard import query
         farm = query()
@@ -122,6 +123,7 @@ def run():
             alarms.add(f"Partition {i} below {expected} remote peers ({v['incoming']} in, {v['outgoing']} out)")
     except Exception:
         alarms.add('Peer identity lookup unavailable')
+    live = {str(i) for i in peers.values()}
 
     transport = {}
     latest = old.get('lastCrash', '')
@@ -143,7 +145,7 @@ def run():
             alarms.add(n + ' Docker log unavailable')
             logs = ''
         stalled[n] = now if logs.strip() else old.get('lastTraffic', {}).get(n, now)
-        confirmed = (resolved and farm.get(local, {}).get('ready') and v['state'] == 'ready'
+        confirmed = (resolved and farm.get(local, {}).get('ready') and v['state'] in ('ready', 'idle', 'held')
                      and local not in short and local not in extra and expected > 0
                      and 0 <= now - fleet.get('updated', 0) <= 40
                      and 0 <= now - audit.get('time', 0) <= 100 and not audit.get('issues'))
@@ -166,6 +168,8 @@ def run():
         summary, paths = peer_clock.transport(peer_clock.native_path(local), logs.splitlines(),
                                                peers, local, now - peer_health.WINDOW, now)
         transport[n] = summary
+        if resolved and summary['max_wait_s']:
+            ping_waits[local] = summary['max_wait_s']
         if summary['clock'].get('native_unavailable'):
             alarms.add(n + ' native peer log unavailable, using timestamped Docker events')
         if summary['clock'].get('unverified_time'):
@@ -178,6 +182,11 @@ def run():
             alarms.add(n + ' crash signature')
             last_epoch = now
             latest = n + dt.datetime.now(dt.timezone.utc).strftime(' at %H:%M UTC')
+    if ping_waits:
+        wait_alarms, sustained_waits = peer_health.sustained(ping_waits, live, old.get('sustainedWaits', {}), now)
+        alarms |= wait_alarms
+    else:
+        sustained_waits = {}
     recovery = ops.parent / 'recovery/events.log'
     if recovery.exists():
         for line in recovery.read_text().splitlines()[-25:]:
@@ -206,7 +215,12 @@ def run():
     if extra:
         net += ' · Above remote peer count: ' + ', '.join(map(str, extra))
     if recent:
-        alarms.add(peer_health.notice(recent, short, extra, expected, resolved))
+        notice = peer_health.notice(recent, short, extra, expected, resolved)
+        # Full link counts with a quiet ping path are advisory, not an alarm:
+        # they flap every few minutes on a healthy fleet and drown real issues.
+        # Sustained waits toward live peers are alarmed separately instead.
+        if not (resolved and expected and not short and not extra):
+            alarms.add(notice)
         net += ' · Paths ' + ', '.join(sorted(recent))
     today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     url = hook()
@@ -235,7 +249,7 @@ def run():
         local, net = display(audit.get('advisory', {}), now, net)
     except Exception:
         local = {'Fleet advisory unavailable'}
-    state = dict(nativeClock=True, advisories=sorted(local), pingPaths=recent, transport=transport, cpu=cpu, high=high, lastTraffic=stalled, lastEpoch=last_epoch, drops=drops, alarms=sorted(alarms), checked=now, report=report, lastCrash=latest)
+    state = dict(nativeClock=True, advisories=sorted(local), pingPaths=recent, sustainedWaits=sustained_waits, transport=transport, cpu=cpu, high=high, lastTraffic=stalled, lastEpoch=last_epoch, drops=drops, alarms=sorted(alarms), checked=now, report=report, lastCrash=latest)
     (ops / 'health.json').write_text(json.dumps(state))
     if (ops / 'remote.ok').exists():
         last += ' · Remote copy verified ' + dt.datetime.fromtimestamp((ops / 'remote.ok').stat().st_mtime, dt.timezone.utc).strftime('%d %b %H:%M UTC')

@@ -784,8 +784,10 @@ async def start_taking_a_break(payload: TakingABreakRequest, request: Request) -
     }
 
 
-MapName = Literal["survival_1", "overmap", "arrakeen", "harko_village"]
-MapAlert = tuple[MapName, Literal["ping", "slow", "missing", "stalled", "fatal"], MapName | Literal[""], int]
+MapName = Literal["survival_1", "overmap", "deep_desert_1", "arrakeen", "harko_village", "extra_38"]
+# The peer label is a known map name, "unresolved" when the warning references
+# an identity the sampler has not seen, or "" when the alert has no peer.
+MapAlert = tuple[MapName, Literal["ping", "slow", "missing", "stalled", "fatal"], str, int]
 
 
 class MapSample(BaseModel):

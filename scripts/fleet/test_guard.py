@@ -1,5 +1,7 @@
 import guard as g
 import unittest
+import os, tempfile, time
+from pathlib import Path
 from unittest.mock import patch
 
 class TestGuard(unittest.TestCase):
@@ -108,6 +110,141 @@ class TestGuard(unittest.TestCase):
         self.d['issues'] = ['fatal partition 2']
         self.assertIsNone(g.fatal_target(self.d))
         self.assertFalse(g.safe(self.d, 1))
+
+
+class PeerLoss(unittest.TestCase):
+    def setUp(self):
+        self.full = len(g.m.CORE) - 1
+        self.d = dict(time=10000, issues=[], pending=[], online=0,
+                      maps={i: dict(listener=True, state='ready' if i in g.m.CORE else 'sleeping',
+                                    incoming=self.full if i in g.m.CORE else 0,
+                                    outgoing=self.full if i in g.m.CORE else 0) for i in g.names},
+                      signals={i: dict(pings={}) for i in g.m.CORE})
+        self.cs = {i: ('running', '1970-01-01T00:00:00Z', 'cid' + str(i)) for i in g.m.CORE}
+
+    def test_context_gates(self):
+        self.assertTrue(g.peer_context(self.d, self.cs))
+        self.assertEqual(g.peer_losses(self.d), {})
+        for key, value in [('online', 1), ('pending', [3]), ('issues', ['manager'])]:
+            with patch.dict(self.d, {key: value}):
+                self.assertFalse(g.peer_context(self.d, self.cs))
+        with patch.dict(self.cs, {1: ('running', '1970-01-01T02:50:00Z', 'cid1')}):
+            self.assertFalse(g.peer_context(self.d, self.cs))
+        with patch.dict(self.d['maps'][4], incoming='x'):
+            self.assertFalse(g.peer_context(self.d, self.cs))
+        self.d['maps'][19]['state'] = 'ready'
+        self.assertFalse(g.peer_context(self.d, self.cs))
+
+    def test_deficit_selection(self):
+        core = sorted(g.m.CORE)
+        self.d['maps'][core[2]]['incoming'] = self.full - 1
+        self.d['maps'][core[3]]['outgoing'] = 1
+        old, new = {}, {'time': 10000}
+        for t in range(10000, 10301, 20):
+            self.d['time'] = t
+            old, new = new, {'time': t}
+            self.assertEqual(g.peer_candidate(self.d, self.cs, old, new),
+                             core[3] if t == 10300 else None)
+        self.d['time'] += 91
+        self.assertIsNone(g.peer_candidate(self.d, self.cs, new, {}))
+
+    def test_accused_target_preferred_over_bystander(self):
+        core = sorted(g.m.CORE)
+        accused, bystander = core[-1], core[0]
+        self.d['maps'][bystander]['incoming'] = self.full - 1
+        self.d['signals'][core[1]]['pings'] = {str(accused): 2000}
+        self.d['signals'][core[2]]['pings'] = {str(accused): 4500, 'unknown': 9000, str(core[2]): 7000}
+        self.assertEqual(g.accusations(self.d), {accused: 2})
+        old, new = {}, {'time': 10000}
+        for t in range(10000, 10901, 20):
+            self.d['time'] = t
+            old, new = new, {'time': t}
+            self.assertEqual(g.peer_candidate(self.d, self.cs, old, new),
+                             accused if t == 10900 else None)
+        # Without votes the same deficit falls back to the bystander, and a
+        # single accuser or a wait below the threshold selects no one.
+        self.d['signals'][core[2]]['pings'] = {}
+        self.d['time'] = 11500
+        old = dict(time=11480, peer_since={str(bystander): 10000, str(accused): 10000})
+        self.assertEqual(g.peer_candidate(self.d, self.cs, old, {}), bystander)
+        self.d['signals'][core[1]]['pings'] = {str(accused): 1799}
+        self.d['maps'][bystander]['incoming'] = self.full
+        self.assertIsNone(g.peer_candidate(self.d, self.cs, old, {}))
+
+    def test_accusation_without_deficit(self):
+        core = sorted(g.m.CORE)
+        accused = core[-1]
+        for i in (core[1], core[2]):
+            self.d['signals'][i]['pings'] = {str(accused): 2400}
+        old, new = {}, {'time': 10000}
+        for t in range(10000, 10301, 20):
+            self.d['time'] = t
+            old, new = new, {'time': t}
+            self.assertEqual(g.peer_candidate(self.d, self.cs, old, new),
+                             accused if t == 10300 else None)
+        self.d['signals'][core[2]]['pings'] = {}
+        self.d['time'] += 91
+        self.assertIsNone(g.peer_candidate(self.d, self.cs, new, {}))
+
+    def test_peer_due_windows(self):
+        self.assertFalse(g.peer_due(self.d, {1: 2}, {}, 1, {'1': 9101}))
+        self.assertTrue(g.peer_due(self.d, {1: 2}, {}, 1, {'1': 9100}))
+        self.assertTrue(g.peer_due(self.d, {1: 2, 4: 1}, {}, 1, {'1': 9700}))
+        self.assertTrue(g.peer_due(self.d, {}, {1: 2}, 1, {'1': 9700}))
+        self.assertFalse(g.peer_due(self.d, {}, {1: 2}, 2, {'2': 9000}))
+        self.assertFalse(g.peer_due(self.d, {1: 2}, {}, 1, {}))
+
+    def test_fingerprint_and_repeat(self):
+        fingerprint = g.peer_fingerprint({3: 1, 4: 4}, {8: 2})
+        self.assertEqual(fingerprint, dict(losses={'3': 1, '4': 4}, accused=[8]))
+        self.assertFalse(g.peer_repeat({}, fingerprint, 10000))
+        self.assertFalse(g.peer_repeat({'peer_fingerprint': dict(fingerprint, time=9800)},
+                                       g.peer_fingerprint({3: 1}, {8: 2}), 10000))
+        self.assertTrue(g.peer_repeat({'peer_fingerprint': dict(fingerprint, time=9800)},
+                                      fingerprint, 10000))
+        stale = {'peer_fingerprint': dict(fingerprint, time=10000 - g.REPEAT_WINDOW - 1)}
+        self.assertFalse(g.peer_repeat(stale, fingerprint, 10000))
+
+    def test_decision_latches_repeat(self):
+        core = sorted(g.m.CORE)
+        accused = core[-1]
+        for i in (core[1], core[2]):
+            self.d['signals'][i]['pings'] = {str(accused): 2400}
+        self.d['time'] = 10300
+        old = dict(time=10280, peer_since={str(accused): 10000})
+        target, why, evidence = g.peer_decision(self.d, self.cs, old, {})
+        self.assertEqual(target, accused)
+        self.assertEqual(why, g.PEER_LOSS)
+        self.assertEqual(evidence['votes'], {accused: 2})
+        recorded = dict(evidence['fingerprint'], time=10280)
+        target, why, evidence = g.peer_decision(self.d, self.cs, dict(old, peer_fingerprint=recorded), {})
+        self.assertEqual(why, g.PEER_LOSS + ' unchanged after preventive restart')
+        self.assertIsNone(evidence)
+
+    def test_manager_update_during_snapshot(self):
+        with patch.object(g.time, 'time', return_value=101.2):
+            self.assertTrue(g.manager_fresh({'updated': 101}))
+            self.assertTrue(g.manager_fresh({'updated': 72}))
+            self.assertFalse(g.manager_fresh({'updated': 71}))
+            self.assertFalse(g.manager_fresh({'updated': 102}))
+
+    def test_preventive_cooldown_windows(self):
+        fresh = dict(self.d, online=1)
+        container = ('running', '1970-01-01T00:00:00Z', 'cid8')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(g, 'root', Path(tmp)), \
+                patch.object(g.time, 'sleep'), patch.object(g, 'owned', return_value=True), \
+                patch.object(g, 'snapshot', return_value=(fresh, {}, self.cs)):
+            marker = g.root / 'preventive.last'
+            marker.touch()
+            age = time.time() - 899
+            os.utime(marker, (age, age))
+            self.assertEqual(g.recover(8, container, 'test'), 'cooldown')
+            age = time.time() - 901
+            os.utime(marker, (age, age))
+            self.assertEqual(g.recover(8, container, 'test'), 'recheck refused')
+            # A map restarted preventively stays blocked for the full hour.
+            g.save(g.root / (g.names[8] + '.json'), [time.time() - 3599])
+            self.assertEqual(g.recover(8, container, 'test'), 'cooldown')
 
 if __name__ == '__main__':
     unittest.main()

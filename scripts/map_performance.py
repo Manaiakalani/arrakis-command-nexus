@@ -34,17 +34,19 @@ def counters():
     return stats["InErrors"], int(thermal.read_text()) if thermal.exists() else None
 
 
-# Host-network core maps, relative to SURVIVAL_IGW_PORT. The default matches
-# the six-core 2207598 fleet (Survival, Overmap, Deep Desert, Arrakeen, Harko
-# Village and Polar Cap). Override with DUNE_MAP_PORTS="0:survival_1,1:overmap,..."
-# on a four-map host.
+# Host-network core maps, relative to SURVIVAL_IGW_PORT. Names must match the
+# map's log directory under data/server-saved so events, identities and alerts
+# line up. The default matches the six-core 2207598 fleet (Survival, Overmap,
+# Deep Desert, Arrakeen, Harko Village and Polar Cap, whose server-saved
+# directories are deep_desert_1 and extra_38). Override with
+# DUNE_MAP_PORTS="0:survival_1,1:overmap,..." on a four-map host.
 MAPS = {
     0: "survival_1",
     1: "overmap",
-    2: "deep_desert",
+    2: "deep_desert_1",
     3: "arrakeen",
     4: "harko_village",
-    41: "polar_cap",
+    41: "extra_38",
 }
 
 
@@ -83,7 +85,7 @@ def cadence(lines, ports, target, source, maps=None):
             dst = int(fields[4].rstrip(":").rsplit(".", 1)[1])
         except (IndexError, ValueError):
             continue
-        if src == source and target <= dst <= target + 15:
+        if src == source and target <= dst <= target + max(maps):
             series = times
         elif src in listeners and dst >= 32768 and ports.get(dst) in owners:
             pair = (owners[ports[dst]], listeners[src])
@@ -142,8 +144,8 @@ class MapHealth:
             elif idle >= 30 and cpu is not None:
                 alerts.append((name, "stalled", "", idle))
             for peer, (seen, age) in self.peers.get(name, {}).items():
-                if now - seen <= 75 and age >= 90 and peer in names:
-                    alerts.append((name, "ping", names[peer], age))
+                if now - seen <= 75 and age >= 90:
+                    alerts.append((name, "ping", names.get(peer, "unresolved"), age))
         warned = {(src, dst) for src, _, dst, _ in alerts}
         for pair, windows in self.slow.items():
             if windows >= 3 and pair not in warned:
@@ -209,10 +211,19 @@ def sample(pid, source, target, files, offsets, health, ports, maps=None):
     for sensor in Path("/sys/class/thermal").glob("thermal_zone*"):
         if (sensor / "type").read_text().strip() == "x86_pkg_temp":
             row["temp"] = round(int((sensor / "temp").read_text()) / 1000, 1)
+    active = set(maps.values())
     for f in files:
+        name = f.parents[1].name
         with f.open("rb") as stream:
             stat = os.fstat(stream.fileno())
             identity = IDENTITY.search(stream.read(4096))
+            if name not in active:
+                # Register identities from every log so ping peers resolve even
+                # when the map is outside the active event set. Events and tail
+                # reads stay limited to active maps.
+                if identity:
+                    health.observe(name, identity[1], b"", row["at"])
+                continue
             inode, pos = offsets.get(f, (stat.st_ino, stat.st_size))
             stream.seek(
                 max(
@@ -223,11 +234,11 @@ def sample(pid, source, target, files, offsets, health, ports, maps=None):
             data = stream.read()
             offsets[f] = stat.st_ino, stream.tell()
         if identity:
-            health.observe(f.parents[1].name, identity[1], data, row["at"])
+            health.observe(name, identity[1], data, row["at"])
         for key, needle in EVENTS.items():
             count = data.count(needle.encode())
             if count:
-                row["events"].append([f.parents[1].name, key, count])
+                row["events"].append([name, key, count])
     return row
 
 
@@ -264,7 +275,7 @@ def main():
                     pid,
                     source,
                     target,
-                    [f for f in files if f.parents[1].name in active_maps.values() and "backup" not in f.name and not f.is_symlink()],
+                    [f for f in files if "backup" not in f.name and not f.is_symlink()],
                     offsets,
                     health,
                     ports,
