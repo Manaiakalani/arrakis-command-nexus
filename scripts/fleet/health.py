@@ -4,7 +4,8 @@ from pathlib import Path
 import sys
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 import peer_health
-from peer_report import summarize, peer_counts, delayed_paths
+from peer_report import peer_counts
+import peer_clock
 from backup import game, root, ops, inventory, check_mount
 dashboard = game / 'dashboard-data'
 now = int(time.time())
@@ -72,6 +73,7 @@ def run():
     if high >= 5:
         alarms.add('CPU over 90% for five samples')
     stalled = {}
+    heartbeats = None
     recovery_events = []
     fleet = load(dashboard / 'fleet-status.json')
     if now - fleet.get('updated', 0) > 40:
@@ -105,7 +107,7 @@ def run():
     if (ops / 'remote.json').exists() and (not (ops / 'remote.ok').exists() or now - (ops / 'remote.ok').stat().st_mtime > 28 * 3600):
         alarms.add('Off-machine backup overdue')
     since = str(max(now - 180, old.get('checked', now - 65) - 2))
-    recent = peer_health.retain(old.get('pingPaths', {}), now)
+    recent = peer_health.retain(old.get('pingPaths', {}), now) if old.get('nativeClock') else {}
     expected, short, resolved = 0, [], False
     extra = []
     peers = {}
@@ -127,7 +129,8 @@ def run():
     for (name, v) in rows.items():
         if not re.fullmatch('dune-awakening-[a-z0-9_]+-1', name):
             continue
-        n = 'Partition ' + str(int(v['partition']))
+        local = int(v['partition'])
+        n = 'Partition ' + str(local)
         if v['managed'] and (not v.get('queue')):
             alarms.add(n + ' queue unavailable')
         if v['state'] == 'sleeping':
@@ -137,21 +140,40 @@ def run():
         try:
             logs = sp.check_output(['docker', 'logs', '--timestamps', '--since', since, name], stderr=sp.STDOUT, timeout=4).decode(errors='replace')
         except Exception:
-            alarms.add(n + ' log unavailable')
-            continue
+            alarms.add(n + ' Docker log unavailable')
+            logs = ''
         stalled[n] = now if logs.strip() else old.get('lastTraffic', {}).get(n, now)
-        if now - stalled[n] >= 600:
+        confirmed = (resolved and farm.get(local, {}).get('ready') and v['state'] == 'ready'
+                     and local not in short and local not in extra and expected > 0
+                     and 0 <= now - fleet.get('updated', 0) <= 40
+                     and 0 <= now - audit.get('time', 0) <= 100 and not audit.get('issues'))
+        if now - stalled[n] >= 600 and confirmed and heartbeats is None:
+            try:
+                # Director messages may include secrets. Never log them or exceptions.
+                reports = sp.check_output(
+                    ['docker', 'logs', '--since', '90s', '--tail', '600', 'dune-awakening-director-1'],
+                    stderr=sp.STDOUT, timeout=4).decode(errors='replace')
+                heartbeats = peer_clock.ready_reports(reports.splitlines(), farm, now)
+                del reports
+            except (OSError, sp.SubprocessError):
+                heartbeats = set()
+        if now - stalled[n] >= 600 and not (confirmed and local in heartbeats):
             alarms.add(n + ' no logs for ten minutes, inspect readiness')
         if 'NumOutRec 2047' in logs:
             alarms.add(n + ' reliable channel overflow')
         if 'has no server index' in logs or 'Quadtree entry for local server is invalid' in logs:
             alarms.add(n + ' partition index missing')
-        local = int(v['partition'])
-        transport[n] = summary = summarize(logs.splitlines(), peers, local)
+        summary, paths = peer_clock.transport(peer_clock.native_path(local), logs.splitlines(),
+                                               peers, local, now - peer_health.WINDOW, now)
+        transport[n] = summary
+        if summary['clock'].get('native_unavailable'):
+            alarms.add(n + ' native peer log unavailable, using timestamped Docker events')
+        if summary['clock'].get('unverified_time'):
+            alarms.add(n + ' peer event time unverified')
         if summary.get('self_overflows'):
             alarms.add(n + ' overflow on self-connection')
-        for path in delayed_paths(summary, local):
-            recent[path] = now
+        for path, stamp in paths.items():
+            recent[path] = max(recent.get(path, 0), stamp)
         if re.search('SIGSEGV|Signal 11 caught|Fatal error|Critical error:', logs):
             alarms.add(n + ' crash signature')
             last_epoch = now
@@ -175,7 +197,10 @@ def run():
     net = str(int(open('/proc/sys/net/core/rmem_max').read()) // 1048576) + ' MiB ceiling · ' + str(max(0, drops - old.get('drops', drops))) + ' new UDP errors'
     ack = sum((v['ack_events'] for v in transport.values()))
     stray = sum((v['stray'] for v in transport.values()))
-    net += f' · Last check saw {ack} ACK gaps and {stray} stray replies'
+    lag = max((v['clock'].get('max_delivery_lag_s', 0) for v in transport.values()), default=0)
+    net += f' · Last 10 min: {ack} ACK gaps and {stray} stray replies'
+    if lag:
+        net += f' · Docker delivery lag up to {lag}s'
     self_count = sum(v['self_pings'] for v in transport.values())
     net += f' · {self_count} self-ping warnings'
     if extra:
@@ -210,7 +235,7 @@ def run():
         local, net = display(audit.get('advisory', {}), now, net)
     except Exception:
         local = {'Fleet advisory unavailable'}
-    state = dict(advisories=sorted(local), pingPaths=recent, transport=transport, cpu=cpu, high=high, lastTraffic=stalled, lastEpoch=last_epoch, drops=drops, alarms=sorted(alarms), checked=now, report=report, lastCrash=latest)
+    state = dict(nativeClock=True, advisories=sorted(local), pingPaths=recent, transport=transport, cpu=cpu, high=high, lastTraffic=stalled, lastEpoch=last_epoch, drops=drops, alarms=sorted(alarms), checked=now, report=report, lastCrash=latest)
     (ops / 'health.json').write_text(json.dumps(state))
     if (ops / 'remote.ok').exists():
         last += ' · Remote copy verified ' + dt.datetime.fromtimestamp((ops / 'remote.ok').stat().st_mtime, dt.timezone.utc).strftime('%d %b %H:%M UTC')
