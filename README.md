@@ -156,13 +156,13 @@ See [docs/PROFILES.md](./docs/PROFILES.md) for the exact shard layouts.
 
 ### Optional 41-map fleet
 
-Linux build 2205802 can run five core maps and wake 36 other destinations as needed. The opt-in installer connects the Maps dashboard, automated backups, monitoring and guarded recovery. Allow 15 eligible idle minutes for automatic sleep. Read the [fleet installation and rollback guide](docs/ON-DEMAND.md) before using a fresh checkout.
+Fresh Linux fleets on build 2207598 keep Polar Cap online with the other five core maps and wake 35 destinations on demand. Build 2205802 keeps its five-core, 36-on-demand layout. Existing fleets retain their saved layout. The opt-in installer connects the Maps dashboard, automated backups, monitoring and guarded recovery. Allow 15 eligible idle minutes for automatic sleep. Read the [fleet installation and rollback guide](docs/ON-DEMAND.md) before using a fresh checkout.
 
 ```bash
 ./dune init --on-demand --host-ip "$LAN_ADDRESS" --backup-dir "$PRIVATE_BACKUP_DIR"
 ```
 
-For build 2205802, see the [optional core keepalive pilot](docs/ON-DEMAND.md#core-keepalive-pilot) for idle peer loss, staged startup and rollback.
+See the [six-map host guard](docs/ON-DEMAND.md#six-map-host-guard) and the [optional core keepalive pilot](docs/ON-DEMAND.md#core-keepalive-pilot) for idle peer loss, staged startup and rollback.
 
 For an existing installation, `./dune init --check-fleet 41` reads the manager snapshot without changing settings. The [isolated validation script](scripts/fleet/verify-clean.sh) checks a clean installation using cached database images and synthetic inputs.
 

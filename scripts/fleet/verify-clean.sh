@@ -15,7 +15,9 @@ trap cleanup EXIT
 mkdir "$lab/clean"
 git -C "$repo" archive HEAD | tar -xf - -C "$lab/clean"
 cd "$lab/clean"
-sed -E 's/^DUNE_IMAGE_TAG=.*/DUNE_IMAGE_TAG=2205802-0-shipping/;s/^DEPLOYMENT_PROFILE=.*/DEPLOYMENT_PROFILE=standard/' .env.example > .env
+build=${1:-2205802}
+case "$build" in 2205802|2207598) ;; *) exit 2 ;; esac
+sed -E "s/^DUNE_IMAGE_TAG=.*/DUNE_IMAGE_TAG=${build}-0-shipping/;s/^DEPLOYMENT_PROFILE=.*/DEPLOYMENT_PROFILE=standard/" .env.example > .env
 ./dune fleet prepare --host-ip 192.0.2.30 --backup-dir "$lab/backups"
 ./dune fleet check
 ./dune fleet schedule > "$lab/jobs"
@@ -24,14 +26,14 @@ mkdir -p secrets data/server-saved
 docker run -d --pull=never --network none --memory 1400m --cpus 1 \
   --tmpfs /var/lib/postgresql/data:rw,size=950m --cidfile "$lab/pg.cid" \
   -e POSTGRES_USER=dune -e POSTGRES_DB=dune -e POSTGRES_HOST_AUTH_METHOD=trust \
-  funcom/self-hosting/igw-postgres:17.4-alpine-fc-13 >/dev/null
+  "${FLEET_REGISTRY:-}funcom/self-hosting/igw-postgres:17.4-alpine-fc-13" >/dev/null
 pg=$(cat "$lab/pg.cid")
 for attempt in {1..45}; do
   docker exec "$pg" pg_isready -h 127.0.0.1 -U dune -d dune >/dev/null 2>&1 && break
   sleep 1
 done
 docker exec "$pg" pg_isready -h 127.0.0.1 -U dune -d dune
-db_utils=funcom/self-hosting/seabass-server-db-utils:2205802-0-shipping
+db_utils=${FLEET_REGISTRY:-}funcom/self-hosting/seabass-server-db-utils:${build}-0-shipping
 for mode in 0 41 41; do
   docker run --rm --pull=never --network "container:$pg" --memory 768m --cpus 1 \
     -v "$PWD/scripts:/workspace/scripts:ro" -e DB_HOST=127.0.0.1 -e PYTHONPATH=/root/PSQL \

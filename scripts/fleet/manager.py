@@ -147,7 +147,7 @@ def action(i, identity, verb):
 def target_set():
     return set(SERVICES)
 DASH = GAME / 'dashboard-data'
-FIXED = {1: 'survival_1', 2: 'overmap', 3: 'arrakeen', 4: 'harko_village', 8: 'deep_desert_1'}
+FIXED = {r['id']: r['service'] for r in CATALOG if r['id'] in CORE}
 
 def requests(enabled):
     for marker in DASH.glob('fleet-request-*'):

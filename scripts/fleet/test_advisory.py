@@ -1,14 +1,15 @@
 import json
 import unittest
+from settings import CORE
 from advisory import monitor, notices
 
 
 class TestAdvisory(unittest.TestCase):
     def setUp(self):
-        self.starts = {i: 'first' for i in [1, 2, 3, 4, 8]}
+        self.starts = {i: 'first' for i in CORE}
         self.d = dict(time=10000, issues=[], maps={}, signals={})
         for i in self.starts:
-            self.d['maps'][i] = dict(listener=True, state='ready', incoming=4, outgoing=4)
+            self.d['maps'][i] = dict(listener=True, state='ready', incoming=len(CORE)-1, outgoing=len(CORE)-1)
             self.d['signals'][i] = {}
         self.state = {}
 
@@ -44,7 +45,7 @@ class TestAdvisory(unittest.TestCase):
         self.assertEqual(self.tick(95)['verification']['streak'], 1)
         self.d['maps'][8]['outgoing'] = 3
         self.assertEqual(self.tick()['verification']['streak'], 0)
-        self.d['maps'][8]['outgoing'] = 4
+        self.d['maps'][8]['outgoing'] = len(CORE)-1
         self.tick()
         self.assertEqual(self.tick()['verification']['status'], 'verified')
 
@@ -60,11 +61,11 @@ class TestAdvisory(unittest.TestCase):
     def test_active_station(self):
         self.d['maps'][19] = dict(state='sleeping')
         self.assertTrue(self.tick()['full'])
-        self.d['maps'][19] = dict(state='ready', listener=True, incoming=5, outgoing=5)
+        self.d['maps'][19] = dict(state='ready', listener=True, incoming=len(CORE), outgoing=len(CORE))
         self.d['signals'][19] = {}
         self.assertFalse(self.tick()['full'])
         for row in self.d['maps'].values():
-            row.update(incoming=5, outgoing=5)
+            row.update(incoming=len(CORE), outgoing=len(CORE))
         self.assertTrue(self.tick()['full'])
         self.d['issues'] = ['unknown']
         self.assertFalse(self.tick()['full'])

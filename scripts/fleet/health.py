@@ -3,6 +3,7 @@ import os, datetime as dt, fcntl, json, subprocess as sp, re, time, sqlite3, url
 from pathlib import Path
 import sys
 sys.path.append(str(Path(__file__).resolve().parent.parent))
+import peer_health
 from peer_report import summarize, peer_counts, delayed_paths
 from backup import game, root, ops, inventory, check_mount
 dashboard = game / 'dashboard-data'
@@ -104,7 +105,8 @@ def run():
     if (ops / 'remote.json').exists() and (not (ops / 'remote.ok').exists() or now - (ops / 'remote.ok').stat().st_mtime > 28 * 3600):
         alarms.add('Off-machine backup overdue')
     since = str(max(now - 180, old.get('checked', now - 65) - 2))
-    recent = {k: t for k, t in old.get('pingPaths', {}).items() if 0 <= now - t < 180}
+    recent = peer_health.retain(old.get('pingPaths', {}), now)
+    expected, short, resolved = 0, [], False
     extra = []
     peers = {}
     try:
@@ -112,6 +114,7 @@ def run():
         farm = query()
         peers = {v['sid']: i for i, v in farm.items() if v['sid'] != '-'}
         expected, short, extra = peer_counts(farm)
+        resolved = True
         for i in short:
             v = farm[i]
             alarms.add(f"Partition {i} below {expected} remote peers ({v['incoming']} in, {v['outgoing']} out)")
@@ -178,7 +181,7 @@ def run():
     if extra:
         net += ' · Above remote peer count: ' + ', '.join(map(str, extra))
     if recent:
-        alarms.add('Unanswered peer ping ≥90s in last 3 min')
+        alarms.add(peer_health.notice(recent, short, extra, expected, resolved))
         net += ' · Paths ' + ', '.join(sorted(recent))
     today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     url = hook()

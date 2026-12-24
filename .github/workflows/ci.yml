@@ -25,8 +25,11 @@ jobs:
           bash -n scripts/setup.sh
           python3 scripts/test_fleet_ops.py
           cd scripts/fleet
-          python3 test_manager.py
-          python3 -m unittest test_guard test_recovery test_install test_advisory test_extended test_keepalive
+          for build in 2205802 2207598; do
+            export DUNE_IMAGE_TAG="${build}-0-shipping"
+            python3 test_manager.py
+            python3 -m unittest test_guard test_recovery test_install test_advisory test_extended test_keepalive test_peer_health
+          done
 
   security-scan:
     runs-on: ubuntu-latest

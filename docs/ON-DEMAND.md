@@ -1,10 +1,16 @@
 # On-demand fleet for Linux
 
-The optional profile targets the Linux server build 2205802-0-shipping, Docker Compose v2 with host networking and reset-tag support, Python 3.11+, a running user cron service, a private backup volume and the default dune-awakening project name. The default installer remains unchanged for ordinary profiles. Use a dedicated non-root Docker operator account with its own primary group. Access to Docker grants broad host privileges.
+The optional profile targets the Linux server builds 2205802-0-shipping and 2207598-0-shipping, Docker Compose v2 with host networking and reset-tag support, Python 3.11+, a running user cron service, a private backup volume and the default dune-awakening project name. The default installer remains unchanged for ordinary profiles. Use a dedicated non-root Docker operator account with its own primary group. Access to Docker grants broad host privileges.
+
+## Fleet selection
+
+Fresh installs use the image tag loaded from the matching server package. Build 2205802 uses five core maps and 36 on demand. Build 2207598 adds Polar Cap (partition 38) as a sixth core map, leaving 35 on demand. The Director can report a missing server ID every minute while this dimension sleeps. Keeping it awake cleared those errors after registration in one deployment. Allow roughly 4 GiB more steady memory and extra startup headroom. Retain the same 41 port pairs.
+
+The installer records the topology. Older installations without a saved choice retain five cores on upgrade. Avoid editing the flag independently of the generated overlays and manager. Use a fresh staging install and a tested backup for a topology change. Run `bash scripts/fleet/verify-clean.sh 2207598` on a disposable Linux Docker host with the matching database images cached. Set `FLEET_REGISTRY` to the local image prefix including the trailing slash if needed.
 
 ## Fresh installation
 
-1. Obtain the matching Steam dedicated server package and complete the [base prerequisites](../README.md#prerequisites). Keep the Steam path absolute. Set the real LAN address and a private absolute backup directory outside the checkout. Use a host without a competing project, manager, cron deployment or port bindings. Reserve enough RAM for five core maps plus concurrent cold starts. The tested production layout has 64 GiB.
+1. Obtain the matching Steam dedicated server package and complete the [base prerequisites](../README.md#prerequisites). Keep the Steam path absolute. Set the real LAN address and a private absolute backup directory outside the checkout. Use a host without a competing project, manager, cron deployment or port bindings. Reserve enough RAM for all core maps plus concurrent cold starts. The tested production layout has 64 GiB.
 2. From a fresh checkout run the following, replacing both environment values with your own. The wizard loads the images, prepares the managed standard profile and initializes the database. Missing or different builds need a new review. The optional character-layout patch has its own [build-specific instructions](CHARACTER-LAYOUT.md) and stays off by default.
 
 ```bash
@@ -14,7 +20,7 @@ The optional profile targets the Linux server build 2205802-0-shipping, Docker C
 ```
 
 3. Check the public address, authentication, TLS, dashboard access and firewall policy before admission. The game ports for this layout are UDP 7777–7810 and 7816–7822. Corresponding IGW ports are UDP 7888–7921 and 7927–7933. Review conflicts with other services. Setup makes no router changes. Keep RabbitMQ metrics private.
-4. Start the core stack. Wait for all five core maps and the dashboard to report ready. Activate with zero players and no other manager. Activation creates only missing optional containers, with no start, no recreation and no dependency restarts. It installs a marked block in the operator's crontab, preserving unrelated jobs. Allow one minute for initial snapshots.
+4. Start the core stack. Wait for all configured core maps and the dashboard to report ready. Activate with zero players and no other manager. Activation creates only missing optional containers, with no start, no recreation and no dependency restarts. It installs a marked block in the operator's crontab, preserving unrelated jobs. Allow one minute for initial snapshots.
 
 ```bash
 ./dune start
@@ -83,7 +89,7 @@ Use the same interval for each source. Compare missed acknowledgement counts, re
 
 Check farm readiness and partition ownership, UDP receive counters and socket lifetimes alongside the report. Host-networked peers may use loopback even if the destination is the host LAN address. Do not change WAN forwarding based on internal ping warnings. Avoid restarting a map or disabling heartbeats solely because a ping is late. Capture repeated index loss and fatal errors separately. For a controlled comparison use an isolated copy with matching binaries and no public admission. Change one variable at a time, preserve the original timeout and rate settings for rollback, and test with normal travel as well as idle periods.
 
-The health report counts self-ping warnings separately and lists delayed paths as reporting partition → peer partition. A path remains visible for three minutes after a warning of at least 90 seconds. Unknown peers could not be matched to current ownership. With N ready maps, each can have N minus one distinct remote peers. A lower inbound or outbound count triggers an alert. Higher counts are reported separately because they may include self-connections or stale links. Counts alone cannot establish which peers are reachable. These diagnostics never trigger a restart.
+The health report counts self-ping warnings separately and lists delayed paths as reporting partition → peer partition. A path remains visible for ten minutes after a warning of at least 90 seconds. Unknown peers could not be matched to current ownership. With N ready maps, each can have N minus one distinct remote peers. A lower inbound or outbound count triggers an alert. Higher counts are reported separately because they may include self-connections or stale links. Counts alone cannot establish which peers are reachable. These diagnostics never trigger a restart.
 
 A self-connection overflow warning requires matching non-placeholder remote and local IDs on a reliable queue overflow line. Counts represent log lines, so a single channel closure can produce multiple entries. Match the affected process's outbound UDP socket to its incoming connection records before attributing a failure to a self-connection. Do not block the host address or IGW port range. Legitimate neighboring maps may share that address.
 
@@ -126,12 +132,39 @@ Connection counts cannot prove that travel succeeds or that all endpoints are di
 
 ## Core keepalive pilot
 
-The pilot is disabled by default. For Linux build 2205802 only, an empty file named `config/enable-core-keepalive-2205802` opts the five standard game/IGW port pairs into a 25 ms IGW keepalive at next process start. The launcher preserves an existing keepalive override. Optional maps and client networking stay unchanged. Remove the marker before upgrading or changing port assignments.
+The pilot is disabled by default. On Linux build 2205802, an empty file named `config/enable-core-keepalive-2205802` opts the five standard game/IGW port pairs into a 25 ms IGW keepalive at next process start. For a fresh six-core fleet on 2207598 use only `config/enable-core-keepalive-2207598`. This includes Polar Cap on 7818/7929. Markers are operator-selected. The launcher preserves an existing keepalive override. Optional maps and client networking stay unchanged. Remove the marker before upgrading or changing port assignments.
 
 In a four-hour idle comparison, 25 ms and 33 ms held all links. The default lost links and 40 ms had a fatal partition error. The 25 ms setting also passed a separate two-hour trial. It roughly doubled early inter-map traffic. No player transfers were tested. This is experimental.
 
-Back up and restore-test the world first. During an empty maintenance window, pause admission and verify fresh occupancy and travel data. Coordinate recovery automation. Stop all five core maps gracefully. Create the marker and start the existing Hagga and Deep Desert containers first. Wait 150 seconds, start Overmap, then Arrakeen and Harko at ten-second intervals. Staggering eliminated observed startup drops in the trial. Preserve container identities when using per-container network rules.
+Back up and restore-test the world first. During an empty maintenance window, pause admission and verify fresh occupancy and travel data. Coordinate recovery automation. Stop all configured core maps gracefully. Create the marker and start the existing Hagga and Deep Desert containers first. Wait 150 seconds, start Overmap, then Arrakeen and Harko at ten-second intervals. Start Polar Cap last on six-core fleets. Staggering eliminated observed startup drops in the trial. Preserve container identities when using per-container network rules.
 
-Check each new boot for the keepalive argument without exposing other arguments. Verify listeners, readiness, four links each way and no rising UDP drops at five and ten minutes. The dashboard now distinguishes a recovered target from other affected maps and tracks the first ten minutes for relapse. Monitoring cannot confirm successful travel. Reopen for a controlled round trip through Overmap and monitor for delayed failures.
+Check each new boot for the keepalive argument without exposing other arguments. Verify listeners, readiness, one link each way per other ready map and no rising UDP drops at five and ten minutes. The dashboard now distinguishes a recovered target from other affected maps and tracks the first ten minutes for relapse. Monitoring cannot confirm successful travel. Reopen for a controlled round trip through Overmap and monitor for delayed failures.
 
 To revert, drain the farm again, remove the marker and repeat the staged restart. Confirm the pilot flag is absent and all maps recover. No database migration is required.
+
+## Six-map host guard
+
+Optional for the standard six-core host-network layout on Linux with systemd, Docker systemd cgroups v2 and nftables. This root service reads Docker metadata. Review the files before installation. Reserve nftables tables named dune_up_7888 through dune_up_7892 and dune_up_7929 exclusively for it. Each output rule matches one container cgroup sending to its own local IGW destination on loopback. It does not repair missed remote acknowledgements.
+
+With all six maps running and empty, set LAN_ADDRESS to the host IPv4 address used by the game. Check the address and ensure the service and table names are unused. The preflight validates all six containers and dry-runs the rules.
+
+```bash
+sudo install -o root -g root -m 0755 scripts/fleet/self_guard.py /usr/local/sbin/dune-self-guard
+sudo env DUNE_GUARD_IP="$LAN_ADDRESS" /usr/bin/python3 -I -B /usr/local/sbin/dune-self-guard check
+```
+
+Continue only after a successful preflight.
+
+```bash
+printf 'DUNE_GUARD_IP=%s\n' "$LAN_ADDRESS" | sudo tee /etc/dune-self-guard.env >/dev/null
+sudo install -o root -g root -m 0644 scripts/fleet/dune-self-guard.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now dune-self-guard
+sudo env DUNE_GUARD_IP="$LAN_ADDRESS" /usr/bin/python3 -I -B /usr/local/sbin/dune-self-guard test
+```
+
+Check the timestamp and six verified ports in `/run/dune-self-guard.json` after starts and reboots. To roll back, disable and stop the unit, then delete only its six dedicated tables with `sudo nft delete table ip dune_up_PORT`, substituting each port. Stopping the watcher alone leaves rules in place.
+
+## Interpreting delayed replies
+
+A full peer count can coexist with long unanswered pings. The dashboard retains delayed paths for ten minutes to cover gaps between log batches. A historical warning can persist after recovery. Confirm fresh timestamps, current peer identities, queue processing and application readiness before allowing travel. The warning alone never restarts a map. Check occupancy and travel again before every manual recovery. Recheck the remaining paths after each affected endpoint recovers. A controlled player round trip is still necessary to validate travel.

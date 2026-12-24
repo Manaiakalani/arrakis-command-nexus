@@ -243,5 +243,5 @@ Next steps:
 EOF
 
 if [[ "$managed" == true ]]; then
-  log_info 'When all five core maps are ready and empty, run ./dune fleet activate and then ./dune fleet audit.'
+  log_info 'When all configured core maps are ready and empty, run ./dune fleet activate and then ./dune fleet audit.'
 fi
