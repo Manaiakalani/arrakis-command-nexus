@@ -18,7 +18,7 @@ class ProvisionTests(unittest.TestCase):
         self.assertEqual(len({r["name"] for r in rows}), 41)
         self.assertEqual({r["port"] for r in rows}, set(range(7777, 7811)) | set(range(7816, 7823)))
         maps, host = install.render()
-        self.assertEqual(maps.count('profiles: ["on-demand"]'), 36)
+        self.assertEqual(maps.count('profiles: ["on-demand"]'), len(install.OPTIONAL))
         self.assertEqual(host.splitlines().count('    network_mode: host'), 41)
         for row in rows:
             if row["id"] > 9:
@@ -46,7 +46,7 @@ class ProvisionTests(unittest.TestCase):
             install.activate()
             command = run.call_args.args[0]
             self.assertTrue({"--no-start","--no-deps","--no-recreate"} <= set(command))
-            self.assertEqual(set(command[-36:]),set(manager.SERVICES.values()))
+            self.assertEqual(set(command[-len(manager.SERVICES):]),set(manager.SERVICES.values()))
             install.cron.assert_called_once_with(True)
             rows[1] = (True, 1, True, 1)
             with self.assertRaises(SystemExit):
@@ -60,7 +60,7 @@ class ProvisionTests(unittest.TestCase):
             manager.publish(set(reports), reports, core)
             status = json.loads((manager.DASH/'fleet-status.json').read_text())
             self.assertEqual(len(status['maps']),41)
-            self.assertEqual(sum(v['managed'] for v in status['maps'].values()),36)
+            self.assertEqual(sum(v['managed'] for v in status['maps'].values()),len(manager.SERVICES))
             self.assertFalse(manager.eligible((True,1,False,1),901,False))
             self.assertFalse(manager.eligible((True,0,True,0),901,False))
 

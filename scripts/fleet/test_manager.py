@@ -1,6 +1,6 @@
 import manager as m
 maps = m.config()
-assert len(maps) == 36 and (not set(maps) & m.CORE)
+assert len(maps) == 41 - len(m.CORE) and (not set(maps) & m.CORE)
 assert m.eligible((True, 0, False, 0), 900, False)
 assert not m.eligible((True, 0, False, 0), 899, False)
 assert not m.eligible((True, 0, False, 1), 0, True)
@@ -15,5 +15,5 @@ for (i, name) in maps.items():
     assert {k for k in counters if m.increased({}, counters[k])} == {i}
     assert not m.increased(counters[i], counters[i])
     assert m.metrics('rabbitmq_detailed_queue_messages{queue="' + name + '_travelAgency"} 1', maps)[1] == {i}
-assert len(set(m.NAMES.values())) == 36
-print('36 isolated wake signals, idle and core exclusions passed')
+assert len(set(m.NAMES.values())) == 41 - len(m.CORE)
+print(len(maps), ' isolated wake signals, idle and core exclusions passed')

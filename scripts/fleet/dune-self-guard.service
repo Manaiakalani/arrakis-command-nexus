@@ -1,0 +1,22 @@
+[Unit]
+Description=Dune core UDP self-connection protection
+After=local-fs.target nftables.service
+Before=docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/dune-self-guard.env
+ExecStart=/usr/bin/python3 -I -B -u /usr/local/sbin/dune-self-guard
+Restart=always
+RestartSec=2s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/run
+CapabilityBoundingSet=CAP_NET_ADMIN
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

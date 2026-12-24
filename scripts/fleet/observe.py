@@ -6,7 +6,8 @@ import re
 import subprocess
 import time
 from pathlib import Path
-PORTS = {7888: 'survival_1', 7889: 'overmap', 7890: 'deep_desert_1', 7891: 'arrakeen', 7892: 'harko_village'}
+from settings import CATALOG, CORE
+PORTS = {r['port'] + 111: r['service'] for r in CATALOG if r['id'] in CORE}
 EVENTS = {'overflow': 'NumOutRec 2047 exceeds', 'index_lost': 'has no server index', 'partition_invalid': 'Quadtree entry for local server is invalid', 'fatal': 'Signal 11 caught.'}
 
 def counters():

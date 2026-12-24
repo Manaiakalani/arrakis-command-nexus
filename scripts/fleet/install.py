@@ -11,7 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from settings import CATALOG, CORE, DASH, GAME, HERE, PROJECT, STATE, require_owner, owned
+from settings import POLAR_TAG, CATALOG, CORE, DASH, GAME, HERE, PROJECT, STATE, require_owner, owned
 
 OPTIONAL = [r['service'] for r in CATALOG if r['id'] not in CORE]
 FILES = ['docker-compose.yml', '.fleet/maps.yml', '.fleet/host.yml', 'docker-compose.dashboard.yml']
@@ -39,7 +39,7 @@ def render():
     network = network.replace('["station195"]', '["on-demand"]')
     for row in CATALOG:
         i, name, svc, port = (row[k] for k in ('id', 'name', 'service', 'port'))
-        if i in CORE:
+        if i in CORE and i != 38:
             continue
         if i < 10:
             header = '  ' + svc + ':\n'
@@ -53,8 +53,13 @@ def render():
         item = item.replace('CB_Ecolab_Bronze_Green_195', name)
         item = re.sub('ServerDefaultMap=.*', 'ServerDefaultMap=' + row['path'] + '.' + name, item)
         item = re.sub(r'    (mem_limit|memswap_limit): .*', r'    \1: 12g', item)
+        overlay = (marker + network).replace('testing_195', svc)
+        if i in CORE:
+            profile = '    profiles: ["on-demand"]\n'
+            item = item.replace(profile, '')
+            overlay = overlay.replace(profile, '')
         maps += '\n' + item
-        hosts += '\n' + (marker + network).replace('testing_195', svc)
+        hosts += '\n' + overlay
     hosts += """
   db-init:
     environment:
@@ -77,7 +82,7 @@ def validate(env):
         return json.loads(output)['services']
     normal = model([])
     all_services = model(['--profile', 'on-demand'])
-    ensure(len(OPTIONAL) == 36 and len(CATALOG) == 41, 'invalid map count')
+    ensure(len(OPTIONAL) == 41 - len(CORE) and len(CATALOG) == 41, 'invalid map count')
     ensure(len({r['port'] for r in CATALOG}) == 41, 'duplicate ports')
     for row in CATALOG:
         name = row['service']
@@ -94,7 +99,7 @@ def validate(env):
     ensure(normal['db-init']['environment']['DUNE_MANAGED_FLEET'] == '41' and
            normal['dashboard-api']['environment']['DUNE_FLEET_DIR'] == '/workspace/data',
            'missing database or dashboard integration')
-    print('Compose verified 5 core, 36 optional, 82 UDP ports')
+    print(f'Compose verified {len(CORE)} core, {len(OPTIONAL)} optional, 82 UDP ports')
 
 
 def prepare(args):
@@ -103,7 +108,7 @@ def prepare(args):
     ensure(not (DASH / 'fleet-status.json').exists(), 'Existing fleet. Use fleet audit.')
     ensure(not os.getenv('COMPOSE_PROFILES'), 'Clear COMPOSE_PROFILES before preparing the fleet')
     ensure(os.getenv('DEPLOYMENT_PROFILE') == 'standard', 'Initialize a standard installation first')
-    ensure(os.getenv('DUNE_IMAGE_TAG') == TAG, 'Validate the fleet catalog against this build first')
+    ensure(os.getenv('DUNE_IMAGE_TAG') in (TAG, POLAR_TAG), 'Validate the fleet catalog against this build first')
     ensure(os.getenv('COMPOSE_PROJECT_NAME', PROJECT) == PROJECT, 'Use the default Compose project')
     ip = ipaddress.IPv4Address(args.host_ip)
     ensure(not (ip.is_unspecified or ip.is_multicast or ip.is_loopback), 'Provide the LAN address')
@@ -136,7 +141,7 @@ def prepare(args):
     ensure(not DASH.is_symlink() and os.access(DASH, os.W_OK),
            'Dashboard state must be writable by the host manager')
     atomic(STATE/'before.env', original)
-    atomic(STATE/'installed.json', json.dumps(dict(backup=str(backup), device=backup.stat().st_dev,
+    atomic(STATE/'installed.json', json.dumps(dict(polar_core=38 in CORE, backup=str(backup), device=backup.stat().st_dev,
           steam=os.getenv('DUNE_STEAM_SERVER_DIR', './steam'))))
     atomic(envfile, '\n'.join(lines) + '\n')
     print('Prepared only. Review configuration before starting any services.')
