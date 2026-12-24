@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Overview, Maps and grant UI surface recipient online status, friendly item names, per-item batch progress, and ConfirmDialog flows instead of `window.confirm`
 - Watchdog monitors the six-core map set (including Deep Desert and Polar Cap) instead of only Survival and Overmap
 - Map performance sampler supports the six-core host-network layout and `DUNE_MAP_PORTS` overrides; docs updated for both four-map and six-core hosts
+- `scripts/dune-performance-container.sh` runs the sampler as a host-networked container when root/systemd is unavailable
 
 ### Changed
 
