@@ -35,6 +35,7 @@ export function MapCard({ map, busy, onAction, onBackup, onHold }: MapCardProps)
   const fleet = map.fleet;
   const managed = fleet?.managed;
   const state = fleet?.stale ? 'Status delayed' : fleet?.state ?? map.status;
+  const sleeping = map.status !== 'running' && (fleet?.state === 'sleeping' || state === 'sleeping');
   const title = managed && fleet?.map ? fleet.map.replace(/^CB_/, '').replaceAll('_', ' ') : friendlyServiceName(map.name);
   const [expanded, setExpanded] = useState(false);
   const memoryPercent = useMemo(() => {
@@ -60,7 +61,9 @@ export function MapCard({ map, busy, onAction, onBackup, onHold }: MapCardProps)
             {state === 'idle' && ` · Sleeps in ${formatUptime(Math.max(0, 900 - (fleet.idle ?? 0)))}`}
             {state === 'held' && ` · Held for ${formatUptime(fleet.held)}`}
           </p>}
-          <p className="mt-2 text-sm text-th-text-m">{map.players}{map.maxPlayers ? ` / ${map.maxPlayers}` : ''} players online</p>
+          <p className="mt-2 text-sm text-th-text-m">
+            {sleeping ? 'Asleep — wakes on travel or Wake' : `${map.players}${map.maxPlayers ? ` / ${map.maxPlayers}` : ''} players online`}
+          </p>
         </div>
         {(map.notes || Object.keys(map.settings ?? {}).length > 0) && <button type="button" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)} className="dune-button-muted" aria-label={expanded ? 'Collapse details' : 'Expand details'}>
           {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -70,26 +73,26 @@ export function MapCard({ map, busy, onAction, onBackup, onHold }: MapCardProps)
       <div className="mt-4 grid grid-cols-2 gap-3">
         <div className="min-w-0">
           <p className="text-xs text-th-text-m">CPU</p>
-          <p className="mt-0.5 text-lg font-semibold tabular-nums text-th-text">{map.cpuPercent != null ? `${map.cpuPercent}%` : '-'}</p>
+          <p className="mt-0.5 text-lg font-semibold tabular-nums text-th-text">{map.status === 'running' && map.cpuPercent != null ? `${map.cpuPercent}%` : '—'}</p>
         </div>
         <div className="min-w-0">
           <p className="text-xs text-th-text-m">Uptime</p>
-          <p className="mt-0.5 text-lg font-semibold tabular-nums text-th-text">{map.uptimeSeconds ? formatUptime(map.uptimeSeconds) : '-'}</p>
+          <p className="mt-0.5 text-lg font-semibold tabular-nums text-th-text">{map.status === 'running' && map.uptimeSeconds ? formatUptime(map.uptimeSeconds) : '—'}</p>
         </div>
       </div>
 
       <div className="mt-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-th-text-m">
           <span>Memory</span>
-          <span>{map.memoryUsedMb} MB / {map.memoryLimitMb} MB</span>
+          <span>{map.status === 'running' ? `${map.memoryUsedMb} MB / ${map.memoryLimitMb} MB` : '—'}</span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-th-border/60">
-          <div className={cn('h-full rounded-full', memoryPercent >= 85 ? 'bg-th-accent-danger' : 'bg-th-accent')} style={{ width: `${memoryPercent}%` }} />
+          <div className={cn('h-full rounded-full', memoryPercent >= 85 ? 'bg-th-accent-danger' : 'bg-th-accent')} style={{ width: `${map.status === 'running' ? memoryPercent : 0}%` }} />
         </div>
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2 border-t border-th-border-m pt-4 [&>button]:grow [&>button]:px-3 [&>button]:disabled:opacity-50">
-        {managed && onHold && (
+        {managed && onHold && !sleeping && (
           <button type="button" disabled={busy || fleet?.stale} onClick={() => onHold(map.name)} className="dune-button-muted">Keep awake 1h</button>
         )}
         {map.status === 'stopped' || map.status === 'error' ? (

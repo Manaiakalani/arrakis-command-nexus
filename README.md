@@ -69,7 +69,7 @@ Funcom's official self-hosting flow involves several services, credentials, and 
 - **Hagga Basin map management tools** including player map overlays, heatmaps, and click-to-teleport (works for offline characters)
 - **Game tweaks** for sandworm behavior, NPC difficulty, mining rates, loot drops, day/night cycle, crafting costs, and hydration
 - **Configuration editing** with dropdown selections, drift detection, and human-readable labels
-- **Item spawn catalog** with 410+ verified-real Unreal IDs across 6 vehicle types (Sandbike, Buggy, Sandcrawler, Scout/Assault Ornithopter), full ammo + fuel tier ladders, healkits, blood sacks, all crafting components (servoks, capacitors, machinery, fabrics, spice-infused dust ladder T1-T6), schematics, and armor sets  -  every entry cross-checked against live `dune.items` rows
+- **Item spawn catalog** generated from the live `dune.items` snapshot (329 verified templates on the reference world), covering weapons, armor sets, stillsuits, vehicle parts and kits, ammo, fuel, consumables, crafting components, resources, schematics, emotes, cosmetics and quest items. Default quantities stay within observed stack sizes, oversized requests are split safely, and unverified template IDs are rejected unless explicitly overridden
 - **Backup and restore workflows** with scheduled backups, retention policies, and recovery operations
 - **Scheduled announcements** for recurring or one-time in-game messages
 - **Scheduled server restarts** with automatic pre-restart warnings and backup-before-restart

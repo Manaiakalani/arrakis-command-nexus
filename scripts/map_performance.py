@@ -34,15 +34,42 @@ def counters():
     return stats["InErrors"], int(thermal.read_text()) if thermal.exists() else None
 
 
-# The four host-network maps in standard-lean, relative to SURVIVAL_IGW_PORT.
-MAPS = {0: "survival_1", 1: "overmap", 3: "arrakeen", 4: "harko_village"}
+# Host-network core maps, relative to SURVIVAL_IGW_PORT. The default matches
+# the six-core 2207598 fleet (Survival, Overmap, Deep Desert, Arrakeen, Harko
+# Village and Polar Cap). Override with DUNE_MAP_PORTS="0:survival_1,1:overmap,..."
+# on a four-map host.
+MAPS = {
+    0: "survival_1",
+    1: "overmap",
+    2: "deep_desert",
+    3: "arrakeen",
+    4: "harko_village",
+    41: "polar_cap",
+}
+
+
+def configured_maps():
+    raw = os.getenv("DUNE_MAP_PORTS", "").strip()
+    if not raw:
+        return dict(MAPS)
+    result = {}
+    for entry in raw.split(","):
+        if ":" not in entry:
+            continue
+        offset, name = entry.split(":", 1)
+        try:
+            result[int(offset.strip())] = name.strip()
+        except ValueError:
+            continue
+    return result or dict(MAPS)
 PING = re.compile(rb"LogIGWPingPong: Warning: Server (\S+) has not responded ping for (\d+)")
 IDENTITY = re.compile(rb"Process Correlation Id \(PCID\): (\S+)")
 
 
-def cadence(lines, ports, target, source):
+def cadence(lines, ports, target, source, maps=None):
     """Use local port ownership to associate listener sends with the initiating map."""
-    listeners = {target + offset: name for offset, name in MAPS.items()}
+    maps = maps or MAPS
+    listeners = {target + offset: name for offset, name in maps.items()}
     owners = {ports[p]: name for p, name in listeners.items() if p in ports}
     times = []
     bursts = {}
@@ -124,9 +151,10 @@ class MapHealth:
         return alerts
 
 
-def progress(ports, target):
+def progress(ports, target, maps=None):
+    maps = maps or MAPS
     result = {}
-    for offset, name in MAPS.items():
+    for offset, name in maps.items():
         pid = ports.get(target + offset)
         try:
             cpu = int(Path(f"/proc/{pid}/schedstat").read_text().split()[0]) if pid else None
@@ -136,16 +164,19 @@ def progress(ports, target):
     return result
 
 
-def sample(pid, source, target, files, offsets, health, ports):
+def sample(pid, source, target, files, offsets, health, ports, maps=None):
+    maps = maps or MAPS
     def wait():
         return int(Path(f"/proc/{pid}/schedstat").read_text().split()[1]) if pid else 0
 
     before = counters()
     start, delay = time.monotonic(), wait()
     # Only timestamps of local map sends. No capture file or decoded payload.
-    capture_filter = f"udp src portrange {target}-{target + 4}"
+    listener_ports = " or ".join(f"udp src port {target + offset}" for offset in maps)
+    capture_filter = f"({listener_ports})"
     if source:
-        capture_filter += f" or (udp src port {source} and dst portrange {target}-{target + 15})"
+        max_offset = max(maps) if maps else 4
+        capture_filter += f" or (udp src port {source} and dst portrange {target}-{target + max_offset})"
     result = subprocess.run(
         [
             "timeout", "10", "tcpdump", "-p", "-i", "lo", "-nn", "-q",
@@ -158,7 +189,7 @@ def sample(pid, source, target, files, offsets, health, ports):
     if result.returncode != 124 or re.search(r"^[1-9]\d* packets dropped", result.stderr, re.M):
         raise RuntimeError("cadence capture unavailable")
     elapsed = time.monotonic() - start
-    times, rates = cadence(result.stdout.splitlines(), ports, target, source)
+    times, rates = cadence(result.stdout.splitlines(), ports, target, source, maps)
     health.record_rates(rates)
     gaps = [(b - a) * 1000 for a, b in zip(times, times[1:]) if b > a]
     after = counters()
@@ -214,26 +245,36 @@ def main():
                 )
             }
             target = int(os.getenv("SURVIVAL_IGW_PORT", "7888"))
+            maps = configured_maps()
             pid = ports.get(target)
             source = next(
                 (port for port, owner in ports.items() if owner == pid and port >= 32768), None
             )
             files = list(LOGS.glob("*/Logs/DuneSandbox_PIDX-*.log"))
+            log_names = {f.parents[1].name for f in files}
+            # Only monitor maps that are actually present on this host (listener
+            # running or log directory exists), so a four-map host does not alert
+            # on six-core offsets.
+            active_maps = {
+                offset: name for offset, name in maps.items()
+                if (target + offset) in ports or name in log_names
+            } or maps
             history.append(
                 sample(
                     pid,
                     source,
                     target,
-                    [f for f in files if f.parents[1].name in MAPS.values() and "backup" not in f.name and not f.is_symlink()],
+                    [f for f in files if f.parents[1].name in active_maps.values() and "backup" not in f.name and not f.is_symlink()],
                     offsets,
                     health,
                     ports,
+                    active_maps,
                 )
             )
             # Keep only the latest state alongside the bounded event history.
             if len(history) > 1:
                 history[-2].pop("alerts", None)
-            history[-1]["alerts"] = health.alerts(progress(ports, target), history[-1]["at"])
+            history[-1]["alerts"] = health.alerts(progress(ports, target, active_maps), history[-1]["at"])
             with tempfile.NamedTemporaryFile(
                 mode="w", dir=OUTPUT.parent, delete=False
             ) as stream:

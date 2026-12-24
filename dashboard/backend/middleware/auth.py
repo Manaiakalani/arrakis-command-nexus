@@ -14,7 +14,7 @@ from starlette.responses import Response
 from middleware.request_utils import get_client_ip, get_sanitized_path
 from services import auth_service
 
-SAFE_PATHS = {"/api/ping", "/api/health", "/api/ready", "/api/v1/health", "/api/v1/ready", "/api/public/status"}
+SAFE_PATHS = {"/api/ping", "/api/health", "/api/ready", "/api/v1/health", "/api/v1/ready", "/api/public/status", "/api/v1/public/status"}
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 _TRUE_VALUES = {"1", "true", "yes", "on"}
 _REQUIRED_VALUES = _TRUE_VALUES | {"required"}

@@ -55,7 +55,9 @@ export function OverviewSummary({ data }: { data: DashboardOverview }) {
 }
 
 export function needsAttention(service: ServiceStatus) {
-  return service.status !== 'healthy' && !(service.status === 'completed' && service.isInit);
+  if (service.status === 'sleeping') return false;
+  if (service.status === 'completed' && service.isInit) return false;
+  return service.status !== 'healthy';
 }
 
 export function ServiceList({ services, busy, controls }: {
@@ -177,6 +179,9 @@ export function MapPanel({ maps, busy, canOperate, restart }: {
   canOperate: boolean;
   restart: () => void;
 }) {
+  const sleeping = maps.filter(map => map.status !== 'running' && map.fleet?.managed && map.fleet.state === 'sleeping');
+  const visible = maps.filter(map => !(map.status !== 'running' && map.fleet?.managed && map.fleet.state === 'sleeping'));
+  const bulkTargets = maps.filter(map => map.status === 'running' && !map.fleet?.managed);
   return (
     <section id="services" aria-label="Services" className="scroll-mt-36 glass-panel min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-panel py-3">
@@ -184,23 +189,24 @@ export function MapPanel({ maps, busy, canOperate, restart }: {
         <Shortcut href="/maps">Manage maps</Shortcut>
       </div>
       {!maps.length && <p className="px-panel pb-4 text-sm text-th-text-m">No maps reported.</p>}
-      {maps.map(map => (
+      {visible.map(map => (
         <div key={map.name} className="border-t border-th-border-m px-panel py-4 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold wrap-anywhere">{map.name}</h3>
-            <span className={cn('capitalize', map.status === 'running' ? 'text-th-accent-success' : 'text-th-accent')}>{map.status}</span>
+            <h3 className="font-semibold wrap-anywhere" title={map.name}>{friendlyServiceName(map.name)}</h3>
+            <span className={cn('capitalize', map.status === 'running' ? 'text-th-accent-success' : 'text-th-accent')}>{map.fleet?.state === 'sleeping' ? 'sleeping' : map.status}</span>
           </div>
-          <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-th-text-s">
+          {map.status === 'running' && <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-th-text-s">
             <span>{map.players} {map.players === 1 ? 'player' : 'players'}</span>
             <span>CPU {map.cpuPercent == null ? '—' : map.cpuPercent.toFixed(0) + '%'}</span>
             <span>RAM {map.memoryUsedMb} / {map.memoryLimitMb} MB{map.memoryLimitMb > 0 && ` (${Math.round(map.memoryUsedMb * 100 / map.memoryLimitMb)}%)`}</span>
             <span>Up {duration(map.uptimeSeconds)}</span>
-          </div>
+          </div>}
         </div>
       ))}
+      {sleeping.length > 0 && <p className="border-t border-th-border-m px-panel py-3 text-sm text-th-text-m">{sleeping.length} on-demand maps sleeping — manage them on the Maps page.</p>}
       <div className="border-t border-th-border-m px-panel py-3">
-        <button type="button" className="dune-button-muted gap-2" disabled={!canOperate || busy || !maps.some(map => map.status === 'running')} onClick={restart}>
-          <RefreshCcw aria-hidden="true" className="size-4" />{busy ? 'Restarting…' : 'Restart all maps'}
+        <button type="button" className="dune-button-muted gap-2" disabled={!canOperate || busy || !bulkTargets.length} onClick={restart}>
+          <RefreshCcw aria-hidden="true" className="size-4" />{busy ? 'Restarting…' : sleeping.length ? 'Restart running core maps' : 'Restart all maps'}
         </button>
       </div>
     </section>

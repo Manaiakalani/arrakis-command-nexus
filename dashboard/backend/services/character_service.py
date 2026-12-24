@@ -13,6 +13,7 @@ from services.grant_resolution import (
     family_token,
     recipe_tail,
     sibling_prefix,
+    split_stack_sizes,
 )
 
 logger = logging.getLogger(__name__)
@@ -338,12 +339,13 @@ class CharacterService:
                     if receipt["fingerprint"] != fingerprint:
                         raise ValueError("This grant request ID is already in use for a different item.")
                     result = json.loads(receipt["result"])
+                    item_ids = result.get("item_ids") or [result["item_id"]]
                     present = await connection.fetchval("""
                         SELECT EXISTS (
                             SELECT 1 FROM dune.items
-                            WHERE id = $1 AND inventory_id = $2 AND template_id = $3
+                            WHERE id = ANY($1::bigint[]) AND inventory_id = $2 AND template_id = $3
                         )
-                    """, result["item_id"], result["inventory_id"], result["template_id"])
+                    """, item_ids, result["inventory_id"], result["template_id"])
                     return {**result, "replayed": True,
                             "inventory_status": "present" if present else "unconfirmed"}
 
@@ -412,6 +414,16 @@ class CharacterService:
                     f"Unknown template '{template_id}'. "
                     "Use the item search to find valid template IDs."
                 )
+            if decision.outcome == "known_unconfirmed":
+                allow_unverified = os.getenv("DUNE_ALLOW_UNVERIFIED_GRANTS", "").strip().lower() in {
+                    "1", "true", "yes", "on",
+                }
+                if not allow_unverified:
+                    raise ValueError(
+                        f"Template '{template_id}' has not been observed in live dune.items "
+                        "on this server. Use the verified item catalog, or set "
+                        "DUNE_ALLOW_UNVERIFIED_GRANTS=true only for a reviewed override."
+                    )
             template_id = decision.template_id
 
             import time
@@ -438,19 +450,18 @@ class CharacterService:
                     template_id, account_id,
                 )
 
-            # Check the max stack size observed for this item type in the DB
+            # Respect the largest stack observed for this item type. Oversized
+            # requests are split into multiple rows instead of handing the game
+            # an impossible stack. The split is bounded so a typo cannot create
+            # thousands of rows.
             observed_max = await connection.fetchval("""
                 SELECT MAX(stack_size) FROM dune.items WHERE template_id = $1
             """, template_id)
-            if observed_max and stack_size > observed_max:
+            stack_sizes = split_stack_sizes(stack_size, int(observed_max) if observed_max else None)
+            if len(stack_sizes) > 1:
                 warnings.append(
-                    f"Requested stack_size {stack_size} exceeds the largest observed "
-                    f"stack of {observed_max} for '{template_id}'. The game server may "
-                    f"cap, split, or move oversized stacks to overflow inventory."
-                )
-                logger.warning(
-                    "Grant stack_size %d exceeds observed max %d for %s (account %d)",
-                    stack_size, observed_max, template_id, account_id,
+                    f"Requested {stack_size} was split into {len(stack_sizes)} stacks "
+                    f"of up to {observed_max} (largest observed stack for '{template_id}')."
                 )
             async with connection.transaction():
                 item_stats = await self._stats_for_template(connection, template_id)
@@ -492,56 +503,57 @@ class CharacterService:
                     FOR UPDATE
                 """, inventory_id)
                 occupied = {int(r["position_index"]) for r in used_slots}
-                free_slot: int | None = None
-                for candidate in range(slot_cap):
-                    if candidate not in occupied:
-                        free_slot = candidate
-                        break
-                if free_slot is None:
-                    slot_cap = slot_cap + 10
+                needed = len(stack_sizes)
+                free_slots = [candidate for candidate in range(slot_cap) if candidate not in occupied]
+                if len(free_slots) < needed:
+                    missing_slots = needed - len(free_slots)
+                    slot_cap = slot_cap + max(10, missing_slots)
                     await connection.execute(
                         "UPDATE dune.inventories SET max_item_count = $2 WHERE id = $1",
                         inventory_id,
                         slot_cap,
                     )
-                    for candidate in range(slot_cap):
-                        if candidate not in occupied:
-                            free_slot = candidate
-                            break
+                    free_slots = [candidate for candidate in range(slot_cap) if candidate not in occupied]
                     warnings.append(
-                        f"Backpack was full; expanded visible slots to {slot_cap}."
+                        f"Backpack did not have {needed} free slots; expanded visible slots to {slot_cap}."
                     )
-                if free_slot is None:
+                if len(free_slots) < needed:
                     raise ValueError(
                         f"Backpack is full ({len(occupied)}/{slot_cap} slots used). "
                         "Free up a slot in-game before granting more items."
                     )
-                max_pos = free_slot
-
-                new_item_id = await connection.fetchval("""
-                    INSERT INTO dune.items
-                        (inventory_id, template_id, stack_size, position_index,
-                         quality_level, is_new, acquisition_time, stats)
-                    VALUES ($1, $2, $3, $4, $5, true, $6, $7::jsonb)
-                    RETURNING id
-                """, inventory_id, template_id, stack_size, max_pos,
-                    quality_level, int(time.time()), json.dumps(item_stats))
+                positions = free_slots[:needed]
+                acquired_at = int(time.time())
+                item_ids: list[int] = []
+                for chunk, max_pos in zip(stack_sizes, positions):
+                    new_item_id = await connection.fetchval("""
+                        INSERT INTO dune.items
+                            (inventory_id, template_id, stack_size, position_index,
+                             quality_level, is_new, acquisition_time, stats)
+                        VALUES ($1, $2, $3, $4, $5, true, $6, $7::jsonb)
+                        RETURNING id
+                    """, inventory_id, template_id, chunk, max_pos,
+                        quality_level, acquired_at, json.dumps(item_stats))
+                    item_ids.append(int(new_item_id))
 
                 logger.info(
-                    "Granted item %s (x%d) to account %d, item_id=%d, inventory=%d, pos=%d",
-                    template_id, stack_size, account_id, new_item_id,
-                    inventory_id, max_pos,
+                    "Granted item %s (x%d in %d stack(s)) to account %d, item_ids=%s, inventory=%d, positions=%s",
+                    template_id, stack_size, len(item_ids), account_id, item_ids,
+                    inventory_id, positions,
                 )
                 warning = " ".join(warnings) if warnings else None
                 result: dict[str, Any] = {
                     "success": True,
-                    "item_id": int(new_item_id),
+                    "item_id": item_ids[0],
+                    "item_ids": item_ids,
                     "template_id": template_id,
                     "stack_size": stack_size,
+                    "stacks": [{"item_id": item_id, "stack_size": chunk, "position_index": pos}
+                               for item_id, chunk, pos in zip(item_ids, stack_sizes, positions)],
                     "inventory_type": "backpack",
                     "inventory_id": int(inventory_id),
                     "inventory_status": "present",
-                    "position_index": int(max_pos),
+                    "position_index": int(positions[0]),
                     "player_online": player_online,
                 }
                 if warning:
@@ -758,8 +770,6 @@ class CharacterService:
     # `dune.items` table on this server.
     # Values are (category, human-readable display name).
     KNOWN_TEMPLATES: dict[str, tuple[str, str]] = {
-        # Weapons - Melee (real Unreal ids, Mk0=Artisan/
-        # Mk1=Adept/Mk2=House/Mk3=Regis tier system)
         "ScrapMetalKnife": ("Weapons", "Scrap Metal Knife"),
         "Kindjal": ("Weapons", "Kindjal (Tier 0)"),
         "Kindjal_1": ("Weapons", "Artisan Kindjal"),
@@ -776,26 +786,21 @@ class CharacterService:
         "CHOAMSword_2": ("Weapons", "Adept Sword (CHOAM)"),
         "UniqueSword_05": ("Weapons", "Replica Pulse-Sword Mk5"),
         "UniqueSword_04": ("Weapons", "Unique Sword Mk4"),
-        # Weapons - Ranged
         "ChoamSda1": ("Weapons", "CHOAM Sidearm Mk1 (Pistol)"),
         "ChoamSda4": ("Weapons", "Artisan Maula Pistol"),
         "ChoamSda6": ("Weapons", "Adept Maula Pistol"),
         "UniqueSda_Doubleshot_04": ("Weapons", "Unique Double-Shot Sidearm"),
         "UniqueAr2": ("Weapons", "Unique Assault Rifle Mk2"),
-        # Ammo - real Unreal ids
         "Ammo": ("Ammo", "Light Darts"),
         "HeavyAmmo": ("Ammo", "Heavy Darts"),
         "InfantryRocketAmmo": ("Ammo", "Missile"),
         "RocketAmmo": ("Ammo", "Rocket"),
         "Napalm": ("Ammo", "Incendiary Gel"),
         "SurveyProbeLauncher": ("Weapons", "Survey Probe Launcher"),
-        # Tools
         "MiningTool_1h_Standard": ("Tools", "Cutteray Mk1 (Mining Tool)"),
         "miningtool_2h_light": ("Tools", "Cutteray Mk5 (2-Handed)"),
         "Binoculars_1": ("Tools", "Binoculars"),
         "BasicBuildingTool": ("Tools", "Building Tool"),
-        # NOTE: T1_Tool_Binoculars was a recipe-prefix ghost id; removed so the
-        # grant_item resolver can strip the prefix and resolve to Binoculars_1.
         "BodyFluidExtractor": ("Tools", "Improvised Blood Extractor"),
         "BodyFluidExtractor_02": ("Tools", "Blood Extractor Mk2"),
         "BodyFluidExtractor_03": ("Tools", "Blood Extractor Mk4"),
@@ -807,7 +812,6 @@ class CharacterService:
         "PowerPack3": ("Tools", "Power Pack Mk4"),
         "PowerPack7": ("Tools", "Power Pack Mk5"),
         "PowerPack4": ("Tools", "Power Pack Mk6"),
-        # NOTE: T2_MiscEquipment_PowerPack was a recipe-prefix ghost; removed.
         "RepairTool": ("Tools", "Welding Torch Mk1"),
         "repairtool3": ("Tools", "Welding Torch Mk3"),
         "repairtool5": ("Tools", "Welding Torch Mk5"),
@@ -822,7 +826,6 @@ class CharacterService:
         "FuelCanister_Medium": ("Fuel", "Medium Vehicle Fuel Cell"),
         "FuelCanister_Large": ("Fuel", "Large Vehicle Fuel Cell"),
         "SpicedFuelCell": ("Fuel", "Spice-infused Fuel Cell"),
-        # Resources - Raw
         "ScrapMetal": ("Resources", "Salvaged Metal"),
         "Stone": ("Resources", "Stone"),
         "PlantFiber": ("Resources", "Plant Fiber"),
@@ -843,23 +846,16 @@ class CharacterService:
         "SteelBar": ("Resources", "Steel Ingot"),
         "CobaltBar": ("Resources", "Cobalt Paste"),
         "ErythriteCrystal": ("Resources", "Erythrite Crystal"),
-        "DiamondineDust": ("Resources", "Diamondine Dust"),  # legacy ghost; real: T4MysaTarilComponent1
+        "DiamondineDust": ("Resources", "Diamondine Dust"),
         "T4MysaTarilComponent1": ("Resources", "Diamondine Dust"),
         "JasmiumCrystal": ("Resources", "Jasmium Crystal"),
-        "CarbideScraps": ("Resources", "Carbide Scraps"),  # legacy ghost; real: T4MysaTarilComponent2
+        "CarbideScraps": ("Resources", "Carbide Scraps"),
         "T4MysaTarilComponent2": ("Resources", "Carbide Scraps"),
-        "IrradiatedSlag": ("Resources", "Irradiated Slag"),  # legacy ghost; real: T5RadiatedCoreComponent
+        "IrradiatedSlag": ("Resources", "Irradiated Slag"),
         "T5RadiatedCoreComponent": ("Resources", "Irradiated Slag"),
         "FlourSand": ("Resources", "Flour Sand (spice-bearing sand)"),
         "SpiceResidue": ("Resources", "Spice Residue"),
         "Mouse_Corpse": ("Resources", "Mouse Corpse"),
-        # Resources - Components
-        # Keys are the REAL Unreal item template ids verified against the
-        # live `dune.items` catalog (979 items). The previous
-        # "friendly" key names (e.g. CalibratedServok, GunParts, ParticleCapacitor)
-        # were ghost templates that rendered visually in inventory but were NOT
-        # recognized for crafting. Granting under those names produced silent
-        # ghost stacks - the silicon-style bug. Always grant under the real id.
         "T1UniqueComponent": ("Components", "Spice-infused Copper Dust"),
         "T2UniqueComponent": ("Components", "Spice-infused Iron Dust"),
         "T3UniqueComponent": ("Components", "Spice-infused Steel Dust"),
@@ -900,12 +896,6 @@ class CharacterService:
         "OldImperialComponent1": ("Components", "Advanced Servoks"),
         "OldImperialComponent2": ("Components", "Particle Capacitor"),
         "D_OldImperialComponent9": ("Components", "Optimized Servoks"),
-        # Consumables - real Unreal ids cross-checked against live `dune.items`
-        # inventory rows. The source data uses
-        # PascalCase (HealthPack_Channeled) but on this server the lowercase
-        # variant (healthpack_channeled) is the real id with non-zero instance
-        # count. Always verify with `SELECT count(*) FROM dune.items WHERE
-        # template_id=...` before adding new entries.
         "healthpack_channeled": ("Consumables", "Healkit (Standard)"),
         "HealthPack_Channeled": ("Consumables", "Healkit (Mk1, wiki spelling)"),
         "HealthPack_Channeled_2": ("Consumables", "Healkit Mk2 (wiki, unverified)"),
@@ -921,29 +911,23 @@ class CharacterService:
         "AntiRadiationPill": ("Consumables", "Iodine Pill"),
         "SaphoJuice": ("Consumables", "Sapho Juice"),
         "SolarisCoin": ("Currency", "Solari Coins"),
-        # Contracts
         "ContractItem": ("Contracts", "Contract"),
         "ContractScavengers1AutomatedPoisonSniffer": ("Contracts", "Scavenger Contract: Automated Poison Sniffer"),
-        # Armor - CHOAM Light Mk6 (Tier 6)
         "combat_choam_light06_helmet": ("Armor", "CHOAM Light Helmet Mk6"),
         "combat_choam_light06_top": ("Armor", "CHOAM Light Chest Mk6"),
         "combat_choam_light06_bottom": ("Armor", "CHOAM Light Legs Mk6"),
         "combat_choam_light06_gloves": ("Armor", "CHOAM Light Gloves Mk6"),
         "combat_choam_light06_boots": ("Armor", "CHOAM Light Boots Mk6"),
-        # Armor - Sandtrout Leathers
         "Combat_Nati_SandtroutLeathers01_Helmet": ("Armor", "Sandtrout Leathers Helmet"),
         "Combat_Nati_SandtroutLeathers01_Top": ("Armor", "Sandtrout Leathers Top"),
         "Combat_Nati_SandtroutLeathers01_Bottom": ("Armor", "Sandtrout Leathers Bottom"),
         "Combat_Nati_SandtroutLeathers01_Gloves": ("Armor", "Sandtrout Leathers Gloves"),
         "Combat_Nati_SandtroutLeathers01_Boots": ("Armor", "Sandtrout Leathers Boots"),
-        # Armor - Bandit Leathers (recipe-prefix removed; see grant_item resolver)
-        # Armor - Scavenger Rags (real Unreal ids)
         "Combat_Nati_ScavengerRags02_Helmet": ("Armor", "Scavenger Hood"),
         "Combat_Nati_ScavengerRags02_Top": ("Armor", "Scavenger Chestpiece"),
         "Combat_Nati_ScavengerRags02_Bottom": ("Armor", "Scavenger Pants"),
         "Combat_Nati_ScavengerRags02_Gloves": ("Armor", "Scavenger Gloves"),
         "Combat_Nati_ScavengerRags02_Boots": ("Armor", "Scavenger Boots"),
-        # Armor - Stillsuits
         "Stillsuit_Neut_Leaking01_Boots": ("Armor", "Leaking Stillsuit Boots"),
         "Stillsuit_Neut_Leaking01_Gloves": ("Armor", "Leaking Stillsuit Gloves"),
         "Stillsuit_Neut_Leaking01_Mask": ("Armor", "Leaking Stillsuit Mask"),
@@ -957,13 +941,10 @@ class CharacterService:
         "Stillsuit_Unique_Efficient_04_gloves": ("Armor", "Efficient Stillsuit Gloves (T4 Unique)"),
         "Stillsuit_Unique_Efficient_04_boots": ("Armor", "Efficient Stillsuit Boots (T4 Unique)"),
         "Stillsuit_Unique_Armored_01_Gloves_Schematic": ("Schematics", "Armored Stillsuit Gloves Schematic"),
-        # Social / Cosmetics
         "Social_Choam_MaulaCastOffs01_Bottom": ("Cosmetics", "Maula Cast-Offs Bottom"),
         "Social_Choam_MaulaCastOffs01_Gloves": ("Cosmetics", "Maula Cast-Offs Gloves"),
         "Social_Choam_MaulaCastOffs01_Shoes": ("Cosmetics", "Maula Cast-Offs Shoes"),
         "Social_Choam_MaulaCastOffs01_Top_Fremkit": ("Cosmetics", "Maula Cast-Offs Top (Fremkit)"),
-        # Vehicle Parts (PascalCase - real Unreal ids)
-        # Sandbike Mk6 (top tier)
         "SandbikeChassis_6": ("Vehicle Parts", "Sandbike Chassis Mk6"),
         "SandbikeEngine_6": ("Vehicle Parts", "Sandbike Engine Mk6"),
         "SandbikeHull_6": ("Vehicle Parts", "Sandbike Hull Mk6"),
@@ -973,7 +954,6 @@ class CharacterService:
         "SandbikeInventory_2": ("Vehicle Parts", "Sandbike Inventory Mk2"),
         "SandbikeSeat_1": ("Vehicle Parts", "Sandbike Backseat Mk1"),
         "SandbikeScanner_2": ("Vehicle Parts", "Sandbike Scanner Mk2"),
-        # Buggy Mk6
         "BuggyChassis_6": ("Vehicle Parts", "Buggy Chassis Mk6"),
         "BuggyEngine_6": ("Vehicle Parts", "Buggy Engine Mk6"),
         "BuggyHullFront_6": ("Vehicle Parts", "Buggy Hull Mk6"),
@@ -985,7 +965,6 @@ class CharacterService:
         "BuggyInventory_6": ("Vehicle Parts", "Buggy Storage Mk6"),
         "BuggyMining_6": ("Vehicle Parts", "Buggy Cutteray Mk6"),
         "BuggyLauncher_6": ("Vehicle Parts", "Buggy Rocket Launcher Mk6"),
-        # Sandcrawler Mk6 (only tier for sandcrawler)
         "SandcrawlerChassis_6": ("Vehicle Parts", "Sandcrawler Chassis Mk6"),
         "SandcrawlerEngine_6": ("Vehicle Parts", "Sandcrawler Engine Mk6"),
         "SandcrawlerHull_6": ("Vehicle Parts", "Sandcrawler Cabin Mk6"),
@@ -993,8 +972,6 @@ class CharacterService:
         "SandcrawlerLocomotion_6": ("Vehicle Parts", "Sandcrawler Tread Mk6"),
         "SandcrawlerSpiceContainer_6": ("Vehicle Parts", "Sandcrawler Centrifuge Mk6"),
         "SandcrawlerSpiceHeader_6": ("Vehicle Parts", "Sandcrawler Vacuum Mk6"),
-        # Scout Ornithopter Mk6 (PascalCase - the lowercase entries below this
-        # block were ghosts; left in temporarily for back-compat with any DB rows)
         "OrnithopterLightChassis_6": ("Vehicle Parts", "Scout Ornithopter Chassis Mk6"),
         "OrnithopterLightEngine_6": ("Vehicle Parts", "Scout Ornithopter Engine Mk6"),
         "OrnithopterLightHullFront_6": ("Vehicle Parts", "Scout Ornithopter Cockpit Mk6"),
@@ -1006,7 +983,6 @@ class CharacterService:
         "OrnithopterLightLocomotion_Unique_Speed_6": ("Vehicle Parts", "Albatross Wing Module Mk6"),
         "OrnithopterLightInventory_4": ("Vehicle Parts", "Scout Ornithopter Storage Mk4"),
         "OrnithopterLightScanner_4": ("Vehicle Parts", "Scout Ornithopter Scan Module"),
-        # Assault Ornithopter Mk6
         "OrnithopterMediumChassis_6": ("Vehicle Parts", "Assault Ornithopter Chassis Mk6"),
         "OrnithopterMediumEngine_6": ("Vehicle Parts", "Assault Ornithopter Engine Mk6"),
         "OrnithopterMediumHull_6": ("Vehicle Parts", "Assault Ornithopter Cabin Mk6"),
@@ -1018,15 +994,10 @@ class CharacterService:
         "OrnithopterMediumLauncher_6": ("Vehicle Parts", "Assault Ornithopter Rocket Launcher Mk6"),
         "OrnithopterMediumLocomotion_Unique_Strafe_6": ("Vehicle Parts", "Hummingbird Wing Module Mk6"),
         "OrnithopterMediumInventory_5": ("Vehicle Parts", "Assault Ornithopter Storage Mk5"),
-        # Legacy sandbike Mk1 entries (real, lower tier — kept since they're
-        # in older inventories)
         "SandbikeEngine_1": ("Vehicle Parts", "Sandbike Engine Mk1"),
         "SandbikeLocomotion_1": ("Vehicle Parts", "Sandbike Tread Mk1"),
-        # Schematics (only confirmed-real entries; ghost names removed)
         "SandbikeEngine_Unique_Speed_1_Schematic": ("Schematics", "Unique Speed Sandbike Engine Schematic"),
-        # Structures
         "RespawnBeacon": ("Structures", "Respawn Beacon"),
-        # Emotes
         "Emote_Bow_01": ("Emotes", "Bow"),
         "Emote_Clap_01": ("Emotes", "Clap"),
         "Emote_Follow_01": ("Emotes", "Follow Me"),
@@ -1039,97 +1010,73 @@ class CharacterService:
         "Emote_AtreSalute_01": ("Emotes", "Atreides Salute"),
         "Emote_AdjustStillsuit": ("Emotes", "Adjust Stillsuit"),
         "Emote_KaitanBow_01": ("Emotes", "Kaitan Bow"),
-
-        # ----- 1979201 (June 2026) build additions ------------------------
-        # CHOAM faction gear (new with the June '26 patch)
-        "CHOAMSword":               ("Weapons", "Standard Sword (CHOAM)"),
-        "ChoamSda3":                ("Weapons", "Standard Maula Pistol (CHOAM)"),
-        "ChoamCom1":                ("Weapons", "Static Compactor (CHOAM)"),
-        "Combat_Choam_Heavy02_Boots":   ("Apparel", "Kirab Heavy Boots"),
-        "Combat_Choam_Heavy02_Bottom":  ("Apparel", "Kirab Heavy Pants"),
-        "Combat_Choam_Heavy02_Gloves":  ("Apparel", "Kirab Heavy Gauntlet"),
-        "Combat_Choam_Heavy02_Helmet":  ("Apparel", "Kirab Heavy Headwrap"),
-        "Combat_Choam_Heavy02_Top":     ("Apparel", "Kirab Heavy Jerkin"),
-        "Combat_Choam_Light02_Gloves":  ("Apparel", "Kirab Scout Gloves"),
-        "Combat_Choam_Light02_Top":     ("Apparel", "Kirab Scout Jacket"),
-        "Combat_Choam_Light03_Boots":   ("Apparel", "Slaver Scout Boots"),
-        "Stillsuit_Choam_02_Boots":     ("Apparel", "Kirab Stillsuit Boots"),
-        "Stillsuit_Choam_02_Gloves":    ("Apparel", "Kirab Stillsuit Gloves"),
-        "Stillsuit_Choam_02_Mask":      ("Apparel", "Kirab Stillsuit Mask"),
-        "Stillsuit_Choam_02_Top":       ("Apparel", "Kirab Stillsuit Body"),
-        "Stillsuit_Choam_04_Boots":     ("Apparel", "Native Stillsuit Boots"),
-        "Stillsuit_Choam_04_Gloves":    ("Apparel", "Native Stillsuit Gloves"),
-        "Stillsuit_Choam_04_Mask":      ("Apparel", "Native Stillsuit Mask"),
-        "Stillsuit_Choam_04_Top":       ("Apparel", "Native Stillsuit Body"),
-
-        # Quality-of-life utilities the dashboard didn't expose before
+        "CHOAMSword": ("Weapons", "CHOAM Sword (Tier 0)"),
+        "ChoamSda3": ("Weapons", "CHOAM Sidearm Mk3"),
+        "ChoamCom1": ("Weapons", "CHOAM Commando Mk1"),
+        "Combat_Choam_Heavy02_Boots": ("Armor", "CHOAM Heavy Boots Mk2"),
+        "Combat_Choam_Heavy02_Bottom": ("Armor", "CHOAM Heavy Legs Mk2"),
+        "Combat_Choam_Heavy02_Gloves": ("Armor", "CHOAM Heavy Gloves Mk2"),
+        "Combat_Choam_Heavy02_Helmet": ("Armor", "CHOAM Heavy Helmet Mk2"),
+        "Combat_Choam_Heavy02_Top": ("Armor", "CHOAM Heavy Chest Mk2"),
+        "Combat_Choam_Light02_Gloves": ("Armor", "CHOAM Light Gloves Mk2"),
+        "Combat_Choam_Light02_Top": ("Armor", "CHOAM Light Chest Mk2"),
+        "Combat_Choam_Light03_Boots": ("Armor", "CHOAM Light Boots Mk3"),
+        "Stillsuit_Choam_02_Boots": ("Stillsuits", "CHOAM Stillsuit Boots Mk2"),
+        "Stillsuit_Choam_02_Gloves": ("Stillsuits", "CHOAM Stillsuit Gloves Mk2"),
+        "Stillsuit_Choam_02_Mask": ("Stillsuits", "CHOAM Stillsuit Mask Mk2"),
+        "Stillsuit_Choam_02_Top": ("Stillsuits", "CHOAM Stillsuit Top Mk2"),
+        "Stillsuit_Choam_04_Boots": ("Stillsuits", "CHOAM Stillsuit Boots Mk4"),
+        "Stillsuit_Choam_04_Gloves": ("Stillsuits", "CHOAM Stillsuit Gloves Mk4"),
+        "Stillsuit_Choam_04_Mask": ("Stillsuits", "CHOAM Stillsuit Mask Mk4"),
+        "Stillsuit_Choam_04_Top": ("Stillsuits", "CHOAM Stillsuit Top Mk4"),
         "BuildingBlueprint_CopyDevice": ("Utilities", "Solido Replicator (blueprint copier)"),
-        "Scanner_Base_1":               ("Utilities", "Handheld Resource Scanner"),
-        "HighCapacityLiterjon":         ("Utilities", "Hajra Literjon Mk1 (high-capacity water)"),
-        "SuspensorBelt":                ("Utilities", "Leap Suspensor Belt"),
-        "PartialStabilizationBelt":     ("Utilities", "Planar Suspensor Belt"),
-        "HandHeldTorch":                ("Utilities", "Glowtube"),
-        "HoltzmanShieldActiveDrain":    ("Utilities", "Holtzman Shield Mk2"),
-        "HoltzmanShieldActiveDrain2":   ("Utilities", "Holtzman Shield Mk3"),
-
-        # Resources newly observed in live items
-        "WormTooth":     ("Resources", "Worm Tooth"),
+        "Scanner_Base_1": ("Tools", "Scanner Base Mk1"),
+        "HighCapacityLiterjon": ("Consumables", "High Capacity Literjon"),
+        "SuspensorBelt": ("Tools", "Suspensor Belt"),
+        "PartialStabilizationBelt": ("Tools", "Partial Stabilization Belt"),
+        "HandHeldTorch": ("Tools", "Handheld Torch"),
+        "HoltzmanShieldActiveDrain": ("Shields", "Holtzman Shield Mk1"),
+        "HoltzmanShieldActiveDrain2": ("Shields", "Holtzman Shield Mk2"),
+        "WormTooth": ("Resources", "Worm Tooth"),
         "MelangeSpice": ("Resources", "Spice Melange"),
         "T6RefinedResourceA": ("Resources", "Plastanium Ingot"),
         "T6GunPart": ("Components", "Plasteel Composite Gun Parts"),
         "T6BladePart": ("Components", "Plasteel Composite Blade Parts"),
         "T5DeepDesertShieldWallComponent": ("Components", "Thermoelectric Cooler"),
-        "Basalt":        ("Resources", "Basalt Stone"),
-        "DolomiteRock":  ("Resources", "Carbon Ore (Dolomite)"),
-        "MagnetiteOre":  ("Resources", "Iron Ore (Magnetite)"),
-
-        # Unique / legendary weapons
-        "DewReaper_Scythe":          ("Weapons", "Dew Scythe Mk4 (legendary)"),
-        "DewReaper_prototype":       ("Weapons", "Dew Reaper Mk2"),
-        "MiningTool_1h_Unique_01":   ("Tools",   "Sim's Cutter (unique)"),
-        "MiningTool_1h_Light":       ("Tools",   "Cutteray Mk2"),
-        "UniqueSword":               ("Weapons", "Pseudo Pulse-Sword"),
-        "UniqueSda_Story_Ari":       ("Weapons", "Ari's Pistol (story unique)"),
-
-        # House faction firearms (new ladders)
-        "AtreSmg2":               ("Weapons", "Standard Disruptor M11 (Atreides)"),
-        "HarkAr2":                ("Weapons", "Karpov 38 (Harkonnen)"),
-        "HarkAr4":                ("Weapons", "Artisan Karpov 38 (Harkonnen)"),
-        "HarkAr5":                ("Weapons", "House Karpov 38 (Harkonnen)"),
-        "SmugDmr3":               ("Weapons", "Artisan JABAL Spitdart"),
-        "Scattergun_Prototype":   ("Weapons", "Standard GRDA 44"),
-        "Scattergun_Prototype0":  ("Weapons", "Artisan GRDA 44"),
-
-        # Vehicle parts: existing-ladder middle tiers
-        "BuggyBoost_3":      ("Vehicles", "Buggy Booster Mk3"),
-        "BuggyGenerator_3":  ("Vehicles", "Buggy PSU Mk3"),
-        "BuggyInventory_3":  ("Vehicles", "Buggy Storage Mk3"),
-        "SandbikeBoost_2":   ("Vehicles", "Sandbike Booster Mk2"),
-        "SandbikeEngine_3":  ("Vehicles", "Sandbike Engine Mk3"),
+        "Basalt": ("Resources", "Basalt"),
+        "DolomiteRock": ("Resources", "Dolomite"),
+        "MagnetiteOre": ("Resources", "Magnetite Ore"),
+        "DewReaper_Scythe": ("Weapons", "Dew Reaper Scythe"),
+        "DewReaper_prototype": ("Weapons", "Dew Reaper Prototype"),
+        "MiningTool_1h_Unique_01": ("Tools", "Unique Cutteray Mk1"),
+        "MiningTool_1h_Light": ("Tools", "Cutteray Mk2 (Light 1H)"),
+        "UniqueSword": ("Weapons", "Unique Sword"),
+        "UniqueSda_Story_Ari": ("Weapons", "Unique Story Sidearm (Ari)"),
+        "AtreSmg2": ("Weapons", "Atreides SMG Mk2"),
+        "HarkAr2": ("Weapons", "Harkonnen Assault Rifle Mk2"),
+        "HarkAr4": ("Weapons", "Harkonnen Assault Rifle Mk4"),
+        "HarkAr5": ("Weapons", "Harkonnen Assault Rifle Mk5"),
+        "SmugDmr3": ("Weapons", "Smuggler DMR Mk3"),
+        "Scattergun_Prototype": ("Weapons", "Scattergun Prototype"),
+        "Scattergun_Prototype0": ("Weapons", "Scattergun Prototype Mk0"),
+        "BuggyBoost_3": ("Vehicles", "Buggy Booster Mk3"),
+        "BuggyGenerator_3": ("Vehicles", "Buggy Generator Mk3"),
+        "BuggyInventory_3": ("Vehicles", "Buggy Inventory Mk3"),
+        "SandbikeBoost_2": ("Vehicles", "Sandbike Booster Mk2"),
+        "SandbikeEngine_3": ("Vehicles", "Sandbike Engine Mk3"),
         "SandbikeGenerator_1": ("Vehicles", "Sandbike PSU Mk1"),
         "SandbikeGenerator_3": ("Vehicles", "Sandbike PSU Mk3"),
-        "SandbikeHull_1":    ("Vehicles", "Sandbike Hull Mk1"),
-
-        # Spice consumables
+        "SandbikeHull_1": ("Vehicles", "Sandbike Hull Mk1"),
         "SpiceAddictionConsumable_01": ("Consumables", "Melange Spiced Food"),
         "SpiceAddictionConsumable_02": ("Consumables", "Melange Spiced Beer"),
-
-        # ----- Bulk vehicle catalog audit (Mk0-Mk5 ladders + uniques + Carrier Ornithopter) -----
-        # Covers every Buggy/
-        # Sandbike/Sandcrawler/Ornithopter template that
-        # wasn't already in our catalog. Adds 135 entries so they're grant-able
-        # by template ID via search/manual input. Most-used mid-tiers also have
-        # dashboard buttons; the rest are reachable via the Item Template
-        # Search panel.
-        # Buggy ladder & uniques
-        "BuggyChassis_0":   ("Vehicles", "Scrap Buggy Chassis"),
-        "BuggyChassis_3":   ("Vehicles", "Buggy Chassis Mk3"),
-        "BuggyChassis_4":   ("Vehicles", "Buggy Chassis Mk4"),
-        "BuggyChassis_5":   ("Vehicles", "Buggy Chassis Mk5"),
-        "BuggyEngine_0":    ("Vehicles", "Scrap Buggy Engine"),
-        "BuggyEngine_3":    ("Vehicles", "Buggy Engine Mk3"),
-        "BuggyEngine_4":    ("Vehicles", "Buggy Engine Mk4"),
-        "BuggyEngine_5":    ("Vehicles", "Buggy Engine Mk5"),
+        "BuggyChassis_0": ("Vehicles", "Scrap Buggy Chassis"),
+        "BuggyChassis_3": ("Vehicles", "Buggy Chassis Mk3"),
+        "BuggyChassis_4": ("Vehicles", "Buggy Chassis Mk4"),
+        "BuggyChassis_5": ("Vehicles", "Buggy Chassis Mk5"),
+        "BuggyEngine_0": ("Vehicles", "Scrap Buggy Engine"),
+        "BuggyEngine_3": ("Vehicles", "Buggy Engine Mk3"),
+        "BuggyEngine_4": ("Vehicles", "Buggy Engine Mk4"),
+        "BuggyEngine_5": ("Vehicles", "Buggy Engine Mk5"),
         "BuggyEngine_Unique_Accelerate_03": ("Vehicles Unique", "Bluddshot Buggy Engine Mk3"),
         "BuggyEngine_Unique_Accelerate_04": ("Vehicles Unique", "Bluddshot Buggy Engine Mk4"),
         "BuggyEngine_Unique_Accelerate_05": ("Vehicles Unique", "Bluddshot Buggy Engine Mk5"),
@@ -1137,10 +1084,10 @@ class CharacterService:
         "BuggyGenerator_0": ("Vehicles", "Scrap Buggy PSU"),
         "BuggyGenerator_4": ("Vehicles", "Buggy PSU Mk4"),
         "BuggyGenerator_5": ("Vehicles", "Buggy PSU Mk5"),
-        "BuggyHullBack_0":  ("Vehicles", "Scrap Buggy Rear Hull"),
-        "BuggyHullBack_3":  ("Vehicles", "Buggy Rear Mk3"),
-        "BuggyHullBack_4":  ("Vehicles", "Buggy Rear Mk4"),
-        "BuggyHullBack_5":  ("Vehicles", "Buggy Rear Mk5"),
+        "BuggyHullBack_0": ("Vehicles", "Scrap Buggy Rear Hull"),
+        "BuggyHullBack_3": ("Vehicles", "Buggy Rear Mk3"),
+        "BuggyHullBack_4": ("Vehicles", "Buggy Rear Mk4"),
+        "BuggyHullBack_5": ("Vehicles", "Buggy Rear Mk5"),
         "BuggyHullBackExtra_3": ("Vehicles", "Buggy Utility Rear Mk3"),
         "BuggyHullBackExtra_4": ("Vehicles", "Buggy Utility Rear Mk4"),
         "BuggyHullBackExtra_5": ("Vehicles", "Buggy Utility Rear Mk5"),
@@ -1154,26 +1101,24 @@ class CharacterService:
         "BuggyInventory_Unique_Capacity_04": ("Vehicles Unique", "Bigger Buggy Boot Mk4"),
         "BuggyInventory_Unique_Capacity_05": ("Vehicles Unique", "Bigger Buggy Boot Mk5"),
         "BuggyInventory_Unique_Capacity_06": ("Vehicles Unique", "Bigger Buggy Boot Mk6"),
-        "BuggyLauncher_5":  ("Vehicles", "Buggy Rocket Launcher Mk5"),
+        "BuggyLauncher_5": ("Vehicles", "Buggy Rocket Launcher Mk5"),
         "BuggyLocomotion_0": ("Vehicles", "Scrap Buggy Tread"),
         "BuggyLocomotion_3": ("Vehicles", "Buggy Tread Mk3"),
         "BuggyLocomotion_4": ("Vehicles", "Buggy Tread Mk4"),
         "BuggyLocomotion_5": ("Vehicles", "Buggy Tread Mk5"),
-        "BuggyMining_3":    ("Vehicles", "Buggy Cutteray Mk3"),
-        "BuggyMining_4":    ("Vehicles", "Buggy Cutteray Mk4"),
-        "BuggyMining_5":    ("Vehicles", "Buggy Cutteray Mk5"),
+        "BuggyMining_3": ("Vehicles", "Buggy Mining Attachment Mk3"),
+        "BuggyMining_4": ("Vehicles", "Buggy Cutteray Mk4"),
+        "BuggyMining_5": ("Vehicles", "Buggy Cutteray Mk5"),
         "BuggyMining_Unique_YieldIncrease_03": ("Vehicles Unique", "Focused Buggy Cutteray Mk3"),
         "BuggyMining_Unique_YieldIncrease_04": ("Vehicles Unique", "Focused Buggy Cutteray Mk4"),
         "BuggyMining_Unique_YieldIncrease_05": ("Vehicles Unique", "Focused Buggy Cutteray Mk5"),
         "BuggyMining_Unique_YieldIncrease_06": ("Vehicles Unique", "Focused Buggy Cutteray Mk6"),
-        "BuggyBoost_4":     ("Vehicles", "Buggy Booster Mk4"),
-        "BuggyBoost_5":     ("Vehicles", "Buggy Booster Mk5"),
+        "BuggyBoost_4": ("Vehicles", "Buggy Booster Mk4"),
+        "BuggyBoost_5": ("Vehicles", "Buggy Booster Mk5"),
         "BuggyBoost_Unique_LessHeat_3": ("Vehicles Unique", "Rattler Boost Module Mk3"),
         "BuggyBoost_Unique_LessHeat_4": ("Vehicles Unique", "Rattler Boost Module Mk4"),
         "BuggyBoost_Unique_LessHeat_5": ("Vehicles Unique", "Rattler Boost Module Mk5"),
         "BuggyBoost_Unique_LessHeat_6": ("Vehicles Unique", "Rattler Boost Module Mk6"),
-
-        # Sandbike ladder & uniques
         "SandbikeChassis_0": ("Vehicles", "Scrap Sandbike Chassis"),
         "SandbikeChassis_1": ("Vehicles", "Sandbike Chassis Mk1"),
         "SandbikeChassis_2": ("Vehicles", "Sandbike Chassis Mk2"),
@@ -1193,28 +1138,26 @@ class CharacterService:
         "SandbikeGenerator_2": ("Vehicles", "Sandbike PSU Mk2"),
         "SandbikeGenerator_4": ("Vehicles", "Sandbike PSU Mk4"),
         "SandbikeGenerator_5": ("Vehicles", "Sandbike PSU Mk5"),
-        "SandbikeHull_0":   ("Vehicles", "Scrap Sandbike Hull"),
-        "SandbikeHull_2":   ("Vehicles", "Sandbike Hull Mk2"),
-        "SandbikeHull_3":   ("Vehicles", "Sandbike Hull Mk3"),
-        "SandbikeHull_4":   ("Vehicles", "Sandbike Hull Mk4"),
-        "SandbikeHull_5":   ("Vehicles", "Sandbike Hull Mk5"),
+        "SandbikeHull_0": ("Vehicles", "Scrap Sandbike Hull"),
+        "SandbikeHull_2": ("Vehicles", "Sandbike Hull Mk2"),
+        "SandbikeHull_3": ("Vehicles", "Sandbike Hull Mk3"),
+        "SandbikeHull_4": ("Vehicles", "Sandbike Hull Mk4"),
+        "SandbikeHull_5": ("Vehicles", "Sandbike Hull Mk5"),
         "SandbikeInventory_1": ("Vehicles", "Sandbike Inventory Mk1"),
         "SandbikeLocomotion_0": ("Vehicles", "Scrap Sandbike Tread"),
         "SandbikeLocomotion_2": ("Vehicles", "Sandbike Tread Mk2"),
         "SandbikeLocomotion_3": ("Vehicles", "Sandbike Tread Mk3"),
         "SandbikeLocomotion_4": ("Vehicles", "Sandbike Tread Mk4"),
         "SandbikeLocomotion_5": ("Vehicles", "Sandbike Tread Mk5"),
-        "SandbikeBoost_3":  ("Vehicles", "Sandbike Booster Mk3"),
-        "SandbikeBoost_4":  ("Vehicles", "Sandbike Booster Mk4"),
-        "SandbikeBoost_5":  ("Vehicles", "Sandbike Booster Mk5"),
+        "SandbikeBoost_3": ("Vehicles", "Sandbike Booster Mk3"),
+        "SandbikeBoost_4": ("Vehicles", "Sandbike Booster Mk4"),
+        "SandbikeBoost_5": ("Vehicles", "Sandbike Booster Mk5"),
         "SandbikeBoost_Unique_LessHeat_2": ("Vehicles Unique", "Night Rider Sandbike Boost Mk2"),
         "SandbikeBoost_Unique_LessHeat_3": ("Vehicles Unique", "Night Rider Sandbike Boost Mk3"),
         "SandbikeBoost_Unique_LessHeat_4": ("Vehicles Unique", "Night Rider Sandbike Boost Mk4"),
         "SandbikeBoost_Unique_LessHeat_5": ("Vehicles Unique", "Night Rider Sandbike Boost Mk5"),
         "SandbikeBoost_Unique_LessHeat_6": ("Vehicles Unique", "Night Rider Sandbike Boost Mk6"),
-        "SandbikeSeat_0":   ("Vehicles", "Scrap Sandbike Extra Seat"),
-
-        # Ornithopter Light (Scout) ladder & uniques
+        "SandbikeSeat_0": ("Vehicles", "Scrap Sandbike Extra Seat"),
         "OrnithopterLightBoost_4": ("Vehicles", "Scout Ornithopter Thruster Mk4"),
         "OrnithopterLightBoost_5": ("Vehicles", "Scout Ornithopter Thruster Mk5"),
         "OrnithopterLightBoost_Unique_LessHeat_4": ("Vehicles Unique", "Stormrider Boost Module Mk4"),
@@ -1235,45 +1178,31 @@ class CharacterService:
         "OrnithopterLightLocomotion_5": ("Vehicles", "Scout Ornithopter Wing Mk5"),
         "OrnithopterLightLocomotion_Unique_Speed_4": ("Vehicles Unique", "Albatross Wing Module Mk4"),
         "OrnithopterLightLocomotion_Unique_Speed_5": ("Vehicles Unique", "Albatross Wing Module Mk5"),
-
-        # Ornithopter Medium (Assault) ladder & uniques
         "OrnithopterMediumBoost_5": ("Vehicles", "Assault Ornithopter Thruster Mk5"),
         "OrnithopterMediumBoost_Unique_LessHeat_5": ("Vehicles Unique", "Steady Assault Boost Module Mk5"),
         "OrnithopterMediumBoost_Unique_LessHeat_6": ("Vehicles Unique", "Steady Assault Boost Module Mk6"),
         "OrnithopterMediumChassis_5": ("Vehicles", "Assault Ornithopter Chassis Mk5"),
-        "OrnithopterMediumEngine_5":  ("Vehicles", "Assault Ornithopter Engine Mk5"),
+        "OrnithopterMediumEngine_5": ("Vehicles", "Assault Ornithopter Engine Mk5"),
         "OrnithopterMediumGenerator_5": ("Vehicles", "Assault Ornithopter Generator Mk5"),
-        "OrnithopterMediumHull_5":    ("Vehicles", "Assault Ornithopter Cabin Mk5"),
+        "OrnithopterMediumHull_5": ("Vehicles", "Assault Ornithopter Cabin Mk5"),
         "OrnithopterMediumHullBack_5": ("Vehicles", "Assault Ornithopter Tail Mk5"),
         "OrnithopterMediumHullFront_5": ("Vehicles", "Assault Ornithopter Cockpit Mk5"),
         "OrnithopterMediumLauncher_5": ("Vehicles", "Assault Ornithopter Rocket Launcher Mk5"),
         "OrnithopterMediumLocomotion_5": ("Vehicles", "Assault Ornithopter Wing Mk5"),
         "OrnithopterMediumLocomotion_Unique_Strafe_5": ("Vehicles Unique", "Hummingbird Wing Module Mk5"),
-
-        # Ornithopter Transport (Carrier) - new vehicle class, Mk6 only
-        "OrnithopterTransportBoost_6":     ("Vehicles", "Carrier Ornithopter Thruster Mk6"),
+        "OrnithopterTransportBoost_6": ("Vehicles", "Carrier Ornithopter Thruster Mk6"),
         "OrnithopterTransportBoost_Unique_LessHeat_06": ("Vehicles Unique", "Steady Carrier Boost Module Mk6"),
-        "OrnithopterTransportChassis_6":   ("Vehicles", "Carrier Ornithopter Chassis Mk6"),
-        "OrnithopterTransportEngine_6":    ("Vehicles", "Carrier Ornithopter Engine Mk6"),
+        "OrnithopterTransportChassis_6": ("Vehicles", "Carrier Ornithopter Chassis Mk6"),
+        "OrnithopterTransportEngine_6": ("Vehicles", "Transport Ornithopter Engine Mk6"),
         "OrnithopterTransportGenerator_6": ("Vehicles", "Carrier Ornithopter Generator Mk6"),
-        "OrnithopterTransportHull_6":      ("Vehicles", "Carrier Ornithopter Main Hull Mk6"),
-        "OrnithopterTransportHullBack_6":  ("Vehicles", "Carrier Ornithopter Tail Hull Mk6"),
+        "OrnithopterTransportHull_6": ("Vehicles", "Carrier Ornithopter Main Hull Mk6"),
+        "OrnithopterTransportHullBack_6": ("Vehicles", "Carrier Ornithopter Tail Hull Mk6"),
         "OrnithopterTransportHullFront_6": ("Vehicles", "Carrier Ornithopter Side Hull Mk6"),
         "OrnithopterTransportLocomotion_6": ("Vehicles", "Carrier Ornithopter Wing Mk6"),
         "OrnithopterTransportLocomotion_Unique_Speed_6": ("Vehicles Unique", "Roc Carrier Wing"),
-
-        # Sandcrawler uniques (Mk6 ladder already in catalog)
         "SandcrawlerEngine_Unique_Speed_06": ("Vehicles Unique", "Walker Sandcrawler Engine Mk6"),
         "SandcrawlerLocomotion_Unique_WormThreat_06": ("Vehicles Unique", "Dampened Sandcrawler Treads"),
-        # =====================================================================
-        # VERIFIED LIVE-DB ADDITIONS (cross-checked against dune.items table)
-        # =====================================================================
-        # Weapons — Faction Ranged
         "AtreLMG4": ("Weapons", "Atreides LMG Mk4"),
-        "AtreSmg2": ("Weapons", "Atreides SMG Mk2"),
-        "HarkAr2": ("Weapons", "Harkonnen Assault Rifle Mk2"),
-        "HarkAr4": ("Weapons", "Harkonnen Assault Rifle Mk4"),
-        "HarkAr5": ("Weapons", "Harkonnen Assault Rifle Mk5"),
         "HarkAr6": ("Weapons", "Harkonnen Assault Rifle Mk6"),
         "HarkAr7": ("Weapons", "Harkonnen Assault Rifle Mk7"),
         "AtreLMG5": ("Weapons", "Atreides LMG Mk5"),
@@ -1294,34 +1223,15 @@ class CharacterService:
         "healthpack_channeled_2": ("Consumables", "Healkit Mk2"),
         "healthpack_channeled_4": ("Consumables", "Healkit Mk4"),
         "HarkHeavyPistol2": ("Weapons", "Harkonnen Heavy Pistol Mk2"),
-        "SmugDmr3": ("Weapons", "Smuggler DMR Mk3"),
         "SmugShot4": ("Weapons", "Smuggler Shotgun Mk4"),
-        "ChoamCom1": ("Weapons", "CHOAM Commando Mk1"),
-        "ChoamSda3": ("Weapons", "CHOAM Sidearm Mk3"),
-        "CHOAMSword": ("Weapons", "CHOAM Sword (Tier 0)"),
         "RocketLauncher_3": ("Weapons", "Rocket Launcher Mk3"),
-        "Scattergun_Prototype": ("Weapons", "Scattergun Prototype"),
-        "Scattergun_Prototype0": ("Weapons", "Scattergun Prototype Mk0"),
-        "DewReaper_Scythe": ("Weapons", "Dew Reaper Scythe"),
-        "DewReaper_prototype": ("Weapons", "Dew Reaper Prototype"),
         "UniqueAr_Burst_02": ("Weapons", "Unique Burst AR Mk2"),
         "UniqueSda2": ("Weapons", "Unique Sidearm Mk2"),
-        "UniqueSda_Story_Ari": ("Weapons", "Unique Story Sidearm (Ari)"),
-        "UniqueSword": ("Weapons", "Unique Sword"),
-        # Shields
-        "HoltzmanShieldActiveDrain": ("Shields", "Holtzman Shield Mk1"),
-        "HoltzmanShieldActiveDrain2": ("Shields", "Holtzman Shield Mk2"),
-        # Armor — CHOAM Heavy
         "Combat_Choam_Heavy01_Helmet": ("Armor", "CHOAM Heavy Helmet Mk1"),
         "Combat_Choam_Heavy01_Top": ("Armor", "CHOAM Heavy Chest Mk1"),
         "Combat_Choam_Heavy01_Bottom": ("Armor", "CHOAM Heavy Legs Mk1"),
         "Combat_Choam_Heavy01_Gloves": ("Armor", "CHOAM Heavy Gloves Mk1"),
         "Combat_Choam_Heavy01_Boots": ("Armor", "CHOAM Heavy Boots Mk1"),
-        "Combat_Choam_Heavy02_Helmet": ("Armor", "CHOAM Heavy Helmet Mk2"),
-        "Combat_Choam_Heavy02_Top": ("Armor", "CHOAM Heavy Chest Mk2"),
-        "Combat_Choam_Heavy02_Bottom": ("Armor", "CHOAM Heavy Legs Mk2"),
-        "Combat_Choam_Heavy02_Gloves": ("Armor", "CHOAM Heavy Gloves Mk2"),
-        "Combat_Choam_Heavy02_Boots": ("Armor", "CHOAM Heavy Boots Mk2"),
         "Combat_Choam_Heavy03_Helmet": ("Armor", "CHOAM Heavy Helmet Mk3"),
         "Combat_Choam_Heavy03_Top": ("Armor", "CHOAM Heavy Chest Mk3"),
         "Combat_Choam_Heavy03_Bottom": ("Armor", "CHOAM Heavy Legs Mk3"),
@@ -1332,33 +1242,17 @@ class CharacterService:
         "Combat_Choam_Heavy04_Bottom": ("Armor", "CHOAM Heavy Legs Mk4"),
         "Combat_Choam_Heavy04_Gloves": ("Armor", "CHOAM Heavy Gloves Mk4"),
         "Combat_Choam_Heavy04_Shoes": ("Armor", "CHOAM Heavy Shoes Mk4"),
-        # Armor — CHOAM Light
-        "Combat_Choam_Light02_Gloves": ("Armor", "CHOAM Light Gloves Mk2"),
         "Combat_Choam_Light02_Helmet": ("Armor", "CHOAM Light Helmet Mk2"),
-        "Combat_Choam_Light02_Top": ("Armor", "CHOAM Light Chest Mk2"),
-        "Combat_Choam_Light03_Boots": ("Armor", "CHOAM Light Boots Mk3"),
         "Combat_Choam_Light03_Bottom": ("Armor", "CHOAM Light Legs Mk3"),
         "Combat_Choam_Light03_Helmet": ("Armor", "CHOAM Light Helmet Mk3"),
-        # Stillsuits — CHOAM
-        "Stillsuit_Choam_02_Boots": ("Stillsuits", "CHOAM Stillsuit Boots Mk2"),
-        "Stillsuit_Choam_02_Gloves": ("Stillsuits", "CHOAM Stillsuit Gloves Mk2"),
-        "Stillsuit_Choam_02_Mask": ("Stillsuits", "CHOAM Stillsuit Mask Mk2"),
-        "Stillsuit_Choam_02_Top": ("Stillsuits", "CHOAM Stillsuit Top Mk2"),
-        "Stillsuit_Choam_04_Boots": ("Stillsuits", "CHOAM Stillsuit Boots Mk4"),
-        "Stillsuit_Choam_04_Gloves": ("Stillsuits", "CHOAM Stillsuit Gloves Mk4"),
-        "Stillsuit_Choam_04_Mask": ("Stillsuits", "CHOAM Stillsuit Mask Mk4"),
-        "Stillsuit_Choam_04_Top": ("Stillsuits", "CHOAM Stillsuit Top Mk4"),
-        # Stillsuits — Unique
         "Stillsuit_Unique_Efficient_05_Boots": ("Stillsuits", "Efficient Stillsuit Boots Mk5"),
         "Stillsuit_Unique_Efficient_05_Gloves": ("Stillsuits", "Efficient Stillsuit Gloves Mk5"),
         "Stillsuit_Unique_Efficient_05_Mask": ("Stillsuits", "Efficient Stillsuit Mask Mk5"),
         "Stillsuit_Unique_Efficient_05_Top": ("Stillsuits", "Efficient Stillsuit Top Mk5"),
-        # Cosmetics / Social
         "Social_Smug_EntrepreneurCasual03_Boots": ("Cosmetics", "Smuggler Entrepreneur Boots"),
         "Social_Smug_EntrepreneurCasual03_Bottom": ("Cosmetics", "Smuggler Entrepreneur Pants"),
         "Social_Smug_EntrepreneurCasual03_Gloves": ("Cosmetics", "Smuggler Entrepreneur Gloves"),
         "Social_Smug_EntrepreneurCasual03_Top": ("Cosmetics", "Smuggler Entrepreneur Top"),
-        # Schematics
         "Combat_Light_Unique_DewReap_Gloves_03_Schematic": ("Schematics", "Dew Reaper Light Gloves Schematic"),
         "Combat_Neut_SmugglerDeserterUnique02_Bottom_Schematic": ("Schematics", "Smuggler Deserter Pants Schematic"),
         "Combat_Neut_AtreidesDeserterUnique03_Top_Schematic": ("Schematics", "Atreides Deserter Chest Schematic"),
@@ -1369,36 +1263,18 @@ class CharacterService:
         "Schematic_UniqueMaulaPistol": ("Schematics", "Unique Maula Pistol Schematic"),
         "Schematic_UniqueSuspensor": ("Schematics", "Unique Suspensor Schematic"),
         "PowerPack_Unique_Regen_01_Schematic": ("Schematics", "Regen Power Pack Schematic"),
-        # Tools
         "MiningTool_1h_Heavy": ("Tools", "Cutteray Mk3 (Heavy 1H)"),
-        "MiningTool_1h_Light": ("Tools", "Cutteray Mk2 (Light 1H)"),
-        "MiningTool_1h_Unique_01": ("Tools", "Unique Cutteray Mk1"),
         "MiningTool_2h_Standard": ("Tools", "Cutteray Mk4 (2-Handed)"),
         "RepairTool3": ("Tools", "Welding Torch Mk3"),
-        "HandHeldTorch": ("Tools", "Handheld Torch"),
         "PortableLight": ("Tools", "Portable Light"),
-        "Scanner_Base_1": ("Tools", "Scanner Base Mk1"),
         "SurveyProbe_1": ("Tools", "Survey Probe"),
         "T3_Tool_SurveyProbeAmmo": ("Tools", "Survey Probe Ammo"),
-        "SuspensorBelt": ("Tools", "Suspensor Belt"),
-        "PartialStabilizationBelt": ("Tools", "Partial Stabilization Belt"),
         "Radiation_Suit": ("Tools", "Radiation Suit"),
         "PowerPack_Unique_Regen_01": ("Tools", "Unique Power Pack (Regen)"),
         "VehicleBackupTool": ("Tools", "Vehicle Backup Tool"),
-        # Consumables
-        "healthpack_channeled_2": ("Consumables", "Healkit Mk2"),
-        "healthpack_channeled_4": ("Consumables", "Healkit Mk4"),
-        "HighCapacityLiterjon": ("Consumables", "High Capacity Literjon"),
-        # Resources
-        "Basalt": ("Resources", "Basalt"),
-        "DolomiteRock": ("Resources", "Dolomite"),
-        "MagnetiteOre": ("Resources", "Magnetite Ore"),
-        "WormTooth": ("Resources", "Worm Tooth"),
-        # Contracts
         "ContractFactionFalsifiedCommunicationsLog": ("Contracts", "Faction: Falsified Comms Log"),
         "ContractPlanetologist1AReels": ("Contracts", "Planetologist 1A: Reels"),
         "ContractPlanetologist2AReels": ("Contracts", "Planetologist 2A: Reels"),
-        # Emotes
         "Emote_ExamineGround": ("Emotes", "Examine Ground"),
         "Emote_ScanHorizon": ("Emotes", "Scan Horizon"),
         "Emote_ThumperBack": ("Emotes", "Thumper (Back)"),
@@ -1408,23 +1284,47 @@ class CharacterService:
         "Emote_WatershipperFreeze": ("Emotes", "Watershipper Freeze"),
         "Emote_WatershipperSalute": ("Emotes", "Watershipper Salute"),
         "Emote_WormSign": ("Emotes", "Worm Sign"),
-        # Vehicles — mid-tier parts
-        "SandbikeBoost_2": ("Vehicles", "Sandbike Booster Mk2"),
-        "SandbikeBoost_3": ("Vehicles", "Sandbike Booster Mk3"),
-        "SandbikeBoost_4": ("Vehicles", "Sandbike Booster Mk4"),
-        "SandbikeEngine_3": ("Vehicles", "Sandbike Engine Mk3"),
-        "SandbikeHull_1": ("Vehicles", "Sandbike Hull Mk1"),
-        "BuggyBoost_3": ("Vehicles", "Buggy Booster Mk3"),
-        "BuggyBoost_4": ("Vehicles", "Buggy Booster Mk4"),
-        "BuggyGenerator_3": ("Vehicles", "Buggy Generator Mk3"),
-        "BuggyInventory_3": ("Vehicles", "Buggy Inventory Mk3"),
-        "BuggyMining_3": ("Vehicles", "Buggy Mining Attachment Mk3"),
-        "OrnithopterTransportEngine_6": ("Vehicles", "Transport Ornithopter Engine Mk6"),
-        # Misc (verified real, purpose unclear)
         "t2tsp": ("Misc", "T2 TSP"),
         "wy1ll": ("Misc", "WY1LL"),
-
         "SandcrawlerSpiceContainer_Unique_Capacity_6": ("Vehicles Unique", "Upgraded Regis Spice Container"),
+        "CHOAMSword_1": ("Weapons", "CHOAM Sword Mk1"),
+        "Combat_Choam_Light02_Bottom": ("Armor", "CHOAM Light Legs Mk2"),
+        "Combat_Choam_Scout03_Top": ("Armor", "Slaver Scout Chest Mk3"),
+        "ContractCHOAMCommuninetTransceiver": ("Contracts", "Contract: CHOAM Communinet Transceiver"),
+        "ContractFactionSpyEncryptedReport": ("Contracts", "Contract: Faction Spy Encrypted Report"),
+        "ContractPlanetologist3AReels": ("Contracts", "Contract: Planetologist 3A Reels"),
+        "ContractScavengers1HoltzmanAmplifier": ("Contracts", "Contract: Scavenger Holtzman Amplifier"),
+        "ContractSlavers1DeserterArmors": ("Contracts", "Contract: Slaver Deserter Armors"),
+        "DewReaper_Prototype": ("Weapons", "Dew Reaper Prototype"),
+        "Emote_ChusukMusic_01": ("Emotes", "Chusuk Music"),
+        "Emote_GiftOfWater": ("Emotes", "Gift of Water"),
+        "Emote_Sardaukar_BloodWipe": ("Emotes", "Sardaukar Blood Wipe"),
+        "Emote_Sardaukar_Kneel": ("Emotes", "Sardaukar Kneel"),
+        "FullSuspensorBelt": ("Tools", "Full Suspensor Belt"),
+        "HeavyPistol_Unique_Bleed_04_Schematic": ("Schematics", "Bleed Heavy Pistol Mk4 Schematic"),
+        "HeavyPistol_Unique_Bleed_05": ("Weapons", "Bleed Heavy Pistol Mk5"),
+        "HighCapacityLiterjon_02_Schematic": ("Schematics", "High Capacity Literjon Mk2 Schematic"),
+        "HoltzmanShieldActiveDrain_Story_Paranoid": ("Shields", "Holtzman Shield (Paranoid Story)"),
+        "Hook_01": ("Misc", "Hook"),
+        "JourneyChaumasPoison": ("Misc", "Chaumas Poison (Journey)"),
+        "JourneyChaumurkyPoison": ("Misc", "Chaumurky Poison (Journey)"),
+        "Powerpack": ("Tools", "Powerpack"),
+        "Schematic_UniqueRapier": ("Schematics", "Unique Rapier Schematic"),
+        "Schematic_UniqueScattergun": ("Schematics", "Unique Scattergun Schematic"),
+        "Schematic_UniqueThopterBoost": ("Schematics", "Unique Ornithopter Booster Schematic"),
+        "SmugShot3": ("Weapons", "Smuggler Shotgun Mk3"),
+        "Social_Atre_Casual03_Bottom": ("Cosmetics", "Atreides Casual Bottom"),
+        "Social_Atre_Casual03_Shoes": ("Cosmetics", "Atreides Casual Shoes"),
+        "Social_Atre_Casual03_Top": ("Cosmetics", "Atreides Casual Top"),
+        "Social_Hark_GiediCasual03_Boots": ("Cosmetics", "Harkonnen Giedi Casual Boots"),
+        "Social_Hark_GiediCasual03_Bottom": ("Cosmetics", "Harkonnen Giedi Casual Bottom"),
+        "Social_Hark_GiediCasual03_Top": ("Cosmetics", "Harkonnen Giedi Casual Top"),
+        "Social_Neut_ImperialCasual_Boots": ("Cosmetics", "Imperial Casual Boots"),
+        "Social_Neut_ImperialCasual_Top": ("Cosmetics", "Imperial Casual Top"),
+        "UniqueAr2_Schematic": ("Schematics", "Unique Assault Rifle Mk2 Schematic"),
+        "UniqueDirk_Story_Feyd": ("Weapons", "Feyd's Unique Dirk"),
+        "UniqueScattergun3_Schematic": ("Schematics", "Unique Scattergun Mk3 Schematic"),
+        "WoHIxianDecoder": ("Misc", "Ixian Decoder"),
     }
 
     async def list_item_templates(self, search: str | None = None) -> dict[str, Any]:
@@ -1443,26 +1343,21 @@ class CharacterService:
             """)
 
         inventory = {row["template_id"]: int(row["count"]) for row in rows}
-        by_case = {key.lower(): key for key in inventory}
         candidates = dict.fromkeys(inventory)
-        for key in self.KNOWN_TEMPLATES:
-            if key in inventory or key in GHOST_RECIPE_IDS or key.lower() in by_case:
-                continue
-            # Match the service's recipe-tail resolution without granting a second alias.
-            tail = recipe_tail(key)
-            if not tail or tail.lower() not in by_case:
-                candidates[key] = None
+
+        def humanize(tid: str) -> str:
+            return tid.replace("_", " ")
 
         term = (search or "").strip().casefold()
         templates = []
         for tid in candidates:
-            category, name = self.KNOWN_TEMPLATES.get(tid, ("Unknown", tid))
+            category, name = self.KNOWN_TEMPLATES.get(tid, ("Live items", humanize(tid)))
             if term not in ("", "*") and term not in f"{tid} {name} {category}".casefold():
                 continue
             templates.append({
                 "id": tid, "name": name, "category": category,
                 "count": inventory.get(tid, 0),
-                "source": "inventory" if tid in inventory else "catalog",
+                "source": "inventory",
             })
         templates.sort(key=lambda t: (-t["count"], t["category"], t["name"], t["id"]))
         return {"templates": templates, "total": len(templates)}

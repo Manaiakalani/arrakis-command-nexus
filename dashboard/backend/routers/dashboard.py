@@ -40,7 +40,9 @@ async def get_overview(request: Request) -> dict:
         return await get_system_metrics(request)
 
     async def _fetch_history():
-        return await get_system_history(request, range="1h")
+        # Call the route function directly, so pass hours=None explicitly instead
+        # of letting FastAPI's Query default leak into timedelta().
+        return await get_system_history(request, range="1h", hours=None)
 
     async def _fetch_uptime():
         return await get_uptime(request, range="24h")

@@ -4,7 +4,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Bookmark, Pencil, Trash2, X } from 'lucide-react';
 import { Modal } from './Modal';
 import { usePreference } from '@/hooks/usePreference';
-import type { GrantItemRef } from '@/lib/grant-catalog';
+import { grantItemName, type GrantItemRef } from '@/lib/grant-catalog';
 
 interface Preset { name: string; items: GrantItemRef[] }
 
@@ -86,14 +86,20 @@ export function GrantSelection({ queue, update, granting, recipient, review, lib
           <button type="button" className="min-h-11 text-th-accent" disabled={granting} onClick={() => update([])}>Clear all</button>
         </div>
         <div className="max-h-52 overflow-y-auto">
-          {queue.map((item, i) => <div key={item.templateId} className="flex items-center gap-2 py-1 wrap-anywhere">
-            <input type="number" min={1} max={10000} aria-label={'Selected quantity for ' + item.templateId}
+          {queue.map((item, i) => {
+            const name = grantItemName(item.templateId);
+            return <div key={item.templateId} className="flex items-center gap-2 py-1 wrap-anywhere">
+            <input type="number" min={1} max={10000} aria-label={'Selected quantity for ' + name}
               className="dune-input w-20 px-2" disabled={granting || !!item.requestId} value={item.quantity || ''}
               onChange={event => update(list => list.map((row, index) => index === i ? { ...row, quantity: Number(event.target.value) } : row))} />
-            <span className="min-w-0 flex-1">{item.templateId}</span>
-            <button type="button" className="dune-button-muted size-11 p-0" disabled={granting} aria-label={'Remove ' + item.templateId}
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{name}</span>
+              <span className="block text-xs text-th-text-m">{item.templateId}</span>
+            </span>
+            <button type="button" className="dune-button-muted size-11 p-0" disabled={granting} aria-label={'Remove ' + name}
               onClick={() => update(list => list.filter((_, j) => i !== j))}><X className="size-4" /></button>
-          </div>)}
+          </div>;
+          })}
         </div>
         {!valid && <p role="alert">Use whole quantities from 1 to 10,000.</p>}
         <details>

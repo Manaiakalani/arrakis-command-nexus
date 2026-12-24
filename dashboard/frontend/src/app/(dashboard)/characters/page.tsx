@@ -36,7 +36,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useAccess } from '@/components/RoleAccess';
 import { CharacterContext } from '@/components/CharacterContext';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
-import type { GrantItemRef } from '@/lib/grant-catalog';
+import { grantItemName, type GrantItemRef } from '@/lib/grant-catalog';
 import { GrantCatalog } from '@/components/GrantCatalog';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { useToast } from '@/components/ToastProvider';
@@ -142,6 +142,7 @@ export default function CharactersPage() {
   const [granting, setGranting] = useState(false);
   const [grantingLabel, setGrantingLabel] = useState<string | null>(null);
   const [grantConfirm, setGrantConfirm] = useState<{ title: string; message: string; items?: GrantItemRef[]; run: () => Promise<void> } | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{ title: string; message: string; confirmLabel?: string; variant?: 'danger' | 'default'; run: () => void } | null>(null);
   const { data: inventoryData = null, isLoading: loadingInventory, isValidating: refreshingInventory, error: inventoryError, mutate: loadInventory } = useSWR(
     selectedId ? (['character-inventory', selectedId] as const) : null,
     async ([, id]) => {
@@ -164,8 +165,8 @@ export default function CharactersPage() {
     { id: 'materials', label: 'Materials', icon: Package },
     { id: 'survival', label: 'Survival', icon: Utensils },
     { id: 'apparel', label: 'Apparel', icon: Shirt },
-    { id: 'cosmetics', label: 'Cosmetics & custom', icon: Sparkles },
-    { id: 'live', label: 'Live finds', icon: Radio },
+    { id: 'cosmetics', label: 'Cosmetics & schematics', icon: Sparkles },
+    { id: 'live', label: 'Live & special', icon: Radio },
   ];
 
   const filteredCharacters = useMemo(() => {
@@ -277,15 +278,27 @@ export default function CharactersPage() {
     document.getElementById('item-lookup')?.focus({ preventScroll: true });
   }, [grantRecipient, selectedCharacter?.id, canReviewGrants]);
   const inGrants = !!grantRecipient && canReviewGrants;
-  function choose(id: string) {
-    if (granting || saving || grantConfirm || (id === selectedId && !choosingRecipient)) return;
-    if ((dirty || hasSelection) && !window.confirm('Discard unsaved changes and the current item selection?')) return;
+  function performChoose(id: string) {
     setSelection([]);
     setGrantResult(null);
     setSaveState(null);
     if (choosingRecipient) history.replaceState(history.state, '', location.pathname + location.search);
     setGrantRecipient(choosingRecipient || inGrants ? id : null);
     setSelectedId(id);
+  }
+  function choose(id: string) {
+    if (granting || saving || grantConfirm || pendingConfirm || (id === selectedId && !choosingRecipient)) return;
+    if (dirty || hasSelection) {
+      setPendingConfirm({
+        title: 'Discard changes?',
+        message: 'Discard unsaved changes and the current item selection?',
+        confirmLabel: 'Discard',
+        variant: 'danger',
+        run: () => performChoose(id),
+      });
+      return;
+    }
+    performChoose(id);
   }
   const isEmpty = (characters.data ?? []).length === 0;
 
@@ -345,28 +358,32 @@ export default function CharactersPage() {
       setGrantResult({ tone: 'error', title: 'Invalid quantity', message: 'Quantity must be a whole number between 1 and 10000.' });
       return;
     }
+    const online = String(selectedCharacter?.metadata?.online_status ?? '').toLowerCase() === 'online';
+    const name = grantItemName(tid);
     setGrantConfirm({
-      title: `Grant ${qty}× ${tid}?`,
-      message: 'The row is written to the database. The character must fully log out and back in for the item to appear.',
+      title: `Grant ${qty}× ${name}?`,
+      message: `Recipient is ${online ? 'ONLINE — their next logout save may overwrite this slot. ' : ''}The row is written to the database. The character must fully log out and back in for the item to appear.`,
       run: () => executeGrantItem(tid, qty),
     });
   };
 
   const executeGrantItem = async (tid: string, qty: number) => {
     if (!selectedId) return;
+    const name = grantItemName(tid);
     setGranting(true);
-    setGrantingLabel(tid);
+    setGrantingLabel(name);
     setGrantResult(null);
     try {
       const result = await apiClient.grantItem(selectedId, tid, qty);
       if (result.inventory_status === 'unconfirmed') {
-        setGrantResult({ tone: 'error', title: 'Delivery unconfirmed', message: tid + ' was previously staged. Check inventory before granting again.' });
+        setGrantResult({ tone: 'error', title: 'Delivery unconfirmed', message: name + ' was previously staged. Check inventory before granting again.' });
         return;
       }
+      const stackCount = Array.isArray(result.item_ids) ? result.item_ids.length : 1;
       setGrantResult({
         tone: 'staged',
-        title: `Staged ${qty}x ${tid}`,
-        message: `Item #${result.item_id} written to the database.${result.warning ? `\n${result.warning}` : ''}`,
+        title: `Staged ${qty}× ${name}${stackCount > 1 ? ` (${stackCount} stacks)` : ''}`,
+        message: `Item #${result.item_id}${stackCount > 1 ? ` (+${stackCount - 1} more)` : ''} written to the database.${result.warning ? `\n${result.warning}` : ''}`,
         relogRequired: true,
       });
     } catch (error) {
@@ -383,10 +400,11 @@ export default function CharactersPage() {
       return;
     }
     if (items.length === 0) return;
+    const online = String(selectedCharacter?.metadata?.online_status ?? '').toLowerCase() === 'online';
     setGrantConfirm({
       title: items.length === 1 ? 'Grant this item?' : `Grant ${items.length} items?`,
       items,
-      message: 'Each row is written to the database. The character must fully log out and back in for the items to appear.',
+      message: `Recipient is ${online ? 'ONLINE — their next logout save may overwrite granted slots. ' : ''}Each row is written to the database. The character must fully log out and back in for the items to appear.`,
       run: async () => {
         const remaining = await executeGrantBatch(items.map(item => ({ ...item, requestId: item.requestId ?? crypto.randomUUID?.() })));
         onComplete?.(remaining);
@@ -402,17 +420,18 @@ export default function CharactersPage() {
     let granted = 0;
     const remaining: typeof items = [];
     const failures: string[] = [];
-    for (const item of items) {
+    for (const [index, item] of items.entries()) {
+      setGrantingLabel(`Granting ${index + 1}/${items.length}: ${grantItemName(item.templateId)}`);
       try {
         const result = await apiClient.grantItem(selectedId, item.templateId, item.quantity, 0, item.requestId);
         if (result.inventory_status === 'unconfirmed') {
-          failures.push(item.templateId + ' was previously staged. Its inventory row can no longer be confirmed.');
+          failures.push(grantItemName(item.templateId) + ' was previously staged. Its inventory row can no longer be confirmed.');
           continue;
         }
         granted++;
       } catch (error) {
         remaining.push(item);
-        failures.push(item.quantity + ' × ' + item.templateId + ' (' + (error instanceof Error ? error.message : 'Grant failed.') + ')');
+        failures.push(item.quantity + ' × ' + grantItemName(item.templateId) + ' (' + (error instanceof Error ? error.message : 'Grant failed.') + ')');
       }
     }
     if (granted === items.length) {
@@ -524,10 +543,12 @@ export default function CharactersPage() {
     <div className="space-y-section">
       <PageTitle title={inGrants ? 'Grant items' : 'Characters'} hint={inGrants ? undefined : 'Choose a character to inspect stats, manage inventory or grant items.'}>
         {inGrants && <button type="button" className="dune-button-muted" disabled={granting} onClick={() => {
-          if (hasSelection && !window.confirm('Discard the current item selection?')) return;
-          setSelection([]);
-          setSearch('');
-          setGrantRecipient(null);
+          const back = () => { setSelection([]); setSearch(''); setGrantRecipient(null); };
+          if (hasSelection) {
+            setPendingConfirm({ title: 'Discard selection?', message: 'Discard the current item selection?', confirmLabel: 'Discard', variant: 'danger', run: back });
+            return;
+          }
+          back();
         }}>Back to character</button>}
       </PageTitle>
       {!inGrants && <Readings items={[
@@ -652,7 +673,10 @@ export default function CharactersPage() {
                     <Package className="size-4" aria-hidden />Grant items
                   </button>
                 )}
-                <button type="button" className="dune-button-muted" onClick={() => { if (!dirty || window.confirm("Discard unsaved character changes?")) void handleReset(); }} disabled={!selectedId || loadingCharacter}>
+                <button type="button" className="dune-button-muted" onClick={() => {
+                  if (!dirty) { void handleReset(); return; }
+                  setPendingConfirm({ title: 'Reload character?', message: 'Discard unsaved character changes?', confirmLabel: 'Reload', variant: 'danger', run: () => void handleReset() });
+                }} disabled={!selectedId || loadingCharacter}>
                   <RefreshCcw className="mr-2 h-4 w-4" /> Reload
                 </button>
                 <button type="button" className="dune-button" onClick={() => void handleSave()} disabled={!selectedId || saving || granting || loadingCharacter || !mutationsEnabled}>
@@ -869,7 +893,8 @@ export default function CharactersPage() {
                               disabled={granting}
                               onClick={() => void handleGrantItem(item.template_id, 1)}
                             >
-                              {item.template_id} ×{item.stack_size}
+                              <span className="block">{grantItemName(item.template_id)}</span>
+                              <span className="block text-[11px] text-th-text-m">{item.template_id} ×{item.stack_size}</span>
                             </button>
                           )} />
                       </div>
@@ -884,8 +909,8 @@ export default function CharactersPage() {
                             <div key={invName}>
                               <p className="text-xs font-semibold tracking-wide text-th-text-m">{invName} ({items.length} {items.length === 1 ? 'item' : 'items'})</p>
                               <WindowedItems items={items} label={invName} className="mt-1 flex flex-wrap gap-2" render={(item, i) => (
-                                  <span key={`${item.template_id}-${i}`} className="rounded-full border border-th-border/50 px-2 py-0.5 text-xs text-th-text-m">
-                                    {item.template_id} x{item.stack_size}
+                                  <span key={`${item.template_id}-${i}`} className="rounded-full border border-th-border/50 px-2 py-0.5 text-xs text-th-text-m" title={item.template_id}>
+                                    {grantItemName(item.template_id)} ×{item.stack_size}
                                   </span>
                                 )} />
                             </div>
@@ -978,11 +1003,27 @@ export default function CharactersPage() {
           {grantConfirm.items.map(({ templateId, quantity }, index) => (
             <li key={index} className="flex gap-2 py-2">
               <span className="shrink-0 font-semibold tabular-nums text-th-accent">{quantity} × </span>
-              <span className="min-w-0 wrap-anywhere">{templateId}</span>
+              <span className="min-w-0 wrap-anywhere">
+                <span className="block font-medium">{grantItemName(templateId)}</span>
+                <span className="block text-xs text-th-text-m">{templateId}</span>
+              </span>
             </li>
           ))}
         </ul>}
       </ConfirmDialog>
+      <ConfirmDialog
+        open={!!pendingConfirm}
+        title={pendingConfirm?.title ?? ''}
+        message={pendingConfirm?.message ?? ''}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        variant={pendingConfirm?.variant}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          const run = pendingConfirm?.run;
+          setPendingConfirm(null);
+          run?.();
+        }}
+      />
     </div>
   );
 }

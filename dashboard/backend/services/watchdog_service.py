@@ -890,7 +890,11 @@ class WatchdogService:
             self.docker_service.validate_container_name(service_name)
         except ValueError:
             return False
-        return self.docker_service._map_role(service_name) in {"overmap", "survival"}
+        role = self.docker_service._map_role(service_name)
+        if role in {"overmap", "survival", "deep_desert", "arrakeen", "harko_village"}:
+            return True
+        # Polar Cap ships as extra_38 in the six-core on-demand fleet.
+        return role == "story" and "extra_38" in service_name.lower()
 
     async def _restart_container(self, service: str, *, expected_restart_count: int) -> bool:
         try:
