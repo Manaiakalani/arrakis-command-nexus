@@ -89,7 +89,7 @@ export function GrantSelection({ queue, update, granting, recipient, review, lib
           {queue.map((item, i) => {
             const name = grantItemName(item.templateId);
             return <div key={item.templateId} className="flex items-center gap-2 py-1 wrap-anywhere">
-            <input type="number" min={1} max={10000} aria-label={'Selected quantity for ' + name}
+            <input type="number" min={1} max={10000} aria-label={'Selected quantity for ' + item.templateId}
               className="dune-input w-20 px-2" disabled={granting || !!item.requestId} value={item.quantity || ''}
               onChange={event => update(list => list.map((row, index) => index === i ? { ...row, quantity: Number(event.target.value) } : row))} />
             <span className="min-w-0 flex-1">

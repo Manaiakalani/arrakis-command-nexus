@@ -46,7 +46,7 @@ Typical router menu labels:
 
 - **LAN-only admin access:** Keep `DUNE_ADMIN_BIND_ADDRESS=127.0.0.1` and use SSH port forwarding or a reverse proxy.
 - **LAN dashboard exposure:** Set `DUNE_ADMIN_BIND_ADDRESS=0.0.0.0`, restrict firewall sources to your subnet, and tighten `DUNE_ADMIN_ALLOWED_HOSTS`.
-- **WAN game exposure:** Forward only the gameplay and RMQ ports required by your deployment profile.
+- **WAN game exposure:** Forward only the gameplay and RMQ ports required by your deployment profile. The game RMQ host ports bind to `127.0.0.1` by default; set `GAME_RMQ_BIND_ADDRESS=0.0.0.0` (or a specific host IP) in `.env` when external players connect through ports `31982`/`31983`.
 - **Do not expose** PostgreSQL or RabbitMQ management ports to the internet.
 
 ## NAT Hairpin / Loopback Issues

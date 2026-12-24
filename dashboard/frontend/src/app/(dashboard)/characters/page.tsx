@@ -361,7 +361,7 @@ export default function CharactersPage() {
     const online = String(selectedCharacter?.metadata?.online_status ?? '').toLowerCase() === 'online';
     const name = grantItemName(tid);
     setGrantConfirm({
-      title: `Grant ${qty}× ${name}?`,
+      title: `Grant ${qty}× ${tid}${name === tid ? '' : ` (${name})`}?`,
       message: `Recipient is ${online ? 'ONLINE — their next logout save may overwrite this slot. ' : ''}The row is written to the database. The character must fully log out and back in for the item to appear.`,
       run: () => executeGrantItem(tid, qty),
     });
@@ -1000,15 +1000,13 @@ export default function CharactersPage() {
         }}
       >
         {grantConfirm?.items && <ul aria-label="Items to grant" className="max-h-[35dvh] divide-y divide-th-border overflow-y-auto text-sm">
-          {grantConfirm.items.map(({ templateId, quantity }, index) => (
-            <li key={index} className="flex gap-2 py-2">
-              <span className="shrink-0 font-semibold tabular-nums text-th-accent">{quantity} × </span>
-              <span className="min-w-0 wrap-anywhere">
-                <span className="block font-medium">{grantItemName(templateId)}</span>
-                <span className="block text-xs text-th-text-m">{templateId}</span>
-              </span>
-            </li>
-          ))}
+          {grantConfirm.items.map(({ templateId, quantity }, index) => {
+            const name = grantItemName(templateId);
+            return <li key={index} className="flex flex-col gap-0.5 py-2">
+              <span className="font-semibold tabular-nums text-th-accent wrap-anywhere">{quantity} × {templateId}</span>
+              {name !== templateId && <span className="text-xs text-th-text-m wrap-anywhere">{name}</span>}
+            </li>;
+          })}
         </ul>}
       </ConfirmDialog>
       <ConfirmDialog

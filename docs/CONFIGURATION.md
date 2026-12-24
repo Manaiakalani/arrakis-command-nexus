@@ -35,6 +35,8 @@ Copy `.env.example` to `.env`, then edit values to match your host.
 | `EXTERNAL_ADDRESS` | `auto` | Public IP or hostname advertised to players. |
 | `GAME_RMQ_PUBLIC_HOST` | `auto` | Public hostname/IP for the game-facing RabbitMQ endpoint. |
 | `GAME_RMQ_PUBLIC_PORT` | `31982` | Public TCP port for game RabbitMQ traffic. |
+| `GAME_RMQ_PUBLIC_HTTP_PORT` | `31983` | Public TCP port for the game RabbitMQ HTTP API. |
+| `GAME_RMQ_BIND_ADDRESS` | `127.0.0.1` | Host bind address for the game RabbitMQ ports. Set to `0.0.0.0` (or a specific host IP) when external game clients connect through these ports. |
 | `GAME_PORT_START` | `7777` | Documentation reference for the first UDP gameplay port. |
 | `S2S_PORT_START` | `7888` | Documentation reference for the first UDP server-to-server port. |
 

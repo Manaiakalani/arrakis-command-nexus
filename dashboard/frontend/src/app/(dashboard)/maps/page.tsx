@@ -158,7 +158,7 @@ export default function MapsPage() {
       <div className="flex flex-col gap-3 rounded-xl border border-th-border-m/70 bg-th-surface-s/40 p-3 sm:flex-row sm:items-center">
         <label className="relative min-w-0 flex-1">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 size-4 text-th-text-m" />
-          <input type="search" className="dune-input w-full pl-9" aria-label="Search maps" placeholder="Search maps by name or map ID"
+          <input type="search" className="dune-input w-full pl-9" aria-label="Search maps" placeholder="Search maps"
             value={mapQuery} onChange={(event) => setMapQuery(event.target.value)} />
         </label>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter maps">

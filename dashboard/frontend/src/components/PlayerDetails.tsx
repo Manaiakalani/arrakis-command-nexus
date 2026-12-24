@@ -57,7 +57,10 @@ export function PlayerDetails({ player, duration, close, kick, ban }: {
             <p>{character.name} · {character.id}</p>
             {!inventory.error && (items.length ? <WindowedItems items={items} label="Saved inventory" className="max-h-64 divide-y divide-th-border-m overflow-y-auto"
               render={(item, i) => <div key={i} className="flex justify-between gap-3 py-2">
-                <span title={item.template_id}>{grantItemName(item.template_id)}</span><span className="tabular-nums">×{item.stack_size}</span>
+                <span className="min-w-0 wrap-anywhere">
+                  <span className="block">{grantItemName(item.template_id)}</span>
+                  <span className="block text-xs text-th-text-m">{item.template_id}</span>
+                </span><span className="shrink-0 tabular-nums">×{item.stack_size}</span>
               </div>} /> : <p>No saved items.</p>)}
           </> : !roster.error && <p className="text-th-text-m">No unique account match. Check the character roster before granting items.</p>}
         <Link className="dune-button-muted" href={'/characters?q=' + query}>{character ? 'Open character' : 'Search characters'}</Link>
