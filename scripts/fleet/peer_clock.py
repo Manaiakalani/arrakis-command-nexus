@@ -59,6 +59,7 @@ def window(path, docker, peers, local, since, now):
     unmatched = Counter()
     latest = {}
     wait_times = {}
+    samples = {}
     for source, lines in [('file', native), ('docker', docker)]:
         for line in lines:
             if not any(marker in line for marker in DIAGNOSTIC):
@@ -98,6 +99,8 @@ def window(path, docker, peers, local, since, now):
                     continue
             merged.append(body)
             ping = PING.search(line)
+            if source == 'file' and ping and ping[1] in peers and peers[ping[1]] != local:
+                samples.setdefault(str(peers[ping[1]]), []).append((t, int(float(ping[2]))))
             if ping and float(ping[2]) >= 90:
                 remote = str(peers.get(ping[1], 'unknown'))
                 wait = int(float(ping[2]))
@@ -108,6 +111,7 @@ def window(path, docker, peers, local, since, now):
                     latest[key] = max(latest.get(key, 0), t)
     summary = summarize(merged, peers, local)
     summary['clock'] = dict(counts)
+    summary['routes'] = progress(samples, now)
     summary['wait_times'] = {k: stamp for k, (_, stamp) in wait_times.items()}
     return summary, latest
 
@@ -117,7 +121,7 @@ def transport(path, docker, peers, local, since, now):
     result = summarize(docker, peers, local)
     timed, paths = window(path, docker, peers, local, since, now)
     for key in ('pings', 'self_pings', 'max_wait_s', 'stray', 'stray_from',
-                'stray_near_ack', 'ack_events', 'largest_ack_gap', 'clock', 'wait_times'):
+                'stray_near_ack', 'ack_events', 'largest_ack_gap', 'clock', 'wait_times', 'routes'):
         result[key] = timed[key]
     return result, paths
 
@@ -153,3 +157,60 @@ def ready_reports(lines, farm, now):
             continue
     return {i for i, reports in samples.items()
             if len(reports) >= 2 and now - max(reports) <= 45 and all(reports.values())}
+
+
+def progress(samples, now):
+    # Only native, identity-resolved messages can supply recovery evidence.
+    routes = {}
+    for peer, rows in samples.items():
+        run = []
+        for t, wait in sorted(set(rows)):
+            if t > now:
+                continue
+            if run:
+                gap = t - run[-1][0]
+                delta = wait - run[-1][1]
+                if not (20 <= gap <= 45 and delta > 0 and abs(delta-gap) <= 3):
+                    run = []
+            run.append((t, wait))
+        if not run:
+            continue
+        t, wait = run[-1]
+        if now - t <= 60:
+            routes[peer] = dict(at=t, seconds=wait, samples=len(run), span=t-run[0][0])
+    return routes
+
+
+def growing(routes, minimum=0):
+    return {k: r['seconds'] for k, r in routes.items()
+            if r['samples'] >= 3 and r['seconds'] >= minimum}
+
+
+def confirm(target, db, signals, core, now, minimum):
+    # Re-open the native log after the safety delay. Never reuse stored votes.
+    peers = {v['sid']: k for k, v in db.items() if v['sid'] != '-'}
+    key = str(target)
+    count = 0
+    for i in core - {target}:
+        prior = signals.get(i, {}).get('routes', {}).get(key)
+        if not prior or prior['seconds'] < minimum or prior['samples'] < 3:
+            continue
+        fresh, _ = window(native_path(i), [], peers, i, now-600, now)
+        r = fresh['routes'].get(key)
+        if (r and r['span'] >= 295 and now-r['at'] <= 40
+                and r['at'] >= prior['at'] and r['seconds'] >= prior['seconds']
+                and r['seconds'] >= minimum + 290):
+            count += 1
+    return count
+
+
+def describe(transport):
+    labels = []
+    for name, summary in transport.items():
+        for peer, peak in summary.get('max_wait_s', {}).items():
+            if not peer.isdigit() or peer == name.split()[-1] or peak < 90:
+                continue
+            current = summary.get('routes', {}).get(peer)
+            value = str(current['seconds']) + 's' if current else 'no fresh warning'
+            labels.append(f"{name.split()[-1]}→{peer} {value} (10m peak {peak}s)")
+    return ' · Recent waits ' + ', '.join(labels) if labels else ''

@@ -28,7 +28,7 @@ jobs:
           for build in 2205802 2207598; do
             export DUNE_IMAGE_TAG="${build}-0-shipping"
             python3 test_manager.py
-            python3 -m unittest test_guard test_recovery test_install test_advisory test_extended test_keepalive test_peer_health
+            python3 -m unittest test_guard test_recovery test_install test_advisory test_extended test_keepalive test_peer_health test_peer_progress
           done
 
   security-scan:
