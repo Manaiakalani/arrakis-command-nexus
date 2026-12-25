@@ -166,14 +166,16 @@ def evidence(data, db, containers, since):
             peer_clock.native_path(i), raw.splitlines(), peers, i, since, data['time'])
         events[i]['pings'] = events[i]['transport']['max_wait_s']
         if i in m.CORE:
-            # Ping warnings flush in bursts minutes apart, so a single polling
-            # interval can miss them entirely. Widen the accusation evidence
-            # to the same ten minutes the advisory uses.
             earlier, _ = peer_clock.window(peer_clock.native_path(i), raw.splitlines(), peers, i,
                                            data['time'] - 600, data['time'])
-            events[i]['pings'] = earlier['max_wait_s']
+            routes = earlier['routes']
+            events[i]['routes'] = routes
+            events[i]['native_ok'] = not earlier['clock'].get('native_unavailable')
+            events[i]['peak_wait_s'] = earlier['max_wait_s']
+            events[i]['pings'] = peer_clock.growing(routes)
             if i == 1:
-                events[i]['peer_window'] = {key: earlier[key] for key in ('wait_times', 'max_wait_s')}
+                events[i]['peer_window'] = dict(max_wait_s=events[i]['pings'],
+                                                 wait_times={k: v['at'] for k,v in routes.items()})
         events[i]['audio_world_mismatch'] = raw.count('AudioSubsys->m_CurrentWorld == World')
         events[i]['character_layout_warnings'] = sum(
             'MutableCharacterUtilities.cpp' in line and 'Ensure condition failed' in line
@@ -317,6 +319,10 @@ def recover(i, container, why, peer=None):
         if why == PEER_LOSS:
             observed = json.loads((ops / 'guard-state.json').read_text())
             votes = peer['votes'] if peer else {}
+            if i in votes:
+                signals = peer.get('signals', {})
+                if peer_clock.confirm(i, db, signals, set(m.CORE), time.time(), ACCUSE_WAIT) < ACCUSE_VOTES:
+                    return 'ping evidence expired'
             if (cs[i] != container or not 0 <= fresh['time'] - observed['time'] <= 90
                     or not peer_context(fresh, cs)
                     or not peer_due(fresh, peer_losses(fresh), votes, i, observed.get('peer_since', {}))):
@@ -411,7 +417,7 @@ def tick(apply):
         return d
     if len(candidates) == 1 and apply and not (peer is not None and peer[2] is None):
         (i, why) = candidates[0]
-        context = peer[2] if peer is not None and why == PEER_LOSS else None
+        context = dict(peer[2], signals=d['signals']) if peer is not None and why == PEER_LOSS else None
         print(now, i, why, recover(i, cs[i], why, context), flush=True)
     return d
 if __name__ == '__main__':

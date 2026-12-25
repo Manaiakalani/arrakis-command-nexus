@@ -176,3 +176,11 @@ The guard and dashboard use UTC timestamps embedded in the game log for ping, st
 Check the clock statistics in the local health JSON for Docker lag in seconds, late batches, incomplete timestamp evidence and missing native logs. Rotation, very busy logs or a delayed write can leave gaps. An empty window does not prove delivery. A quiet map avoids the ten-minute inactivity warning only with recent manager and audit data, matching ready state and peer counts, and at least two fresh Director reports for the active owner. The monitor discards message bodies. Keep the host clock synchronized and game log timestamps in UTC.
 
 These changes affect observations only. The existing crash checks, restart limits and offline gates remain in force. Test with both supported fleet layouts before rollout.
+
+### Peer warning freshness and recovery
+
+The dashboard separates the latest native warning (valid for 60 seconds) from the maximum wait over ten minutes. A stale maximum, an unresolved identity and a Docker-only record cannot authorize ping-based recovery. A growing route requires at least three distinct increasing native observations approximately 30 seconds apart. The wait must rise in step with elapsed time. A reset or a gap breaks the streak.
+
+The existing two-reporter, 30-minute threshold and persistence window still apply. After the recovery safety delay, the guard reopens the native logs for qualifying reporters. At least two must still show a growing wait to the target spanning at least 295 seconds, with a latest sample no older than 40 seconds and a wait of at least 2,090 seconds. Missing evidence fails closed. Independent missing-link, crash and occupancy safeguards remain in effect.
+
+Three growing waits of at least 25 minutes from one core map to distinct core peers produce a local advisory only. This does not authorize restarting the reporter. After a restart the dashboard reports link counts and warning activity separately. Quiet means no recent qualifying delay in the available logs. It does not prove successful travel. Delays involving a restarted map affect the ten-minute assessment even when all link counts remain full.

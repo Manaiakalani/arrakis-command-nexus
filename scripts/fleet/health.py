@@ -169,7 +169,7 @@ def run():
                                                peers, local, now - peer_health.WINDOW, now)
         transport[n] = summary
         if resolved and summary['max_wait_s']:
-            ping_waits[local] = summary['max_wait_s']
+            ping_waits[local] = peer_clock.growing(summary['routes'])
         if summary['clock'].get('native_unavailable'):
             alarms.add(n + ' native peer log unavailable, using timestamped Docker events')
         if summary['clock'].get('unverified_time'):
@@ -221,7 +221,7 @@ def run():
         # Sustained waits toward live peers are alarmed separately instead.
         if not (resolved and expected and not short and not extra):
             alarms.add(notice)
-        net += ' · Paths ' + ', '.join(sorted(recent))
+        net += peer_clock.describe(transport)
     today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     url = hook()
     mode = 'Discord enabled' if url else 'Local only'
