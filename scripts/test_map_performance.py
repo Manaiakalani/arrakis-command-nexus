@@ -93,3 +93,30 @@ class HealthTest(unittest.TestCase):
         self.assertEqual(h.alerts({}, 1), [("overmap", "slow", "harko_village", 10)])
         h.record_rates({})
         self.assertFalse(h.alerts({}, 2))
+
+class ReturnSizeTest(unittest.TestCase):
+    def test_length_only_without_changes_to_cadence(self):
+        from scripts.map_performance import cadence
+        ports = {7888: 1, 7889: 2, 45000: 1, 45001: 2}
+        lines = [f"{i/20} IP 127.0.0.1.7889 > 127.0.0.1.45000: UDP, length 39" for i in range(190)]
+        lines += ["9.5 IP 127.0.0.1.7889 > 127.0.0.1.45000: UDP",
+                  "9.6 IP 127.0.0.1.7889 > 127.0.0.1.45001: UDP, length 11"]
+        sizes = {}
+        result = cadence(lines, ports, 7888, 45000, sizes=sizes)
+        self.assertEqual(result, cadence(lines, ports, 7888, 45000))
+        self.assertEqual(sizes, {("survival_1", "overmap"): [190, 190*67]})
+
+    def test_return_shift_is_only_a_diagnostic(self):
+        h = MapHealth()
+        def read(t, mean):
+            return h.size_watch([("a", "b", 200, mean)], t)
+        self.assertFalse(read(10, 67))
+        self.assertFalse(read(20, 39))
+        self.assertFalse(read(30, 67))
+        self.assertEqual(read(40, 67), [("a", "b")])
+        self.assertFalse(h.alerts({}, 40))
+        self.assertFalse(read(60, 67))
+        self.assertFalse(read(70, 39))
+        self.assertFalse(read(80, 67))
+        h.observe("a", b"replacement", b"", 85)
+        self.assertFalse(read(90, 67))

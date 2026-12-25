@@ -24,3 +24,26 @@ System → Performance shows the most recent sampler state. By default the colle
 A missing listener or unchanged main-thread CPU counter for 30 seconds produces a separate alert. Fatal shutdown messages stay visible until the process identity changes. CPU activity alone cannot prove game progress. Check director readiness and current logs before intervention. No alerts automatically restart a server. Stale samples suppress current alerts. The collector checks new log data every ten seconds and may miss a warning during log rotation or heavy output. Run the sampler tests from the repository root with `python3 -m unittest scripts.test_map_performance`.
 
 Three consecutive ten-second samples below 12 return bursts per second flag a slower connection. The source is the initiating map and the destination is the responding listener. Each window needs at least eight seconds of observed traffic. Silence or a changed port can reset the rate warning. A ping warning for the same connection takes precedence. These thresholds reflect the observed 20 Hz social hubs on this host. A temporary dip can recover on its own.
+
+### Return sizes and travel diagnostics
+
+The latest local sample includes up to 128 entries in `return_bytes`. Each entry contains the initiating map, the responding map, datagram count and mean estimated IPv4 size in bytes. This uses the UDP length from the existing header-only observation plus 28 bytes for standard headers. Older history rows omit these fields. The data stays in the sampler file.
+
+The experimental `size_watch` list flags a route after a 38–40 byte baseline followed by two consecutive 65–69 byte means. One mixed transition sample is allowed. Each window requires at least 100 packets. An identity change resets the corresponding history. Validate against engine ping warnings and actual travel. These ranges came from idle observations and may not generalize to active travel. The diagnostic never authorizes a restart.
+
+### Optional observation-only panel for six core maps
+
+The separate observer runs on a Linux host with the six default core offsets above, the existing host-network sampler container, a local fleet audit and the shipping game database. It uses the operator's existing Docker access. It makes no changes to the game, queues, recovery controls or notification settings. It runs a second header-only capture. The main sampler continues to own map-performance.json.
+
+From the project root, set FLEET_AUDIT to the path of the guard's fleet-audit.json. Run once to verify the integration, then omit --once for continuous collection. Use a private operator-owned directory for the lock. Run a single instance.
+
+```sh
+python3 -B scripts/peer_observer.py --once --audit "$FLEET_AUDIT" --output dashboard-data/peer-observer.json
+flock -n "$HOME/.peer-observer.lock" python3 -B scripts/peer_observer.py --audit "$FLEET_AUDIT" --output dashboard-data/peer-observer.json
+```
+
+For automatic startup, run the second command from the project root with a supervisor or a per-minute user cron entry and absolute paths. To stop, remove the scheduled entry and create dashboard-data/peer-observer.disabled. The loop exits after the current sample. Remove the marker to resume. The optional files peer-observer.json and peer-observer.history.json can be removed once stopped. The history contains the most recent 360 route samples in this run. Keep dashboard-data private.
+
+System → Performance shows route direction, packet count, mean IPv4 length, sustained shifts and the latest available recovery checks. The observer expires after 35 seconds and the fleet check after 65 seconds. The display requires fresh main sampler data. A missing sample can mean a changing process, a short capture or a quiet path. A verified link count or a normal packet size does not verify an authenticated transfer.
+
+The connected count uses live farm rows in active_server_ids. The active character count uses the player_state view. Deleted characters can retain an Online flag in encrypted_player_state after a replacement. The panel reports these records separately and the dashboard player list excludes deleted characters. The guard still considers unresolved records. Never edit player data or override a restart hold based on these counts. During travel compare pending requests, source departure and destination joins independently. A new login timestamp alone does not establish a successful transfer.

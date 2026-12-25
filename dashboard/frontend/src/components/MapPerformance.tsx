@@ -64,9 +64,82 @@ type Sample = {
   udp: number;
   events: [string, keyof typeof labels, number][];
 };
-type History = { samples: Sample[]; stale: boolean };
+type History = { samples: Sample[]; stale: boolean; peers?: PeerReport | null };
 const format = (n: number | null, unit: string) => (n == null ? '—' : n + unit);
 const time = (at: number) => new Date(at * 1000).toLocaleTimeString();
+
+type PeerReport = {
+  at: number;
+  routes: [string, string, number, number][];
+  watch: [string, string][];
+  presence: { connected: number; active: number; deleted: number; unresolved: number } | null;
+  fleet: {
+    full: boolean;
+    pending: number;
+    checks: { maps: string[]; status: string; start: number; outcome: string | null }[];
+  } | null;
+};
+
+const core = Object.keys(mapNames).filter(name => name !== 'unresolved');
+
+function PeerPanel({ report }: { report: PeerReport }) {
+  const { presence, fleet, watch, routes } = report;
+  const pairs = core.flatMap(from => core.filter(to => from !== to).map(to => {
+    const row = routes.find(([a, b]) => a === from && b === to);
+    const flagged = watch.some(([a, b]) => a === from && b === to);
+    const status = !row ? 'No sample' : flagged ? 'Size shift' : row[2] < 100 ? 'Low sample' : 'Observed';
+    return { from, to, row, status };
+  }));
+  const missing = pairs.filter(p => !p.row).length;
+  return (
+    <section className="glass-panel space-y-3 p-panel" aria-label="Core map routes">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Core map routes</h2>
+        <span className="text-sm tabular-nums text-th-text-s">Observation only · {time(report.at)}</span>
+      </div>
+      <Readings items={[
+        ['Routes sampled', (pairs.length - missing) + ' / ' + pairs.length],
+        ['Size shifts', String(watch.length)],
+        ['Connected to maps', presence ? String(presence.connected) : '—'],
+        ['Active characters online', presence ? String(presence.active) : '—'],
+        ['Pending destinations', fleet ? String(fleet.pending) : '—'],
+      ]} />
+      {presence && presence.deleted > 0 && (
+        <p className="text-sm text-amber-400" role="status">
+          Deleted characters still marked online · {presence.deleted}. Recovery safeguards may still block restarts.
+        </p>
+      )}
+      {presence && (presence.connected !== presence.active || presence.unresolved > presence.active + presence.deleted) &&
+        <p className="text-sm text-amber-400">Session counts differ. Check for players in transit.</p>}
+      {watch.map(([a, b]) => (
+        <p className="text-sm text-amber-400" key={a + b}>{mapNames[a]} → {mapNames[b]} · Sustained size shift</p>
+      ))}
+      <p className="text-sm text-th-text-s">
+        {!fleet ? 'Fleet check unavailable.' : fleet.full ? 'All expected links present.' : 'Fleet check incomplete.'}
+        {' '}Packet sizes alone cannot confirm travel or trigger recovery.
+      </p>
+      {fleet?.checks.map(check => (
+        <p className="text-sm" key={check.start + check.maps.join()}>
+          {check.maps.map(name => mapNames[name]).join(', ')} · Restart {new Date(check.start * 1000).toLocaleString()}
+          {' · '}Links {check.status.replaceAll('_', ' ')} · First 10 minutes {check.outcome ?? 'pending'}
+        </p>
+      ))}
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-th-accent">View individual routes</summary>
+        <ul className="mt-2 max-h-80 divide-y divide-th-border overflow-auto text-sm">
+          {pairs.map(({ from, to, row, status }) => (
+            <li key={from + to} className="flex flex-wrap justify-between gap-x-3 py-2">
+              <span>{mapNames[from]} → {mapNames[to]}</span>
+              <span className={status === 'Observed' ? 'tabular-nums text-th-text-s' : 'tabular-nums text-amber-400'}>
+                {row && row[3] + ' B avg · ' + row[2] + ' packets · '}{status}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
 
 export function MapPerformance() {
   const url = '/system/map-performance';
@@ -89,6 +162,7 @@ export function MapPerformance() {
   };
   return (
     <div className="space-y-section">
+      {!data?.stale && data?.peers && <PeerPanel report={data.peers} />}
       {!data?.stale && last.alerts?.length ? <MapWarnings alerts={last.alerts} /> : null}
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">

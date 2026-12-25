@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from middleware.auth import verify_admin_token
 from services.env_file import ENV_PATH, write_env_var
@@ -803,6 +803,49 @@ class MapSample(BaseModel):
     alerts: list[MapAlert] | None = None
 
 
+class PeerCheck(BaseModel):
+    maps: list[MapName] = Field(max_length=6)
+    start: int
+    status: Literal["verified", "late_verified", "pending", "unverified"]
+    outcome: Literal["sustained", "incomplete", "late", "relapsed", "unverified"] | None
+
+
+class PeerFleet(BaseModel):
+    at: int
+    full: bool
+    pending: int
+    checks: list[PeerCheck] = Field(max_length=6)
+
+
+class PeerPresence(BaseModel):
+    connected: int
+    active: int
+    deleted: int
+    unresolved: int
+
+
+class PeerObservation(BaseModel):
+    at: int
+    routes: list[tuple[MapName, MapName, int, float]] = Field(max_length=30)
+    watch: list[tuple[MapName, MapName]] = Field(max_length=30)
+    fleet: PeerFleet | None
+    presence: PeerPresence | None
+
+
+def peer_observation() -> PeerObservation | None:
+    try:
+        with Path("/workspace/data/peer-observer.json").open("rb") as stream:
+            report = PeerObservation.model_validate_json(stream.read(32768), strict=True)
+        now = time.time()
+        if not 0 <= now - report.at <= 35:
+            return None
+        if report.fleet and not 0 <= now - report.fleet.at <= 65:
+            report.fleet = None
+        return report
+    except (OSError, ValueError):
+        return None
+
+
 @router.get("/system/map-performance")
 def map_performance() -> dict[str, object]:
     from pydantic import TypeAdapter
@@ -815,4 +858,5 @@ def map_performance() -> dict[str, object]:
         rows = []
     except (ValueError, OSError) as exc:
         raise HTTPException(503, "Map readings unavailable") from exc
-    return {"samples": rows, "stale": bool(rows and time.time() - rows[-1].at > 35)}
+    return {"samples": rows, "stale": bool(rows and not 0 <= time.time() - rows[-1].at <= 35),
+            "peers": peer_observation()}

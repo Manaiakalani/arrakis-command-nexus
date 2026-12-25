@@ -1,5 +1,6 @@
 """On-demand partition telemetry and offline-only recovery. Never persist raw logs or IDs."""
 import os, sys, json, re, fcntl, time, datetime, subprocess, tempfile
+import urllib.request
 from pathlib import Path
 from settings import STATE, HERE, require_owner, owned
 base = STATE
@@ -267,16 +268,29 @@ def peer_due(data, losses, votes, i, since):
     return data['time'] - since.get(str(i), data['time']) >= peer_window(data, losses, i)
 
 
+def peer_evidence(i, losses, votes):
+    if i in losses:
+        return 'both' if i in votes else 'links'
+    return 'pings' if i in votes else None
+
+
 def peer_candidate(data, containers, old, new):
     """Prefer the map accused by sustained ping waits, then the largest deficit."""
     if not peer_context(data, containers):
         new['peer_since'] = {}
+        new['peer_evidence'] = {}
         return None
     losses = peer_losses(data)
     votes = accusations(data)
     pool = sorted(set(losses) | set(votes))
     previous = old.get('peer_since', {}) if 0 < data['time'] - old.get('time', 0) <= 90 else {}
-    since = new['peer_since'] = {str(i): previous.get(str(i), data['time']) for i in pool}
+    # A link deficit must not inherit the elapsed time of a ping-only warning
+    # or vice versa. Legacy timer records lack this information, so reset once.
+    kinds = new['peer_evidence'] = {str(i): peer_evidence(i, losses, votes) for i in pool}
+    since = new['peer_since'] = {
+        key: previous[key] if key in previous and old.get('peer_evidence', {}).get(key) == kind
+        else data['time'] for key, kind in kinds.items()
+    }
     eligible = [i for i in pool if peer_due(data, losses, votes, i, since)]
     return min(eligible, key=lambda i: (-votes.get(i, 0), -losses.get(i, 0), i), default=None)
 
@@ -304,6 +318,47 @@ def peer_decision(data, containers, old, new):
         return (target, PEER_LOSS + ' unchanged after preventive restart', None)
     return (target, PEER_LOSS, dict(votes=accusations(data), fingerprint=fingerprint))
 
+
+def travel_queues_idle():
+    """Require listener and depth evidence from the same broker scrape."""
+    try:
+        with urllib.request.urlopen(m.METRICS, timeout=3) as response:
+            text = response.read().decode()
+        _, pending, visible = m.metrics(text, maps)
+    except (OSError, ValueError, IndexError):
+        return False
+    if pending or visible != set(maps):
+        return False
+    # Delivery queues are transient even on running maps. Any metric naming
+    # one makes its depth mandatory, regardless of the order of the series.
+    required = {name + '_travelAgency' for name in maps.values()}
+    empty = set()
+    for line in text.splitlines():
+        if 'travelAgency' not in line or line.startswith('#'):
+            continue
+        match = re.search(r'\bqueue="([^"]+)"', line)
+        if not match:
+            continue
+        queue = match[1]
+        if queue.startswith('travelAgency_'):
+            required.add(queue)
+        if queue in required and line.startswith('rabbitmq_detailed_queue_messages{'):
+            if line.split()[-1] != '0':
+                return False
+            empty.add(queue)
+    return required <= empty
+
+
+def preventive_blocker(name, snapshot_time):
+    if any(m.DASH.glob('fleet-request-*')) or any(m.BASE.glob('wake-*')):
+        return 'travel requested'
+    if (ops / 'guard.pause').exists() or (root / (name + '.hold')).exists():
+        return 'paused'
+    if not 0 <= time.time() - snapshot_time <= 5:
+        return 'stale'
+    return None
+
+
 def recover(i, container, why, peer=None):
     name = names[i]
     with (root / 'lock').open('w') as lock:
@@ -324,8 +379,11 @@ def recover(i, container, why, peer=None):
                 if peer_clock.confirm(i, db, signals, set(m.CORE), time.time(), ACCUSE_WAIT) < ACCUSE_VOTES:
                     return 'ping evidence expired'
             if (cs[i] != container or not 0 <= fresh['time'] - observed['time'] <= 90
-                    or not peer_context(fresh, cs)
-                    or not peer_due(fresh, peer_losses(fresh), votes, i, observed.get('peer_since', {}))):
+                    or not peer_context(fresh, cs)):
+                return 'recheck refused'
+            losses = peer_losses(fresh)
+            if (peer_evidence(i, losses, votes) != observed.get('peer_evidence', {}).get(str(i))
+                    or not peer_due(fresh, losses, votes, i, observed.get('peer_since', {}))):
                 return 'recheck refused'
         elif not safe(fresh, i) or cs[i] != container:
             return 'recheck refused'
@@ -336,22 +394,21 @@ def recover(i, container, why, peer=None):
             latest = parse(raw, db, i)
             if latest['fatal'] or not latest['index']:
                 return 'no current index loss'
-        if any(m.DASH.glob('fleet-request-*')) or any(m.BASE.glob('wake-*')):
-            return 'travel requested'
-        if (ops / 'guard.pause').exists() or (root / (name + '.hold')).exists():
-            return 'paused'
-        if time.time() - fresh['time'] > 5:
-            return 'stale'
-        farm = m.farm(maps)
-        if len(farm) != len(services) or any((r[1] or r[3] for r in farm.values())):
-            return 'session'
-        (_, pending, visible) = m.broker(maps)
-        if pending or visible != set(maps):
-            return 'queue'
+        blocked = preventive_blocker(name, fresh['time'])
+        if blocked:
+            return blocked
         if m.run('inspect', '-f', '{{.State.StartedAt}}', container[2]) != container[1]:
             return 'changed'
         if not owned(container[2]):
             return 'wrong owner'
+        if not travel_queues_idle():
+            return 'queue'
+        farm = m.farm(maps)
+        if set(farm) != set(maps) or any(r[1] or r[3] for r in farm.values()):
+            return 'session'
+        blocked = preventive_blocker(name, fresh['time'])
+        if blocked:
+            return blocked
         marker.touch()
         save(path, [time.time()])
         if why == PEER_LOSS and peer and peer.get('fingerprint'):
@@ -361,6 +418,12 @@ def recover(i, container, why, peer=None):
             state['peer_fingerprint'] = dict(peer['fingerprint'], time=int(time.time()))
             save(ops / 'guard-state.json', state)
         fatal.event(name, 'preventive recovery ' + why)
+        # A wake request or a stale observation during bookkeeping must still
+        # prevent the restart. Keep the cooldown reservation in that rare case.
+        blocked = preventive_blocker(name, fresh['time'])
+        if blocked:
+            fatal.event(name, 'preventive recovery cancelled: ' + blocked)
+            return blocked
         m.run('restart', '-t', '90', container[2], timeout=120)
         fatal.event(name, 'preventive restart returned')
         return 'restart returned'
