@@ -131,3 +131,64 @@ class TestAdvisory(unittest.TestCase):
             with patch('advisory.monitor', side_effect=ValueError):
                 self.assertEqual(guard.tick(True)['candidates'], [])
             recover.assert_not_called()
+
+    def test_overlap_keeps_independent_deadlines(self):
+        from advisory import display
+        self.starts = dict.fromkeys(CORE, '1970-01-01T00:00:00Z')
+        for signal in self.d['signals'].values():
+            signal.update(routes={}, native_ok=True)
+        self.tick()
+        self.starts[2] = '1970-01-01T02:47:00Z'
+        first = self.tick()['verification']['start']
+        self.tick()
+        self.starts[3] = '1970-01-01T02:47:40Z'
+        state = self.tick()
+        self.assertEqual(state['verification']['maps'], [3])
+        self.assertEqual(state['overlapping'][0]['maps'], [2])
+        self.assertEqual(state['overlapping'][0]['start'], first)
+        self.d['signals'][4]['routes']['2'] = dict(at=first+60, seconds=120, samples=4)
+        state = self.tick()
+        self.assertEqual(state['verification']['delayed_routes'], [])
+        self.assertEqual(state['overlapping'][0]['delayed_routes'], ['4→2'])
+        alerts, text = display(state, state['time'], '')
+        self.assertIn('Core peer delays 4→2', alerts)
+        self.assertIn('Earlier restart (2)', text)
+        while self.d['time'] < first + 600:
+            state = self.tick()
+        self.assertEqual(state['overlapping'][0]['ten_minute'], 'relapsed')
+        self.assertNotIn('ten_minute', state['verification'])
+        self.assertEqual(self.tick(40)['verification']['ten_minute'], 'sustained')
+        self.assertEqual(self.tick(60)['overlapping'], [])
+
+    def test_fleet_delays_without_restart_and_expiry(self):
+        self.starts = dict.fromkeys(CORE, '1970-01-01T00:00:00Z')
+        self.d['signals'][4]['routes'] = {
+            '2': dict(at=10000, seconds=90, samples=3),
+            '4': dict(at=10000, seconds=300, samples=10),
+            '8': dict(at=10000, seconds=60, samples=2),
+            'unknown': dict(at=10000, seconds=300, samples=10),
+        }
+        state = self.tick()
+        self.assertTrue(state['full'])
+        self.assertFalse(state['verification'])
+        self.assertEqual(state['fleet_delays'], ['4→2'])
+        self.assertIn('Core peer delays 4→2', notices(state, state['time']))
+        self.assertFalse(self.tick(41)['fleet_delays'])
+
+    def test_restart_supersedes_only_same_map_and_excludes_old_waits(self):
+        self.starts = dict.fromkeys(CORE, '1970-01-01T00:00:00Z')
+        self.tick()
+        self.starts[2] = self.starts[3] = '1970-01-01T02:47:00Z'
+        first = self.tick()['verification']['start']
+        self.d['signals'][4]['routes'] = {'2': dict(at=first, seconds=600, samples=20)}
+        self.starts[2] = '1970-01-01T02:47:30Z'
+        state = self.tick()
+        self.assertFalse(state['fleet_delays'])
+        self.assertEqual(state['verification']['maps'], [2])
+        self.assertEqual([c['maps'] for c in state['overlapping']], [[3]])
+        self.assertEqual(state['overlapping'][0]['start'], first)
+
+    def test_native_unavailable_without_restart(self):
+        self.d['signals'][4]['native_ok'] = False
+        state = self.tick()
+        self.assertIn('Peer logs unavailable for 4', notices(state, state['time']))

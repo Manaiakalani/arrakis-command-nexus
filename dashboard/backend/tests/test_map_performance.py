@@ -48,3 +48,40 @@ class PerformanceTests(unittest.TestCase):
             self.assertEqual(len(rows[0].alerts), 4)
             self.assertEqual(rows[0].alerts[0][0], "deep_desert_1")
             self.assertEqual(rows[0].alerts[1][2], "unresolved")
+
+    def test_optional_peer_snapshot(self):
+        import json
+        from routers.system import peer_observation
+        payload = dict(at=100, routes=[["overmap", "extra_38", 200, 67.0]],
+                       watch=[["overmap", "extra_38"]], presence=None, private="secret",
+                       fleet=dict(at=60, full=True, pending=0, checks=[]))
+        with patch("pathlib.Path.open", mock_open(read_data=json.dumps(payload).encode())):
+            with patch("routers.system.time.time", return_value=101):
+                report = peer_observation()
+                self.assertEqual(report.watch, [("overmap", "extra_38")])
+                self.assertTrue(report.fleet.full)
+                self.assertNotIn("secret", str(report))
+            with patch("routers.system.time.time", return_value=130):
+                self.assertIsNone(peer_observation().fleet)
+            for now in (99, 136):
+                with patch("routers.system.time.time", return_value=now):
+                    self.assertIsNone(peer_observation())
+        with patch("pathlib.Path.open", mock_open(read_data=b"broken")):
+            self.assertIsNone(peer_observation())
+
+
+class DashboardPresenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_deleted_characters_are_excluded_from_both_lists(self):
+        from unittest.mock import AsyncMock, MagicMock
+        from services.postgres_service import PostgresService
+
+        service = PostgresService()
+        service.pool = MagicMock()
+        fetch = AsyncMock(return_value=[])
+        service.pool.acquire.return_value.__aenter__.return_value.fetch = fetch
+        await service.get_online_players()
+        await service.get_all_players()
+        self.assertEqual(fetch.await_count, 2)
+        for call in fetch.await_args_list:
+            self.assertIn("character_state::text IS DISTINCT FROM 'Deleted'", call.args[0])
+        self.assertIn("online_status::text = 'Online'", fetch.await_args_list[0].args[0])

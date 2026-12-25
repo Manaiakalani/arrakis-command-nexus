@@ -68,7 +68,7 @@ PING = re.compile(rb"LogIGWPingPong: Warning: Server (\S+) has not responded pin
 IDENTITY = re.compile(rb"Process Correlation Id \(PCID\): (\S+)")
 
 
-def cadence(lines, ports, target, source, maps=None):
+def cadence(lines, ports, target, source, maps=None, *, sizes=None):
     """Use local port ownership to associate listener sends with the initiating map."""
     maps = maps or MAPS
     listeners = {target + offset: name for offset, name in maps.items()}
@@ -90,6 +90,13 @@ def cadence(lines, ports, target, source, maps=None):
         elif src in listeners and dst >= 32768 and ports.get(dst) in owners:
             pair = (owners[ports[dst]], listeners[src])
             series = bursts.setdefault(pair, [])
+            # Estimated IPv4 bytes assuming a standard 20-byte IP header.
+            # Count original datagrams before coalescing cadence bursts.
+            if (sizes is not None and len(fields) == 8 and fields[5:7] == ["UDP,", "length"]
+                    and fields[7].isdigit() and int(fields[7]) <= 65507 and pair[0] != pair[1]):
+                counts = sizes.setdefault(pair, [0, 0])
+                counts[0] += 1
+                counts[1] += 28 + int(fields[7])
         else:
             continue
         if not series or timestamp - series[-1] >= 0.005:
@@ -105,11 +112,34 @@ def cadence(lines, ports, target, source, maps=None):
 class MapHealth:
     def __init__(self):
         self.work = {}
+        self.shifts = {}
         self.slow = {}
         self.rates = {}
         self.peers = {}
         self.fatal = set()
         self.identities = {}
+
+    def size_watch(self, rows, now):
+        """Observation only. Require a baseline and two consecutive shifted samples."""
+        previous, self.shifts = self.shifts, {}
+        watch = []
+        for src, dst, count, mean in rows:
+            pair = src, dst
+            if count < 100 or src == dst:
+                continue
+            if 38 <= mean <= 40:
+                self.shifts[pair] = now, 0
+            elif 40 < mean < 65 and pair in previous:
+                last, streak = previous[pair]
+                if 5 <= now - last <= 16 and streak == 0:
+                    self.shifts[pair] = now, -1  # one mixed transition window
+            elif 65 <= mean <= 69 and pair in previous:
+                last, streak = previous[pair]
+                if 5 <= now - last <= 16:
+                    self.shifts[pair] = now, max(0, streak) + 1
+                    if streak >= 1:
+                        watch.append(pair)
+        return watch
 
     def record_rates(self, rates):
         self.slow = {
@@ -121,6 +151,7 @@ class MapHealth:
     def observe(self, name, identity, data, now):
         if self.identities.get(name) != identity:
             self.identities[name] = identity
+            self.shifts = {p: v for p, v in self.shifts.items() if name not in p}
             self.slow = {p: v for p, v in self.slow.items() if name not in p}
             self.fatal.discard(name)
             self.peers.pop(name, None)
@@ -191,7 +222,8 @@ def sample(pid, source, target, files, offsets, health, ports, maps=None):
     if result.returncode != 124 or re.search(r"^[1-9]\d* packets dropped", result.stderr, re.M):
         raise RuntimeError("cadence capture unavailable")
     elapsed = time.monotonic() - start
-    times, rates = cadence(result.stdout.splitlines(), ports, target, source, maps)
+    sizes = {}
+    times, rates = cadence(result.stdout.splitlines(), ports, target, source, maps, sizes=sizes)
     health.record_rates(rates)
     gaps = [(b - a) * 1000 for a, b in zip(times, times[1:]) if b > a]
     after = counters()
@@ -207,6 +239,9 @@ def sample(pid, source, target, files, offsets, health, ports, maps=None):
         peak=round(max(gaps), 2) if gaps else None,
         temp=None,
         events=[],
+        # Comparison evidence only. No packet contents, identifiers or ports.
+        return_bytes=[(a, b, n, round(total / n, 1)) for (a, b), (n, total) in sorted(sizes.items())
+                      if (a, b) in rates and n >= 30][:128],
     )
     for sensor in Path("/sys/class/thermal").glob("thermal_zone*"):
         if (sensor / "type").read_text().strip() == "x86_pkg_temp":
@@ -239,6 +274,7 @@ def sample(pid, source, target, files, offsets, health, ports, maps=None):
             count = data.count(needle.encode())
             if count:
                 row["events"].append([name, key, count])
+    row["size_watch"] = health.size_watch(row["return_bytes"], row["at"])
     return row
 
 
@@ -285,6 +321,8 @@ def main():
             # Keep only the latest state alongside the bounded event history.
             if len(history) > 1:
                 history[-2].pop("alerts", None)
+                history[-2].pop("return_bytes", None)
+                history[-2].pop("size_watch", None)
             history[-1]["alerts"] = health.alerts(progress(ports, target, active_maps), history[-1]["at"])
             with tempfile.NamedTemporaryFile(
                 mode="w", dir=OUTPUT.parent, delete=False

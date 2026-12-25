@@ -2,7 +2,8 @@ import guard as g
 import unittest
 import os, tempfile, time
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
+from contextlib import ExitStack
 
 class TestGuard(unittest.TestCase):
 
@@ -165,7 +166,8 @@ class PeerLoss(unittest.TestCase):
         # single accuser or a wait below the threshold selects no one.
         self.d['signals'][core[2]]['pings'] = {}
         self.d['time'] = 11500
-        old = dict(time=11480, peer_since={str(bystander): 10000, str(accused): 10000})
+        old = dict(time=11480, peer_since={str(bystander): 10000, str(accused): 10000},
+                   peer_evidence={str(bystander): 'links', str(accused): 'pings'})
         self.assertEqual(g.peer_candidate(self.d, self.cs, old, {}), bystander)
         self.d['signals'][core[1]]['pings'] = {str(accused): 1799}
         self.d['maps'][bystander]['incoming'] = self.full
@@ -185,6 +187,19 @@ class PeerLoss(unittest.TestCase):
         self.d['signals'][core[2]]['pings'] = {}
         self.d['time'] += 91
         self.assertIsNone(g.peer_candidate(self.d, self.cs, new, {}))
+
+    def test_timer_resets_on_evidence_change(self):
+        old = dict(time=9980, peer_since={'1': 9000})
+        for expected in ('links', 'pings', 'both', 'links'):
+            self.d['maps'][1]['incoming'] = self.full if expected == 'pings' else 0
+            for i in (2, 3):
+                self.d['signals'][i]['pings'] = {} if expected == 'links' else {'1': 2500}
+            new = {'time': self.d['time']}
+            self.assertIsNone(g.peer_candidate(self.d, self.cs, old, new))
+            self.assertEqual(new['peer_since'], {'1': self.d['time']})
+            self.assertEqual(new['peer_evidence'], {'1': expected})
+            self.d['time'] += 20
+            old = new
 
     def test_peer_due_windows(self):
         self.assertFalse(g.peer_due(self.d, {1: 2}, {}, 1, {'1': 9101}))
@@ -211,7 +226,7 @@ class PeerLoss(unittest.TestCase):
         for i in (core[1], core[2]):
             self.d['signals'][i]['pings'] = {str(accused): 2400}
         self.d['time'] = 10300
-        old = dict(time=10280, peer_since={str(accused): 10000})
+        old = dict(time=10280, peer_since={str(accused): 10000}, peer_evidence={str(accused): 'pings'})
         target, why, evidence = g.peer_decision(self.d, self.cs, old, {})
         self.assertEqual(target, accused)
         self.assertEqual(why, g.PEER_LOSS)
@@ -245,6 +260,84 @@ class PeerLoss(unittest.TestCase):
             # A map restarted preventively stays blocked for the full hour.
             g.save(g.root / (g.names[8] + '.json'), [time.time() - 3599])
             self.assertEqual(g.recover(8, container, 'test'), 'cooldown')
+
+
+class PreventiveGates(unittest.TestCase):
+    def setUp(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        self.enter = stack.enter_context
+        self.lines = []
+        for i, name in g.maps.items():
+            self.lines.append(f'rabbitmq_detailed_queue_consumers{{queue="{name}_travelAgency"}} 1')
+            self.lines.append(f'rabbitmq_detailed_queue_messages{{queue="{name}_travelAgency"}} 0')
+            if i in g.m.CORE:
+                self.lines.append(f'rabbitmq_detailed_queue_messages{{queue="travelAgency_{name}{i}"}} 0')
+                self.lines.append(f'rabbitmq_detailed_queue_consumers{{queue="travelAgency_{name}{i}"}} 0')
+        response = MagicMock()
+        response.__enter__.return_value.read.side_effect = lambda: '\n'.join(self.lines).encode()
+        self.enter(patch.object(g.urllib.request, 'urlopen', return_value=response))
+
+    def test_queue_depth_coverage(self):
+        self.assertTrue(g.travel_queues_idle())
+        original = self.lines[:]
+        for prefix in ('rabbitmq_detailed_queue_consumers', 'rabbitmq_detailed_queue_messages{queue="travelAgency_',
+                       'rabbitmq_detailed_queue_messages{queue="' + g.maps[1] + '_travelAgency'):
+            self.lines = original[:]
+            self.lines.remove(next(line for line in self.lines if line.startswith(prefix)))
+            self.assertFalse(g.travel_queues_idle())
+        self.lines = original + [f'rabbitmq_detailed_queue_messages{{queue="travelAgency_{g.maps[1]}1"}} 1']
+        self.assertFalse(g.travel_queues_idle())
+
+    def test_delivery_queues_are_transient(self):
+        self.lines = [line for line in self.lines if 'queue="travelAgency_' not in line]
+        self.assertTrue(g.travel_queues_idle())
+        for i in (1, 3, 19):
+            name = f'travelAgency_{g.maps[i]}{i}'
+            self.lines.append(f'rabbitmq_detailed_queue_consumers{{queue="{name}"}} 0')
+            self.assertFalse(g.travel_queues_idle())
+            self.lines.append(f'rabbitmq_detailed_queue_messages{{queue="{name}"}} 0')
+            self.assertTrue(g.travel_queues_idle())
+        self.lines.append('rabbitmq_detailed_channel_messages_delivered_total{queue="travelAgency_extra"} 5')
+        self.assertFalse(g.travel_queues_idle())
+        self.lines.insert(0, 'rabbitmq_detailed_queue_messages{queue="travelAgency_extra"} 0')
+        self.assertTrue(g.travel_queues_idle())
+        self.lines.append('rabbitmq_detailed_queue_messages{queue="travelAgency_extra"} 2')
+        self.assertFalse(g.travel_queues_idle())
+
+    def test_final_recheck(self):
+        root = Path(self.enter(tempfile.TemporaryDirectory()))
+        for obj, attr in ((g, 'root'), (g, 'ops'), (g.m, 'DASH'), (g.m, 'BASE')):
+            self.enter(patch.object(obj, attr, root))
+        case = PeerLoss()
+        case.setUp()
+        self.enter(patch.object(g, 'snapshot', return_value=(case.d, {}, case.cs)))
+        self.enter(patch.object(g.time, 'sleep'))
+        clock = self.enter(patch.object(g.time, 'time', return_value=10001))
+        run = self.enter(patch.object(g.m, 'run', return_value=case.cs[8][1]))
+        self.enter(patch.object(g, 'owned', return_value=True))
+        event = self.enter(patch.object(g.fatal, 'event'))
+        idle = {i: (True, 0, False, 0) for i in g.maps}
+        farm = self.enter(patch.object(g.m, 'farm', return_value=idle))
+        def recover():
+            return g.recover(8, case.cs[8], 'test')
+        with patch.object(g, 'travel_queues_idle', return_value=False):
+            self.assertEqual(recover(), 'queue')
+        with patch.dict(idle, {1: (True, 1, False, 1)}):
+            self.assertEqual(recover(), 'session')
+        for marker in ('wake-4', 'fleet-request-4', 'guard.pause'):
+            path = root / marker
+            farm.side_effect = lambda _: path.touch() or idle
+            self.assertEqual(recover(), 'paused' if marker == 'guard.pause' else 'travel requested')
+            path.unlink()
+        farm.side_effect = lambda _: setattr(clock, 'return_value', 10006) or idle
+        self.assertEqual(recover(), 'stale')
+        self.assertFalse((root / 'preventive.last').exists())
+        farm.side_effect = None
+        clock.return_value = 10001
+        event.side_effect = lambda *_: (root / 'wake-4').touch()
+        self.assertEqual(recover(), 'travel requested')
+        self.assertTrue(all(call.args[0] == 'inspect' for call in run.call_args_list))
 
 if __name__ == '__main__':
     unittest.main()

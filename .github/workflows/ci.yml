@@ -24,6 +24,7 @@ jobs:
         run: |
           bash -n scripts/setup.sh
           python3 scripts/test_fleet_ops.py
+          python3 -m unittest scripts.test_map_performance scripts.test_peer_observer
           cd scripts/fleet
           for build in 2205802 2207598; do
             export DUNE_IMAGE_TAG="${build}-0-shipping"
