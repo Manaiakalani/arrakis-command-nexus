@@ -166,6 +166,24 @@ See the [six-map host guard](docs/ON-DEMAND.md#six-map-host-guard) and the [opti
 
 For an existing installation, `./dune init --check-fleet 41` reads the manager snapshot without changing settings. The [isolated validation script](scripts/fleet/verify-clean.sh) checks a clean installation using cached database images and synthetic inputs.
 
+## Configuration
+
+Everything is configured through environment variables in `.env`, written by
+`./dune init` and documented in full in
+[docs/CONFIGURATION.md](./docs/CONFIGURATION.md) (see also
+[`.env.example`](./.env.example)). The ones you will touch most often:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WORLD_NAME` / `WORLD_UNIQUE_NAME` | — | In-game server name and unique instance ID |
+| `DEPLOYMENT_PROFILE` | `basic` | Battlegroup layout: `basic`, `standard-lean`, `standard`, or `full` |
+| `DUNE_ADMIN_HOST_PORT` | `18080` | Host port for the dashboard |
+| `DUNE_ADMIN_TOKEN` | placeholder set by `./dune init` | Machine credential for scripts, health checks, and server-side rendering |
+| `DUNE_ADMIN_BIND_ADDRESS` | `127.0.0.1` | Dashboard bind address; keep local unless exposing intentionally |
+| `DUNE_DASHBOARD_SECURE_COOKIES` | `false` | Set `true` when TLS terminates in front of the dashboard |
+| `DUNE_SSH_USER` / `DUNE_SSH_HOST` / `DUNE_SERVER_DIR` | empty | Host hints shown in the dashboard; never hardcoded in the repo |
+| `DISCORD_WEBHOOK_URL` | unset | Discord webhook URL for server/player/update notifications (see `DISCORD_NOTIFY_*` toggles) |
+
 ## Prerequisites
 
 | Requirement | Details |
@@ -371,7 +389,7 @@ npm ci
 <details>
 <summary><strong>Show the test commands</strong></summary>
 
-These are the same checks CI runs, in the same order:
+These are the same checks CI runs (the workflow also builds both Docker images and runs Playwright against a read-only fixture):
 
 ```bash
 # Frontend: typecheck, production build, lint
@@ -412,4 +430,9 @@ cd dashboard/frontend && npx playwright test
 
 ## License
 
-MIT
+This project is licensed under the MIT License. See [LICENSE](./LICENSE) for details.
+
+Not affiliated with or endorsed by Funcom. Dune Awakening is a game by
+[Funcom](https://www.funcom.com); see the
+[official self-hosting docs](https://duneawakening.com/self-hosted-servers/) for
+the supported path.
