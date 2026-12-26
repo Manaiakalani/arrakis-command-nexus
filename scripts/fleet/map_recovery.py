@@ -2,6 +2,9 @@ import json, time, re, subprocess as sp, pathlib, sys, datetime, fcntl
 from settings import STATE, require_owner, owned
 root = STATE / 'recovery'
 
+import manager as m
+import restart_safety
+
 def cmd(*a):
     return sp.check_output(['docker', *a], stderr=sp.STDOUT, timeout=40, text=True, errors='replace').strip()
 
@@ -33,12 +36,19 @@ def check(name):
     if '--apply' not in sys.argv:
         print(name, 'would restart')
         return
+    if not restart_safety.allowed(m, root.parent / 'ops'):
+        return
     time.sleep(3)
     if cmd('inspect', '-f', fmt, name) != info or cmd('logs', '--tail', '250', '--since', start, cid) != log:
+        return
+    if not restart_safety.allowed(m, root.parent / 'ops'):
         return
     (root / (name + '.hold')).unlink(missing_ok=True)
     path.write_text(json.dumps(times + [now]))
     event(name, 'confirmed crash, restarting')
+    if not restart_safety.allowed(m, root.parent / 'ops'):
+        event(name, 'crash recovery cancelled: occupancy or travel')
+        return
     cmd('restart', '-t', '15', cid)
     event(name, 'restart returned')
 if __name__ == '__main__':
