@@ -80,7 +80,9 @@ def queues_empty(text, maps):
             continue
         found = depths.setdefault(q, set())
         value = line.split()[-1]
-        if metric == 'rabbitmq_detailed_queue_consumers' and int(value) > 0:
+        if metric == 'rabbitmq_detailed_queue_consumers' and q in expected:
+            if q in consumers or not value.isdecimal() or int(value) < 1:
+                return False
             consumers.add(q)
         if metric in DEPTHS:
             if value != '0':
@@ -109,7 +111,10 @@ def recent_logs(m, fleet, now):
             return True
         path = m.GAME / 'data/server-saved' / svc / 'Logs' / f'DuneSandbox_PIDX-{i}.log'
         with path.open('rb') as stream:
-            stream.seek(max(0, stream.seek(0, 2) - 262144))
+            size = stream.seek(0, 2)
+            if not size:
+                return True
+            stream.seek(max(0, size - 262144))
             for line in stream:
                 if line.startswith(b'[20') and line >= cutoff and any(x in line for x in (
                         b'Login request', b'Join succeeded', b'Initiating travel', b'TravelFailure',
@@ -118,15 +123,18 @@ def recent_logs(m, fleet, now):
     return False
 
 
-def sample(m, maps, ops, farm=None):
-    """Read occupancy last, after queues and logs. Any source failure vetoes recovery."""
+def travel_idle(m, maps):
+    with urllib.request.urlopen(m.METRICS, timeout=3) as response:
+        return queues_empty(response.read().decode(), maps)
+
+
+def sample(m, maps, ops, farm=None, *, confirm=False):
+    """Only an actual restart attempt needs the additional post-query checks."""
     try:
         then = time.time()
         rows = m.farm(maps) if farm is None else farm
         fleet = json.loads((m.DASH / 'fleet-status.json').read_text())
-        with urllib.request.urlopen(m.METRICS, timeout=3) as response:
-            idle = queues_empty(response.read().decode(), maps)
-        if not idle or markers(m, ops):
+        if not travel_idle(m, maps) or markers(m, ops):
             return -1, 'travel or pause'
         if not 0 <= time.time() - fleet['updated'] < 30 or recent_logs(m, fleet, then):
             return -1, 'manager or logs'
@@ -136,7 +144,22 @@ def sample(m, maps, ops, farm=None):
                 or any(row['online'] != expected for row in fleet['maps'].values())):
             return -1, 'inconsistent'
         verdict = classify(rows, maps, values)
-        if not 0 <= time.time() - then <= 5 or markers(m, ops):
+        if confirm and verdict == (0, 'clear'):
+            # A login, queue delivery or map transition can occur while SQL runs.
+            # Re-read independent evidence without waiting on a second SQL call.
+            checked = time.monotonic()
+            if not travel_idle(m, maps):
+                return -1, 'travel or pause'
+            latest = json.loads((m.DASH / 'fleet-status.json').read_text())
+            if (latest['updated'] < fleet['updated'] or len(latest['maps']) != len(maps)
+                    or any(row['online'] != expected for row in latest['maps'].values())
+                    or recent_logs(m, latest, then)):
+                return -1, 'manager or logs'
+            fleet = latest
+            if time.monotonic() - checked > 1:
+                return -1, 'stale or busy'
+        now = time.time()
+        if not 0 <= now - then <= 5 or not 0 <= now - fleet['updated'] < 30 or markers(m, ops):
             return -1, 'stale or busy'
         return verdict
     except Exception:
@@ -166,17 +189,23 @@ def quiet(history, now):
     return False
 
 
+def recent_history(path):
+    with path.open('rb') as f:
+        pos = max(0, f.seek(0, 2) - 1024 * 1024)
+        f.seek(pos)
+        if pos:
+            f.readline()
+        return [json.loads(line) for line in f.readlines()[-12:]]
+
+
 def allowed(m, ops):
     try:
         maps = {int(k): v[0] for k, v in m.read('maps.json').items()}
-        with (ops / 'partition-history.jsonl').open('rb') as f:
-            pos = max(0, f.seek(0, 2) - 1024 * 1024)
-            f.seek(pos)
-            if pos:
-                f.readline()
-            history = [json.loads(line) for line in f.readlines()[-12:]]
-        if not quiet(history, time.time()):
+        path = ops / 'partition-history.jsonl'
+        if not quiet(recent_history(path), time.time()):
             return False
-        return sample(m, maps, ops) == (0, 'clear')
+        if sample(m, maps, ops, confirm=True) != (0, 'clear'):
+            return False
+        return quiet(recent_history(path), time.time()) and not markers(m, ops)
     except Exception:
         return False

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Recheck queues, player counts, log activity and observation history after the final occupancy query to catch late travel and login signals.
+
 - Require sustained empty-farm evidence and final travel checks on both crash and preventive restarts. Exclude confirmed, detached replacement records without editing characters.
 
 - Fleet operations panel with per-socket UDP backlog and drop deltas, a travel timeline, durable core recovery history and hosting token expiry notices.

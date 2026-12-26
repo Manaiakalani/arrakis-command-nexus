@@ -98,3 +98,66 @@ class Safety(unittest.TestCase):
             self.assertFalse(self.allowed())
         self.fleet_path.write_text('broken')
         self.assertFalse(self.allowed())
+
+    def test_late_evidence_after_empty_database_read(self):
+        log = self.root / 'data/server-saved/map1/Logs/DuneSandbox_PIDX-1.log'
+        original = log.read_bytes(), self.metrics, self.history_path.read_bytes()
+        for change in ('queue', 'unacked', 'login', 'travel', 'players', 'online',
+                       'starting', 'history', 'marker', 'missing'):
+            def count(_):
+                row = self.fleet['maps']['dune-awakening-map1-1']
+                if change in ('queue', 'unacked'):
+                    metric = 'rabbitmq_detailed_queue_messages' + ('_unacked' if change == 'unacked' else '')
+                    label = metric + '{queue="map38_travelAgency"} '
+                    self.metrics = self.metrics.replace(label + '0', label + '1')
+                elif change in ('login', 'travel'):
+                    msg = 'Login request' if change == 'login' else 'Initiating travel'
+                    log.write_text(time.strftime('[%Y.%m.%d-%H.%M.%S]', time.gmtime()) + msg)
+                elif change == 'history':
+                    with self.history_path.open('a') as f:
+                        f.write(json.dumps(dict(self.history[-1], pending=[38])) + '\n')
+                elif change == 'marker':
+                    (self.root / 'wake-38').touch()
+                elif change == 'missing':
+                    self.fleet_path.unlink()
+                else:
+                    field, value = ('state', 'starting') if change == 'starting' else (change, 1)
+                    old = row[field]
+                    row[field] = value
+                    self.fleet_path.write_text(json.dumps(self.fleet))
+                    row[field] = old
+                return self.values
+
+            with self.subTest(change=change), patch.object(gate, 'counts', side_effect=count):
+                self.assertFalse(self.allowed())
+            log.write_bytes(original[0])
+            self.metrics = original[1]
+            self.history_path.write_bytes(original[2])
+            self.fleet_path.write_text(json.dumps(self.fleet))
+            (self.root / 'wake-38').unlink(missing_ok=True)
+        self.assertTrue(self.allowed())
+
+    def test_expiry_and_ambiguous_evidence(self):
+        with patch.object(gate.time, 'monotonic', side_effect=[1, 2.5]):
+            self.assertFalse(self.allowed())
+        clock = [self.now]
+        def delayed(_):
+            clock[0] += 2
+            return self.values
+        with patch.object(gate.time, 'time', side_effect=lambda: clock[0]), \
+                patch.object(gate, 'counts', side_effect=delayed):
+            self.fleet['updated'] = self.now - 29
+            self.fleet_path.write_text(json.dumps(self.fleet))
+            self.assertFalse(self.allowed())
+            self.fleet['updated'] = self.now
+            self.fleet_path.write_text(json.dumps(self.fleet))
+            clock[0] = self.now + 34
+            self.fleet['updated'] = clock[0]
+            self.fleet_path.write_text(json.dumps(self.fleet))
+            self.assertFalse(self.allowed())
+        self.fleet['updated'] = self.now
+        self.fleet_path.write_text(json.dumps(self.fleet))
+        extra = 'rabbitmq_detailed_queue_consumers{queue="map38_travelAgency"} 0\n'
+        self.assertFalse(gate.queues_empty(self.metrics + extra, self.maps))
+        (self.root / 'data/server-saved/map1/Logs/DuneSandbox_PIDX-1.log').write_bytes(b'')
+        self.assertFalse(self.allowed())
