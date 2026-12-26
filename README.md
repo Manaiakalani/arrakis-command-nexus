@@ -8,6 +8,7 @@
   <p>
     <a href="https://github.com/Manaiakalani/arrakis-command-nexus/releases"><img src="https://img.shields.io/github/v/release/Manaiakalani/arrakis-command-nexus" alt="Latest release" /></a>
     <a href="https://github.com/Manaiakalani/arrakis-command-nexus/actions/workflows/ci.yml"><img src="https://github.com/Manaiakalani/arrakis-command-nexus/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/Manaiakalani/arrakis-command-nexus" alt="License: MIT" /></a>
   </p>
   <p>
     <a href="#quick-start">Quick start</a> &middot;
@@ -274,6 +275,17 @@ flowchart TB
     shards --> PG
     shards --> RMQ_G
 ```
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Server orchestration | Docker Compose profiles, `dune` Bash CLI |
+| Game services | PostgreSQL, RabbitMQ, Funcom battlegroup/map containers |
+| Dashboard frontend | Next.js 16, React 19 |
+| Dashboard API | Python 3, FastAPI, Uvicorn, SQLAlchemy (asyncpg/aiosqlite) |
+| Operations | systemd units, scheduled backups, Discord webhooks, watchdog/health checks |
+| Testing | `unittest`, Playwright, ESLint, `pip-audit`, `npm audit` |
 
 ## Documentation
 
