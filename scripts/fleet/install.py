@@ -213,6 +213,7 @@ def main():
                 recovery=['map_recovery','--apply'],replicate=['remote'])
     for name in (*jobs, 'check','activate','deactivate','schedule'):
         sub.add_parser(name)
+    sub.add_parser('maintenance').add_argument('command', nargs=argparse.REMAINDER)
     sub.add_parser('backup').add_argument('scope', choices=['db','daily','weekly','pre'])
     args = parser.parse_args()
     if args.action in ('prepare', 'validate-args'):
@@ -221,6 +222,10 @@ def main():
         ensure(Path(args.backup_dir).expanduser().is_absolute(), 'Use an absolute backup path')
         if args.action == 'prepare':
             prepare(args)
+    elif args.action == 'maintenance':
+        from maintenance import run
+        require_owner()
+        raise SystemExit(run(STATE, args.command[1:] if args.command[:1] == ['--'] else args.command))
     elif args.action == 'check':
         validate(os.environ)
     elif args.action == 'activate':

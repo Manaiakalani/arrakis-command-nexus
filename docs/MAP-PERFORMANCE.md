@@ -47,3 +47,20 @@ For automatic startup, run the second command from the project root with a super
 System → Performance shows route direction, packet count, mean IPv4 length, sustained shifts and the latest available recovery checks. The observer expires after 35 seconds and the fleet check after 65 seconds. The display requires fresh main sampler data. A missing sample can mean a changing process, a short capture or a quiet path. A verified link count or a normal packet size does not verify an authenticated transfer.
 
 The connected count uses live farm rows in active_server_ids. The active character count uses the player_state view. Deleted characters can retain an Online flag in encrypted_player_state after a replacement. The panel reports these records separately and the dashboard player list excludes deleted characters. The guard still considers unresolved records. Never edit player data or override a restart hold based on these counts. During travel compare pending requests, source departure and destination joins independently. A new login timestamp alone does not establish a successful transfer.
+
+### Fleet operations
+
+For a managed Linux installation, run the additional observer as the project owner. It does not need Docker access. It reads the local socket table, fleet audit, map and manager logs, recovery journal and hosting token expiry. Its only output is the atomic dashboard-data/operations-observer.json file. Use one instance per deployment.
+
+```sh
+flock -n "$PWD/.fleet/ops/operations.lock" python3 -B scripts/operations_observer.py \
+  --project "$PWD" --state "$PWD/.fleet" --audit "$PWD/.fleet/ops/fleet-audit.json"
+```
+
+A supervisor or per-minute cron job can run this command with absolute paths. For a nonstandard layout set --state to the directory containing recovery and pass --manager to locate the manager event log. To stop, disable the job and create dashboard-data/operations-observer.disabled. Remove the marker before resuming. Keep the snapshot to preserve history.
+
+- Receive queues show bytes and the change in dropped packets over roughly ten seconds per ready IPv4 listener. Replacement, ambiguity, missing counters or long sample gaps reset the comparison. A nonempty queue can be normal.
+- The timeline retains 120 observations of demand, pending queues, readiness, departures, joins and failures. Pending age starts at first observation. Queue clearance can mean cancellation. Short transitions between polls can be missed. No identifiers are saved and events are not matched to specific players.
+- The latest 64 core recovery checks survive observer restarts. They show time to link verification, any available ten-minute result and a cause when a watchdog event was seen near the restart. Unknown causes include manual restarts. Monitoring gaps can leave checks incomplete.
+- A single local notice changes at 30 and 7 days and at expiry. It reads only the reported expiration from the standard token file or local FLS_SECRET value. This is an unverified scheduling hint. Opaque or malformed values show unavailable. It never tests, renews or sends the token.
+- The panel requires data no older than 35 seconds and an audit no older than 65 seconds. The observer never initiates a restart or modifies player state.

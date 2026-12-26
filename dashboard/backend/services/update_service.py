@@ -558,7 +558,9 @@ class UpdateService:
             return {"success": False, "error": "An update is already in progress"}
 
         async with self._update_lock:
-            if os.getenv("DUNE_FLEET_DIR"):
+            if (os.getenv("DUNE_FLEET_DIR") or os.getenv("DUNE_MANAGED_FLEET")
+                    or (self.state_file.parent / "fleet-status.json").exists()
+                    or Path("/workspace/compose/.fleet/installed.json").exists()):
                 return {"success": False, "error": "Managed fleets require a reviewed host update."}
             return await self._do_trigger_update()
 

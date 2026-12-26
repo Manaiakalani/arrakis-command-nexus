@@ -6,7 +6,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, Response
@@ -846,6 +846,63 @@ def peer_observation() -> PeerObservation | None:
         return None
 
 
+Partition = Annotated[int, Field(ge=1, le=41)]
+
+
+class SocketTrend(BaseModel):
+    partition: Partition
+    queue: int | None
+    drops: int | None
+    state: Literal["unknown", "growing", "draining", "queued", "clear"]
+
+
+class TravelEvent(BaseModel):
+    at: int
+    partition: Partition
+    event: Literal["departure", "join", "failure", "request", "queued", "cleared", "ready"]
+
+
+class QueueAge(BaseModel):
+    partition: Partition
+    since: int
+
+
+class RecoveryRecord(BaseModel):
+    partition: Partition
+    start: int
+    source: Literal["unknown", "preventive", "crash"]
+    status: Literal["verified", "late_verified", "pending", "unverified"]
+    seconds: int | None
+    outcome: Literal["sustained", "incomplete", "late", "relapsed", "unverified"] | None
+
+
+class ExpiryNotice(BaseModel):
+    days: int
+    level: Literal["expired", "urgent", "soon", "ok"]
+
+
+class OperationsSnapshot(BaseModel):
+    at: int
+    audit_at: int
+    udp: list[SocketTrend] = Field(max_length=41)
+    events: list[TravelEvent] = Field(max_length=120)
+    history: list[RecoveryRecord] = Field(max_length=64)
+    queues: list[QueueAge] = Field(max_length=41)
+    token: ExpiryNotice | None
+
+
+def operations_snapshot() -> OperationsSnapshot | None:
+    try:
+        with Path("/workspace/data/operations-observer.json").open("rb") as stream:
+            report = OperationsSnapshot.model_validate_json(stream.read(65536), strict=True)
+        now = time.time()
+        if 0 <= now - report.at <= 35 and 0 <= now - report.audit_at <= 65:
+            return report
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 @router.get("/system/map-performance")
 def map_performance() -> dict[str, object]:
     from pydantic import TypeAdapter
@@ -859,4 +916,4 @@ def map_performance() -> dict[str, object]:
     except (ValueError, OSError) as exc:
         raise HTTPException(503, "Map readings unavailable") from exc
     return {"samples": rows, "stale": bool(rows and not 0 <= time.time() - rows[-1].at <= 35),
-            "peers": peer_observation()}
+            "peers": peer_observation(), "operations": operations_snapshot()}

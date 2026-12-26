@@ -1,3 +1,4 @@
+import { FleetOperations, type Operations } from './FleetOperations';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { apiClient } from '@/lib/api';
 import { ApiError } from './ApiError';
@@ -64,7 +65,7 @@ type Sample = {
   udp: number;
   events: [string, keyof typeof labels, number][];
 };
-type History = { samples: Sample[]; stale: boolean; peers?: PeerReport | null };
+type History = { samples: Sample[]; stale: boolean; peers?: PeerReport | null; operations?: Operations | null };
 const format = (n: number | null, unit: string) => (n == null ? '—' : n + unit);
 const time = (at: number) => new Date(at * 1000).toLocaleTimeString();
 
@@ -162,6 +163,7 @@ export function MapPerformance() {
   };
   return (
     <div className="space-y-section">
+      {data?.operations && <FleetOperations data={data.operations} />}
       {!data?.stale && data?.peers && <PeerPanel report={data.peers} />}
       {!data?.stale && last.alerts?.length ? <MapWarnings alerts={last.alerts} /> : null}
       <section className="space-y-3">

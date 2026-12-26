@@ -85,3 +85,34 @@ class DashboardPresenceTests(unittest.IsolatedAsyncioTestCase):
         for call in fetch.await_args_list:
             self.assertIn("character_state::text IS DISTINCT FROM 'Deleted'", call.args[0])
         self.assertIn("online_status::text = 'Online'", fetch.await_args_list[0].args[0])
+
+
+class OperationsTests(unittest.IsolatedAsyncioTestCase):
+    def test_operations_freshness_and_redaction(self):
+        import json
+        from routers.system import operations_snapshot
+        payload = dict(at=100, audit_at=55, udp=[], history=[], queues=[], events=[],
+                       token=dict(level='urgent', days=4, secret='sensitive'))
+        with patch('pathlib.Path.open', mock_open(read_data=json.dumps(payload).encode())):
+            with patch('routers.system.time.time', return_value=101):
+                report = operations_snapshot()
+                self.assertEqual(report.token.days, 4)
+                self.assertNotIn('sensitive', str(report))
+            for now in (99, 121, 136):
+                with patch('routers.system.time.time', return_value=now):
+                    self.assertIsNone(operations_snapshot())
+
+    async def test_legacy_fleet_blocks_dashboard_update(self):
+        import asyncio
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import AsyncMock
+        from services.update_service import UpdateService
+        with tempfile.TemporaryDirectory() as d, patch.dict('os.environ', {}, clear=True):
+            service = UpdateService.__new__(UpdateService)
+            service._update_lock = asyncio.Lock()
+            service.state_file = Path(d) / 'update_check_state.json'
+            service._do_trigger_update = AsyncMock()
+            (Path(d) / 'fleet-status.json').touch()
+            self.assertFalse((await service.trigger_update())['success'])
+            service._do_trigger_update.assert_not_awaited()

@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Fleet operations panel with per-socket UDP backlog and drop deltas, a travel timeline, durable core recovery history and hosting token expiry notices.
+- Managed maintenance commands share the recovery lock. The dashboard also blocks generic updates on older managed deployments.
+
 - Optional six-map observer and System → Performance panel for directed routes, size shifts, pending destinations and recovery outcomes. Cross-check active character and connected counts. Exclude deleted characters from dashboard player listings while retaining conservative fleet interlocks.
 - Track overlapping core restarts independently and surface fresh delays across the fleet. The sampler keeps aggregate return sizes and an experimental size-change diagnostic on the latest sample.
 - Preventive recovery checks session and queue data again after identity checks. Changes in evidence restart the observation timer. A new wake request can cancel recovery during bookkeeping.
