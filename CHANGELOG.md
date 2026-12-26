@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Require sustained empty-farm evidence and final travel checks on both crash and preventive restarts. Exclude confirmed, detached replacement records without editing characters.
+
 - Fleet operations panel with per-socket UDP backlog and drop deltas, a travel timeline, durable core recovery history and hosting token expiry notices.
 - Managed maintenance commands share the recovery lock. The dashboard also blocks generic updates on older managed deployments.
 

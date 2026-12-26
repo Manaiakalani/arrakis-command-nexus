@@ -319,6 +319,9 @@ class PreventiveGates(unittest.TestCase):
         event = self.enter(patch.object(g.fatal, 'event'))
         idle = {i: (True, 0, False, 0) for i in g.maps}
         farm = self.enter(patch.object(g.m, 'farm', return_value=idle))
+        self.enter(patch.object(g.restart_safety, 'allowed', return_value=True))
+        self.enter(patch.object(g.restart_safety, 'sample', side_effect=lambda m, maps, ops, rows:
+                                (1, 'occupied') if any(r[1] for r in rows.values()) else (0, 'clear')))
         def recover():
             return g.recover(8, case.cs[8], 'test')
         with patch.object(g, 'travel_queues_idle', return_value=False):

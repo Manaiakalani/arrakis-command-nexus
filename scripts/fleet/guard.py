@@ -9,6 +9,7 @@ import manager as m
 import observe, map_recovery as fatal
 from peer_report import vehicle_context
 import peer_clock
+import restart_safety
 ops = STATE / 'ops'
 root = base / 'recovery'
 services = {**m.FIXED, **m.SERVICES}
@@ -129,6 +130,7 @@ def snapshot():
                 issues.append(f'log check unavailable {i}')
     online = max((r[3] for r in farm.values()), default=-1)
     result = dict(time=now, maps=status, issues=issues, pending=sorted(pending), online=online, udp=observe.counters())
+    restart_safety.annotate(result, m, maps, ops, farm)
     return (result, db, containers)
 
 def parse(lines, db, i):
@@ -404,11 +406,13 @@ def recover(i, container, why, peer=None):
         if not travel_queues_idle():
             return 'queue'
         farm = m.farm(maps)
-        if set(farm) != set(maps) or any(r[1] or r[3] for r in farm.values()):
+        if restart_safety.sample(m, maps, ops, farm) != (0, 'clear'):
             return 'session'
         blocked = preventive_blocker(name, fresh['time'])
         if blocked:
             return blocked
+        if not restart_safety.allowed(m, ops):
+            return 'occupancy or travel hold'
         marker.touch()
         save(path, [time.time()])
         if why == PEER_LOSS and peer and peer.get('fingerprint'):
@@ -424,6 +428,9 @@ def recover(i, container, why, peer=None):
         if blocked:
             fatal.event(name, 'preventive recovery cancelled: ' + blocked)
             return blocked
+        if not restart_safety.allowed(m, ops):
+            fatal.event(name, 'preventive recovery cancelled: occupancy or travel')
+            return 'occupancy or travel hold'
         m.run('restart', '-t', '90', container[2], timeout=120)
         fatal.event(name, 'preventive restart returned')
         return 'restart returned'
