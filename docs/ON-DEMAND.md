@@ -188,3 +188,9 @@ Three growing waits of at least 25 minutes from one core map to distinct core pe
 When another core restarts, overlapping checks keep independent deadlines for previously restarted maps. Fleet warnings also cover routes outside the latest restart. Link counts alone cannot establish successful travel.
 
 A change between missing links, growing waits and combined evidence resets the preventive timer. The final queue check requires zero depth for all listener queues and every observed delivery queue. Delivery queues may be absent even when a core is ready. A stale observation or new wake request during bookkeeping cancels recovery and conservatively retains the cooldown.
+
+### Coordinating updates with recovery
+
+Managed deployments reject generic CLI and dashboard updates. This includes older deployments identified by dashboard-data/fleet-status.json. For a separately reviewed foreground maintenance command, run `./dune fleet maintenance -- /absolute/path/to/reviewed-command` from the installed project. The wrapper holds the same exclusive file lock as preventive and crash recovery. It exits immediately when the lock is busy and propagates the command exit status. For a custom fleet state location, use `python3 -B scripts/fleet/maintenance.py --state /path/to/state -- /absolute/path/to/reviewed-command` with the existing parent of recovery/lock.
+
+This wrapper coordinates cooperating processes only. It does not check occupancy, suspend on-demand starts, install releases or make arbitrary commands safe. Verify offline status, pending travel, backups and the release plan independently. Do not run detached jobs inside the wrapper. A competing recovery is deferred until a subsequent scheduled check.
