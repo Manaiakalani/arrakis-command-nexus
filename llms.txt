@@ -1,0 +1,42 @@
+# Arrakis Command Nexus
+
+> Self-hosted Dune Awakening dedicated server with Docker Compose and the Arrakis Command Nexus companion dashboard.
+
+This project packages PostgreSQL, RabbitMQ, battlegroup services, helper scripts, and a browser-based control plane so you can launch a private or community Dune Awakening server. Setup and day-to-day operation go through the `dune` CLI. It runs on a Linux host with Docker Engine and Docker Compose v2, or on Windows 10/11 with WSL2.
+
+## Start here
+
+- [README](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/README.md): overview, features, deployment profiles, configuration, quick start, architecture, and CLI commands
+- [Documentation index](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/README.md): quick links to the guides, project overview, architecture, and requirements
+- [Quick Start](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/QUICKSTART.md): first deployment on Linux or WSL2
+- [Deployment Profiles](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/PROFILES.md): compare basic, standard-lean, standard, and full battlegroups
+
+## Configuration
+
+- [Configuration Reference](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/CONFIGURATION.md): environment variables, dashboard settings, and config files
+- [Config Keys](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/CONFIG_KEYS.md): reference for gameplay, engine, and director tuning keys
+- [Environment example](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/.env.example): the .env variables written by ./dune init
+- [Deep Desert Knobs](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/DEEP_DESERT_KNOBS.md): focused Deep Desert tuning reference
+- [Resource Respawn Knobs](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/RESOURCE_RESPAWN_KNOBS.md): resource pacing and respawn-related settings
+
+## Operations
+
+- [Operations Runbook](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/OPERATIONS.md): day-to-day dashboard operations, announcements, backups, and restores
+- [Map Server Management](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/MAP_MANAGEMENT.md): per-map RAM and port reference and start/stop commands
+- [Monitoring and Alerts](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/MONITORING.md): watchdog alerts, resource thresholds, and crash forensics
+- [Troubleshooting](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/TROUBLESHOOTING.md): common startup, networking, dashboard, and WSL2 issues
+- [On-demand fleet for Linux](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/ON-DEMAND.md): optional 41-map fleet installation and rollback guide
+
+## Networking and deployment
+
+- [Networking Guide](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/NETWORKING.md): ports, firewall planning, and NAT hairpin guidance
+- [Cloudflare Tunnel Guide](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/CLOUDFLARE_TUNNEL.md): expose the dashboard over the internet without port forwarding
+- [Deployment Notes](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/DEPLOYMENT_NOTES.md): Intel hybrid CPUs, host networking caveats, RAM pressure, and systemd
+- [Virtual Machine Deployment](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/vm/README.md): run as a standalone VM on Hyper-V, VirtualBox, or Proxmox
+- [Security Policy](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/SECURITY.md): hardening checklist and responsible disclosure
+
+## Optional
+
+- [Design System](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/docs/DESIGN.md): dashboard design tokens, components, and patterns
+- [Changelog](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/CHANGELOG.md): release history
+- [AGENTS.md](https://github.com/Manaiakalani/arrakis-command-nexus/blob/main/AGENTS.md): notes for coding agents working in this repo

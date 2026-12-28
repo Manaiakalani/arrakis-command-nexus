@@ -16,7 +16,8 @@
     <a href="#architecture">Architecture</a> &middot;
     <a href="#documentation">Documentation</a> &middot;
     <a href="#common-cli-commands">CLI commands</a> &middot;
-    <a href="#contributing">Contributing</a>
+    <a href="#contributing">Contributing</a> &middot;
+    <a href="llms.txt">llms.txt</a>
   </p>
   <img src="docs/assets/hero.png" alt="Arrakis Command Nexus screenshot" width="800" />
 </div>
