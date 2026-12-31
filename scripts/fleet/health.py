@@ -89,23 +89,18 @@ def run():
         alarms.add('Under 4 GiB available RAM')
     if shutil.disk_usage(game).free < 30 * 1024 ** 3:
         alarms.add('Under 30 GiB SSD free')
-    last = 'Unavailable'
+    last = restore = 'Unavailable'
     try:
+        from recovery import dashboard_status
         check_mount()
-        for (scope, age) in [('db', 3), ('daily', 27), ('weekly', 174)]:
-            series = inventory(scope)
-            if not series or now - series[-1].stat().st_mtime > age * 3600:
-                alarms.add('Overdue ' + scope + ' backup')
-            elif scope == 'db':
-                last = series[-1].name
+        last, restore, warnings = dashboard_status(ops, inventory, now)
+        alarms.update(warnings)
         if shutil.disk_usage(root).free < 40 * 1024 ** 3:
             alarms.add('Low HDD capacity')
     except Exception:
         alarms.add('Backup HDD unavailable')
     if any(ops.glob('*.failed')):
         alarms.add('Backup or replication failed')
-    if (ops / 'remote.json').exists() and (not (ops / 'remote.ok').exists() or now - (ops / 'remote.ok').stat().st_mtime > 28 * 3600):
-        alarms.add('Off-machine backup overdue')
     since = str(max(now - 180, old.get('checked', now - 65) - 2))
     recent = peer_health.retain(old.get('pingPaths', {}), now) if old.get('nativeClock') else {}
     expected, short, resolved = 0, [], False
@@ -251,8 +246,6 @@ def run():
         local = {'Fleet advisory unavailable'}
     state = dict(nativeClock=True, advisories=sorted(local), pingPaths=recent, sustainedWaits=sustained_waits, transport=transport, cpu=cpu, high=high, lastTraffic=stalled, lastEpoch=last_epoch, drops=drops, alarms=sorted(alarms), checked=now, report=report, lastCrash=latest)
     (ops / 'health.json').write_text(json.dumps(state))
-    if (ops / 'remote.ok').exists():
-        last += ' · Remote copy verified ' + dt.datetime.fromtimestamp((ops / 'remote.ok').stat().st_mtime, dt.timezone.utc).strftime('%d %b %H:%M UTC')
-    publish('fleet-health.json', dict(lastBackup=last, lastRestore=(ops / 'restore.ok').read_text().strip() if (ops / 'restore.ok').exists() else 'Pending', lastCrash=latest, network=net, alert=mode, warning=' · '.join(sorted(alarms | local)), checked=now))
+    publish('fleet-health.json', dict(lastBackup=last, lastRestore=restore, lastCrash=latest, network=net, alert=mode, warning=' · '.join(sorted(alarms | local)), checked=now))
 if __name__ == '__main__':
     main()

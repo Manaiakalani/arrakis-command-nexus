@@ -298,6 +298,72 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+# Begin managed graceful sleep. Forward TERM inside the map container.
+_sleep_partition=
+for _sleep_arg in "$@"; do
+    case "$_sleep_arg" in
+        -PartitionIndex=*)
+            if [[ -n "$_sleep_partition" ]]; then
+                _sleep_partition=ambiguous
+                break
+            fi
+            _sleep_partition="${_sleep_arg#*=}" ;;
+    esac
+done
+_sleep_term() {
+    trap '' TERM INT
+    local rc=0
+    if [[ -n "$GAME_PID" ]] && python3 -IB - "$_sleep_partition" <<'SLEEP_PY'
+import os
+from pathlib import Path
+import select
+import signal
+import sys
+
+flag = ('-PartitionIndex=' + sys.argv[1]).encode()
+matches = []
+for proc in Path('/proc').glob('[0-9]*'):
+    try:
+        if (proc / 'comm').read_text().strip() != 'DuneSandboxServ':
+            continue
+        args = (proc / 'cmdline').read_bytes().split(b'\0')
+        if args[0].split(b'/')[-1] != b'DuneSandboxServer-Linux-Shipping' or flag not in args:
+            continue
+        if len(list((proc / 'task').iterdir())) < 2:
+            continue
+        fd = os.pidfd_open(int(proc.name))
+        if (proc / 'cmdline').read_bytes().split(b'\0') == args:
+            matches.append(fd)
+    except (FileNotFoundError, ProcessLookupError):
+        continue
+if len(matches) != 1:
+    sys.exit(2)
+poll = select.poll()
+poll.register(matches[0], select.POLLIN)
+signal.pidfd_send_signal(matches[0], signal.SIGTERM)
+print('[sleep] direct TERM sent', flush=True)
+if not poll.poll(52000):
+    sys.exit(3)
+print('[sleep] game exited', flush=True)
+SLEEP_PY
+    then
+        GAME_PGID=""
+        GAME_PID=""
+    else
+        rc=$?
+        # Reserve time for the original cleanup within Docker’s 90-second limit.
+        if [[ "$rc" == 3 ]]; then SHUTDOWN_GRACE_SECONDS=25; fi
+        echo "[sleep] standard cleanup fallback" >&2
+    fi
+    exit 143
+}
+case "$_sleep_partition" in
+    5|6|7|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|39|40|41) if [[ -f "/workspace/config/graceful-sleep-2207598/$_sleep_partition" ]]; then
+        trap _sleep_term TERM
+    fi ;;
+esac
+# End managed graceful sleep.
+
 # Background scanner: detect server_id, wait for farm_state FK, assign partition
 (
   ASSIGNED=0

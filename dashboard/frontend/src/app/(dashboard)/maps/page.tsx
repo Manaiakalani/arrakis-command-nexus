@@ -127,8 +127,8 @@ export default function MapsPage() {
         <p className="text-th-text-s">Maps sleep after 15 empty minutes. Manual sleep requires everyone offline. Bulk actions exclude managed maps.</p>
         {managed.some(m => m.fleet?.stale) && <p role="alert">Manager status delayed. Managed actions paused.</p>}
         {ops && <div className="grid gap-2 sm:grid-cols-2">
-          <p>Latest HDD backup · {ops.lastBackup || 'Unknown'}</p>
-          <p>Restore test · {ops.lastRestore || 'Pending'}</p>
+          <p>Backup status · {ops.lastBackup || 'Unknown'}</p>
+          <p>Restore tests · {ops.lastRestore || 'Pending'}</p>
           <p>Last crash · {ops.lastCrash || 'None recorded'}</p>
           <p>Network · {ops.network || 'Waiting for sample'}</p>
           <p>Alerts · {ops.alert || 'Local only'}</p>

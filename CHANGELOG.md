@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Opt-in graceful shutdown for on-demand maps on build 2207598, with fallback to the existing container cleanup.
+- Verified host configuration archives, separate remote restore drills and backup freshness on the Maps dashboard.
+
 - Recheck queues, player counts, log activity and observation history after the final occupancy query to catch late travel and login signals.
 
 - Require sustained empty-farm evidence and final travel checks on both crash and preventive restarts. Exclude confirmed, detached replacement records without editing characters.

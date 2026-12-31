@@ -36,6 +36,8 @@ def backup(scope):
         with dump.open('rb') as f:
             cmd('docker', 'exec', '-i', pg, 'pg_restore', '-f', '/dev/null', stdin=f)
         if scope != 'db':
+            from recovery import archive_host
+            archive_host(ops / 'host-files.json', d / 'host.tgz')
             with sqlite3.connect('file:' + str(game / 'dashboard-data/dashboard.db') + '?mode=ro', uri=True) as src, sqlite3.connect(d / 'dashboard.db') as dst:
                 src.backup(dst)
                 if dst.execute('pragma quick_check').fetchone()[0] != 'ok':
@@ -64,7 +66,7 @@ def backup(scope):
     print('verified', name, flush=True)
     return root / name
 
-def restore_test(p):
+def restore_test(p, *, remote=False):
     check_mount()
     cmd('sha256sum', '--check', '--quiet', 'SHA256SUMS', cwd=p)
     image = sp.check_output(['docker', 'inspect', '-f', '{{.Image}}', pg], text=True).strip()
@@ -82,7 +84,7 @@ def restore_test(p):
         if len(count) != 2 or int(count[0]) != 41:
             raise RuntimeError('unexpected restore counts')
         print('isolated restore verified', *count, flush=True)
-        (ops / 'restore.ok').write_text(p.name)
+        (ops / ('remote-drill.ok' if remote else 'restore.ok')).write_text(p.name)
     finally:
         cmd('docker', 'rm', '-fv', c, stdout=sp.DEVNULL)
 if __name__ == '__main__':
