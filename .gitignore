@@ -65,3 +65,6 @@ Thumbs.db
 
 # Generated fleet overlays and private state
 .fleet/
+
+# Local partition opt-ins
+/config/graceful-sleep-2207598/

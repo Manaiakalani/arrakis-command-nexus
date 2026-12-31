@@ -38,7 +38,22 @@ Use a separate staging checkout and a restored database with no public admission
 
 The generated .fleet directory includes private operational data and the pre-change environment. Keep it out of Git. To retire automation, run `./dune fleet deactivate`. This removes this checkout's marked jobs and requests manager shutdown. Wait for in-flight work to finish. This does not stop running containers, revert schema or remove saves. Prevent new logins and take a final backup before any coordinated switchover. Restore the matching database, saved state, build and configuration together. Do not overwrite newer player progress with a stale copy.
 
+## Graceful sleep on build 2207598
+
+The default stop path is unchanged. On Linux with private container PID namespaces, opt in one sleeping partition at a time. For example, enable Station 89 before its next start with the following commands.
+
+```bash
+mkdir -p config/graceful-sleep-2207598
+touch config/graceful-sleep-2207598/19
+```
+
+Use an empty marker named after each desired partition ID from the [catalog](../scripts/fleet/catalog.json). The six core IDs (1, 2, 3, 4, 8 and 38) are excluded. Keep these markers out of version control and remove them before switching builds. Roll back by removing the relevant marker before the next launch. No container recreation is required when the project directory is bind-mounted.
+
+The manager retains its idle and travel gates. Docker stop still controls restart policy. The wrapper forwards TERM to one matching game process using a Linux PID file descriptor and waits up to 52 seconds before standard cleanup. Manual stops also use this handler. Look for both `[sleep] direct TERM sent` and `[sleep] game exited`. Investigate fallback messages. Verify the remaining peers return to the expected count in both directions, then watch for late pings to the retired port and travel failures before enabling another group. An offline cycle cannot validate player travel.
+
 ## Backups and monitoring
+
+See [fleet recovery](FLEET-RECOVERY.md) for host file selection, encrypted restore drills and replacement-host checks.
 
 Use `./dune fleet backup db`, `./dune fleet backup daily`, `./dune fleet backup weekly` or `./dune fleet backup pre`. Local backups contain secrets and must stay private. Database dumps run every two hours with 24 retained. Daily snapshots keep 30, weekly archives keep eight and manual pre-update snapshots keep five. Times follow the cron host's timezone. The weekly and pre-update jobs include the configured Steam directory and exercise an isolated PostgreSQL restore. They require free space for the package and temporary restore. The service refuses changed backup devices. Revalidate storage after moving or remounting the backup target. Restore checks cover data integrity and partition counts. They do not start a public world.
 
